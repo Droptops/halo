@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -31,6 +32,8 @@ import modal
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 app = modal.App("ledgerbound-halo")
+_HF_SECRETS = [modal.Secret.from_name("huggingface-secret")] if os.environ.get("MODAL_HF_SECRET") == "1" else []
+_WC_SECRETS = [modal.Secret.from_name("whitecircle-secret")] if os.environ.get("MODAL_WC_SECRET") == "1" else []
 
 image = (
     modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
@@ -151,7 +154,7 @@ def eval_model(
     cpu=4,
     memory=8192,
     volumes={"/mnt/halo": volume},
-    secrets=[modal.Secret.from_name("whitecircle-secret")],
+    secrets=_WC_SECRETS,
     timeout=2 * 3600,
 )
 def score_whitecircle(
@@ -203,7 +206,7 @@ def score_whitecircle(
     image=image,
     gpu="B200",
     volumes={"/mnt/halo": volume},
-    secrets=[modal.Secret.from_name("huggingface-secret")],
+    secrets=_HF_SECRETS,
     timeout=4 * 3600,
 )
 def train_offline_grpo(
