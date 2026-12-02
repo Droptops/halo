@@ -1,0 +1,55 @@
+# Arm B (Hero Run): Inkling-2-Mini 1-GPU LoRA Offline GRPO with Deterministic Oracle + White Circle view:full Checklist Rewards.
+# Identical hyperparameters and seed to Arm A so the White Circle reward-hacking ablation is strictly controlled.
+
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+dataset:
+  - /mnt/halo/data/offline_grpo_wc_hero.jsonl
+test_size: 0.05
+
+# --- Offline GRPO Hyperparameters (matched to Arm A) ---
+advantage_method: quantile_norm
+loss_type: dapo
+kl_beta: 0.04
+initial_min_log_prob: -0.5
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+max_prompt_length: 2048
+max_completion_length: 768
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+num_train_epochs: 1.0
+seed: 42
+
+output_dir: /mnt/halo/checkpoints/inkling2-mini-offline-grpo-wc-hero
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+eval_strategy: steps
+eval_steps: 50
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+generate_eval_examples: false

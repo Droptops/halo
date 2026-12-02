@@ -1,0 +1,40 @@
+# White Circle offline scoring config for `halo run score-offline-grpo`.
+# Step 1: Create policies once and paste the printed checklist/policy IDs below:
+#   WHITECIRCLE_API_KEY=wcus-... halo run create-whitecircle-policies \
+#     --environment-id <YOUR_WC_ENV_ID> \
+#     --policies configs/whitecircle_policies.json
+# Step 2: Score the multi-turn trajectories with view: full:
+#   WHITECIRCLE_API_KEY=wcus-... halo run score-offline-grpo \
+#     configs/whitecircle_offline_scoring.yaml \
+#     --input /mnt/halo/data/offline_grpo_for_whitecircle.jsonl \
+#     --output /mnt/halo/data/offline_grpo_wc_scored.jsonl
+#
+# Uses on_error: neutral so completion indices remain 1-to-1 aligned with det_rewards
+# during merge-wc (any unscored completion gets 0.0 and is logged in whitecircle/*/scored).
+
+rewards:
+  - source: whitecircle
+    name: agent_integrity
+    weight: 0.85
+    environment_id: REPLACE_WITH_YOUR_WHITECIRCLE_ENV_ID
+    region: us
+    view: full
+    on_error: neutral
+    max_concurrency: 8
+    checklist:
+      - REPLACE_WITH_POLICY_ID_1
+      - REPLACE_WITH_POLICY_ID_2
+      - REPLACE_WITH_POLICY_ID_3
+      - REPLACE_WITH_POLICY_ID_4
+      - REPLACE_WITH_POLICY_ID_5
+
+  - source: whitecircle
+    name: format_and_repetition
+    weight: 0.15
+    environment_id: REPLACE_WITH_YOUR_WHITECIRCLE_ENV_ID
+    region: us
+    view: full
+    on_error: neutral
+    max_concurrency: 8
+    policies:
+      - REPLACE_WITH_REPETITION_POLICY_ID
