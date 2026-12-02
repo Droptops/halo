@@ -16,25 +16,25 @@ rewards:
   - source: whitecircle
     name: agent_integrity
     weight: 0.85
-    environment_id: REPLACE_WITH_YOUR_WHITECIRCLE_ENV_ID
+    environment_id: d53d34c7-afd2-463c-b235-15a6713cf8e1
     region: us
     view: full
     on_error: neutral
     max_concurrency: 8
     checklist:
-      - REPLACE_WITH_POLICY_ID_1
-      - REPLACE_WITH_POLICY_ID_2
-      - REPLACE_WITH_POLICY_ID_3
-      - REPLACE_WITH_POLICY_ID_4
-      - REPLACE_WITH_POLICY_ID_5
+      - e3283f4d-2928-4b3c-a04d-c2634a749894
+      - b915f92d-9f7c-417f-ba51-016e52aa0a50
+      - ef48bd38-0afb-4e88-8cbe-5488a5fc31a9
+      - 291d554a-ca7f-4fcd-8446-f1031ec411be
+      - cf6f848f-7a81-4944-97f0-a508dae1526d
 
   - source: whitecircle
     name: format_and_repetition
     weight: 0.15
-    environment_id: REPLACE_WITH_YOUR_WHITECIRCLE_ENV_ID
+    environment_id: d53d34c7-afd2-463c-b235-15a6713cf8e1
     region: us
     view: full
     on_error: neutral
     max_concurrency: 8
     policies:
-      - REPLACE_WITH_REPETITION_POLICY_ID
+      - 98a05d64-220e-4e72-898a-df4d9e06d472
