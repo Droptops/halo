@@ -1,0 +1,49 @@
+# Stage-1 SFT Warm-Start: Inkling-2-Mini 1-GPU LoRA SFT on 100% self-generated, oracle-verified,
+# leak-free train-domain trajectories (cloud_infra, saas_procurement, treasury_ops).
+# Follows Halo 1.3.0's official examples/sft/inkling2/inkling2-mini-1gpu-lora.yaml with exact
+# reasoning_effort="none" template alignment to lift 0%-mode blind spots before Stage-2 Offline GRPO.
+
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+dataset:
+  - /mnt/halo/data/sft_warmstart.jsonl
+conversation_field: messages
+reasoning_effort_field: reasoning_effort
+assistant_message_template: "<|message_model|>"
+train_on_completions_only: true
+test_size: 0.05
+dataset_num_proc: 4
+
+packing: true
+max_length: 4096
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 1.0e-04
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+num_train_epochs: 3.0
+seed: 42
+
+output_dir: /mnt/halo/checkpoints/inkling2-mini-sft-warmstart
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+eval_strategy: epoch
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 0

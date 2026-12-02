@@ -315,10 +315,93 @@ def score_whitecircle(
     secrets=_HF_SECRETS,
     timeout=4 * 3600,
 )
+def train_sft(
+    dataset_path: str = "/mnt/halo/data/sft_warmstart.jsonl",
+    output_dir: str = "/mnt/halo/checkpoints/inkling2-mini-sft-warmstart",
+    epochs: float = 3.0,
+    lr: float = 1.0e-4,
+) -> int:
+    """Train Stage-1 1-GPU Inkling-2-Mini LoRA SFT warm-start on Modal H200."""
+    _ensure_dirs()
+    cmd = [
+        "halo",
+        "launch",
+        "sft",
+        "/project/configs/inkling2_mini_sft_warmstart.yaml",
+        "-n",
+        "1",
+        "--report_to=none",
+        f"--dataset={dataset_path}",
+        f"--output_dir={output_dir}",
+        f"--num_train_epochs={epochs}",
+        f"--learning_rate={lr}",
+    ]
+    rc = subprocess.run(cmd, check=True, cwd="/workspace").returncode
+    volume.commit()
+    return rc
+
+
+@app.function(
+    image=image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
+    timeout=2 * 3600,
+)
+def merge_adapter(
+    base_model: str = "thinkingmachines/Inkling-2-Mini",
+    adapter_dir: str = "/mnt/halo/checkpoints/inkling2-mini-sft-warmstart",
+    output_dir: str = "/mnt/halo/checkpoints/inkling2-mini-sft-merged",
+) -> int:
+    """Merge a trained Inkling-2-Mini PEFT LoRA adapter into a clean bf16 HF checkpoint for Stage-2 GRPO."""
+    _ensure_dirs()
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForImageTextToText, AutoTokenizer
+
+    # If adapter_dir holds checkpoint-* subdirs and no adapter_config.json at root, pick the latest checkpoint
+    ad = Path(adapter_dir)
+    if not (ad / "adapter_config.json").exists():
+        ckpts = sorted(
+            [p for p in ad.glob("checkpoint-*") if (p / "adapter_config.json").exists()],
+            key=lambda p: int(p.name.split("-")[-1]),
+        )
+        if not ckpts:
+            raise FileNotFoundError(f"No adapter_config.json found under {adapter_dir}")
+        ad = ckpts[-1]
+    print(f"Merging adapter {ad} into {base_model} -> {output_dir}")
+    tok = AutoTokenizer.from_pretrained(base_model)
+    model = AutoModelForImageTextToText.from_pretrained(base_model, dtype=torch.bfloat16, device_map="cuda")
+    model = PeftModel.from_pretrained(model, str(ad))
+    model = model.merge_and_unload()
+    # Drop quantization_config (modelopt) after bf16 dequantization so Halo loads cleanly as bf16
+    if hasattr(model.config, "quantization_config"):
+        delattr(model.config, "quantization_config")
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(str(out), safe_serialization=True)
+    tok.save_pretrained(str(out))
+    volume.commit()
+    print(f"Merged bf16 checkpoint saved to {output_dir}")
+    return 0
+
+
+@app.function(
+    image=image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
+    timeout=4 * 3600,
+)
 def train_offline_grpo(
     arm: str = "wc",
+    model_path: str = "",
+    dataset_path: str = "",
     max_steps: int = -1,
     output_dir: str = "",
+    lr: float = 0.0,
+    kl_beta: float = -1.0,
+    pg_formulation: str = "",
     hub_model_id: str = "",
 ) -> int:
     """Train Arm A (`det`) or Arm B (`wc`) 1-GPU Inkling-2-Mini LoRA Offline GRPO on Modal H200."""
@@ -329,8 +412,18 @@ def train_offline_grpo(
         else "/project/configs/inkling2_mini_offline_grpo_wc.yaml"
     )
     cmd = ["halo", "launch", "grpo/offline", cfg, "-n", "1", "--report_to=none"]
+    if model_path:
+        cmd.append(f"--model_name_or_path={model_path}")
+    if dataset_path:
+        cmd.append(f"--dataset={dataset_path}")
     if output_dir:
         cmd.append(f"--output_dir={output_dir}")
+    if lr > 0.0:
+        cmd.append(f"--learning_rate={lr}")
+    if kl_beta >= 0.0:
+        cmd.append(f"--kl_beta={kl_beta}")
+    if pg_formulation:
+        cmd.append(f"--policy_gradient_formulation={pg_formulation}")
     if max_steps > 0:
         cmd.append(f"--max_steps={max_steps}")
         if max_steps <= 20:
