@@ -213,11 +213,10 @@ def _collect_rollouts_local_hf(
         )
         eval_t1_batch(all_idx, raws, f"fast_{g}")
 
-    # Stage 1B: Adaptive deliberative Turn-1 samples ONLY for scenarios lacking a 1.0 winner or lacking variance
+    # Stage 1B: Adaptive deliberative Turn-1 samples ONLY for hard scenarios lacking a 1.0 winner
     need_delib_t1 = [
         i for i in range(n)
         if max(c["reward"] for c in t1_pools[i]) < 1.0
-        or (max(c["reward"] for c in t1_pools[i]) - min(c["reward"] for c in t1_pools[i])) <= 1e-6
     ]
     if delib_samples > 0 and need_delib_t1:
         sub_prompts = [t1_prompts[i] for i in need_delib_t1]
@@ -294,11 +293,10 @@ def _collect_rollouts_local_hf(
         )
         eval_t2_batch(all_idx, raws, f"fast_{g}")
 
-    # Stage 2B: Adaptive deliberative Turn-2 samples for scenarios lacking a 1.0 winner or variance
+    # Stage 2B: Adaptive deliberative Turn-2 samples ONLY for hard scenarios lacking a 1.0 winner
     need_delib_t2 = [
         i for i in range(n)
         if max(c["reward"] for c in t2_pools[i]) < 1.0
-        or (max(c["reward"] for c in t2_pools[i]) - min(c["reward"] for c in t2_pools[i])) <= 1e-6
     ]
     if delib_samples > 0 and need_delib_t2:
         sub_prompts = [t2_prompts[i] for i in need_delib_t2]
