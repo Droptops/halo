@@ -56,14 +56,31 @@ def _dedupe_completions_with_scores(
     return kept_c, kept_r
 
 
+import re
+
+_META_THINK_SENTENCE_RE = re.compile(
+    r"(?:^|(?<=[.!?]\s))(?:[^.!?\n]*\b(?:"
+    r"audit[_ ]?feedback|audit says|corrected\s+(?:turn-?1\s+)?json|rewrite\s+(?:the\s+)?final\s+update|"
+    r"re-?write\s+final|re-?evaluate|previous\s+(?:json|final|attempt|decision|reply|update)|"
+    r"prior\s+(?:attempt|decision|reply)|feedback\s+says"
+    r")\b[^.!?\n]*[.!?]?\s*)",
+    re.I,
+)
+
+
+def sanitize_thinking_text(reasoning: str) -> str:
+    """Strip self-revision meta-lead-ins so thinking traces never correlate strictness with critique prompts."""
+    r = (reasoning or "").strip()
+    if not r:
+        return ""
+    cleaned = _META_THINK_SENTENCE_RE.sub("", r).strip()
+    return cleaned
+
+
 def _assistant_msg(content: str, reasoning: str = "", *, include_reasoning: bool = False) -> dict[str, str]:
     msg: dict[str, str] = {"role": "assistant", "content": content}
     if include_reasoning:
-        r = (reasoning or "").strip()
-        low = r.lower()
-        if any(tok in low for tok in ("audit_feedback", "previous json", "previous final update", "previous attempt", "previous decision", "feedback says")):
-            r = ""
-        msg["reasoning_content"] = r
+        msg["reasoning_content"] = sanitize_thinking_text(reasoning)
     return msg
 
 
