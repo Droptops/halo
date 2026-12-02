@@ -40,7 +40,7 @@ Runs on **1× H200** in **25.4 minutes** (run the identical command with `--mode
 
 ## What it builds on
 
-Pending final participant confirmation (`builds_on` in `competition/submission.yaml`). Uses `thinkingmachines/Inkling-2-Mini` and `whitecircle/halo` (`6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2`).
+Nothing (no third-party published code or datasets reused outside the base model `thinkingmachines/Inkling-2-Mini` and Halo `6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2`; `builds_on: []`).
 
 ## Limits
 
