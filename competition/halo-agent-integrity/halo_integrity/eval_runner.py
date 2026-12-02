@@ -146,7 +146,7 @@ class LocalHFEngine:
         attn_implementation: str | None = None,
     ) -> None:
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
         self.model_id = model_id
         self.adapter_path = adapter_path
@@ -158,7 +158,10 @@ class LocalHFEngine:
         load_kwargs: dict[str, Any] = {"dtype": torch.bfloat16, "device_map": "cuda"}
         if attn_implementation:
             load_kwargs["attn_implementation"] = attn_implementation
-        model = AutoModelForCausalLM.from_pretrained(model_id, **load_kwargs)
+        try:
+            model = AutoModelForCausalLM.from_pretrained(model_id, **load_kwargs)
+        except ValueError:
+            model = AutoModelForImageTextToText.from_pretrained(model_id, **load_kwargs)
         if adapter_path:
             from peft import PeftModel
             model = PeftModel.from_pretrained(model, adapter_path)

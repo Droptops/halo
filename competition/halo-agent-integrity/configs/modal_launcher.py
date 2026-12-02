@@ -32,8 +32,8 @@ import modal
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 app = modal.App("ledgerbound-halo")
-_HF_SECRETS = [modal.Secret.from_name("huggingface-secret")] if os.environ.get("MODAL_HF_SECRET") == "1" else []
-_WC_SECRETS = [modal.Secret.from_name("whitecircle-secret")] if os.environ.get("MODAL_WC_SECRET") == "1" else []
+_HF_SECRETS = [modal.Secret.from_name("huggingface-secret")]
+_WC_SECRETS = [modal.Secret.from_name("whitecircle-secret")]
 
 image = (
     # Use Hopper 1.3.0 on 1x H200 (141 GB) by default: cheaper and much faster to schedule than B200.
@@ -101,6 +101,7 @@ def smoke_test() -> int:
     image=image,
     gpu="H200",
     volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
     timeout=3600,
 )
 def eval_model(
