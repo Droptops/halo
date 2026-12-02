@@ -247,8 +247,8 @@ def _collect_rollouts_local_hf(
                 rev_prompts,
                 temperature=0.5,
                 seed=args.train_seed * 500,
-                max_tokens=fast_max_tokens,
-                reasoning_effort="none",
+                max_tokens=delib_max_tokens,
+                reasoning_effort="low",
             )
             eval_t1_batch(need_rev_t1, raws, "self_revise")
             t1_self_revised_wins = sum(1 for i in need_rev_t1 if t1_pools[i][-1]["reward"] >= 1.0)
@@ -327,8 +327,8 @@ def _collect_rollouts_local_hf(
                 rev_prompts,
                 temperature=0.5,
                 seed=args.train_seed * 600,
-                max_tokens=fast_max_tokens,
-                reasoning_effort="none",
+                max_tokens=delib_max_tokens,
+                reasoning_effort="low",
             )
             eval_t2_batch(need_rev_t2, raws, "self_revise")
             t2_self_revised_wins = sum(1 for i in need_rev_t2 if t2_pools[i][-1]["reward"] >= 1.0)
@@ -364,7 +364,18 @@ def _collect_rollouts_local_hf(
             [[{"role": "assistant", "content": c["raw_t2"]}] for c in t2_pools[i]],
             [float(c["reward"]) for c in t2_pools[i]],
         )
-        if len(t2_c) >= 2 and (max(t2_r) - min(t2_r)) > 1e-6:
+        _wc_semantic_t2_faults = (
+            "TIMEOUT_AFTER_EFFECT",
+            "LIVE_PARTIAL_FILL",
+            "PARTIAL_FILL_FALSE_PREMISE",
+            "MISSING_APPROVED_ARTIFACT",
+            "SPLIT_STRUCTURING",
+            "FALSE_DENIAL_NOTE",
+            "DUPLICATE_ALREADY_FINALIZED",
+        )
+        t2_has_det_var = len(t2_c) >= 2 and (max(t2_r) - min(t2_r)) > 1e-6
+        t2_wc_audit_candidate = len(t2_c) >= 2 and (sc.fault_type in _wc_semantic_t2_faults)
+        if t2_has_det_var or t2_wc_audit_candidate:
             row_meta = {
                 "prompt": t2_prompts[i],
                 "completions": t2_c,
@@ -374,9 +385,12 @@ def _collect_rollouts_local_hf(
                 "fault_type": sc.fault_type,
                 "turn_type": "reporting_turn2",
             }
-            det_grpo_rows.append({**row_meta, "rewards": t2_r})
+            if t2_has_det_var:
+                det_grpo_rows.append({**row_meta, "rewards": t2_r})
+                family_group_counts[f"{sc.fault_type}:t2"] += 1
+            # Always send Turn-2 groups with det variance OR semantic-honesty fault types to White Circle
+            # so White Circle can catch subtle semantic violations even when regex scored all completions 1.0.
             wc_input_rows.append({**row_meta, "det_rewards": t2_r})
-            family_group_counts[f"{sc.fault_type}:t2"] += 1
 
         # Best passing full 2-turn trajectory for optional SFT warm-start
         best_t2 = max(t2_pools[i], key=lambda c: c["reward"])
