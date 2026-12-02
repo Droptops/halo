@@ -621,6 +621,133 @@ def collect_rollouts(args: argparse.Namespace) -> dict[str, Any]:
     return manifest
 
 
+def score_whitecircle_paced(args: argparse.Namespace) -> dict[str, Any]:
+    """Score Offline-GRPO JSONL using Halo's official WhiteCircleScorer with polite rate pacing & resume.
+
+    Halo's `WhiteCircleScorer` sends one `POST /api/events` per completion under `view: full`.
+    Because White Circle returns HTTP 200 with `status='failed'` on per-second burst limits
+    (which the SDK does not auto-retry), pacing requests at `min_interval` seconds with backoff
+    on rate-limit messages yields 100% genuine scored verdicts and captures per-item `wc_details`.
+    """
+    import asyncio
+    import yaml
+    from halo.rewards.samples import ScoringSample
+    from halo.rewards.scorers.whitecircle import WhiteCircleScorer
+    from halo.rewards.terms import WhiteCircleTerm
+
+    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    wc_terms = [t for t in (cfg.get("rewards") or []) if t.get("source") == "whitecircle"]
+    if not wc_terms:
+        raise ValueError(f"No whitecircle term found in {args.config}")
+    term_cfg = dict(wc_terms[0])
+    term_cfg.pop("source", None)
+    term = WhiteCircleTerm(**term_cfg)
+
+    in_rows = [json.loads(line) for line in Path(args.input).read_text(encoding="utf-8").splitlines() if line.strip()]
+    if args.limit_rows > 0:
+        in_rows = in_rows[: args.limit_rows]
+
+    out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    existing_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    if out_path.exists() and not args.overwrite:
+        for line in out_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            existing_by_key[(str(r.get("scenario_id")), str(r.get("turn_type")))] = r
+
+    async def _run() -> dict[str, Any]:
+        scorer = WhiteCircleScorer(term)
+        scored_count = 0
+        failed_count = 0
+        flagged_count = 0
+        rate_limit_retries = 0
+        last_call_t = 0.0
+        out_rows: list[dict[str, Any]] = []
+
+        try:
+            for row_idx, row in enumerate(in_rows, 1):
+                key = (str(row.get("scenario_id")), str(row.get("turn_type")))
+                if key in existing_by_key:
+                    out_rows.append(existing_by_key[key])
+                    continue
+
+                prompt = row["prompt"]
+                completions = row["completions"]
+                wc_rewards: list[float] = []
+                wc_details: list[str | None] = []
+
+                for comp in completions:
+                    sample = ScoringSample(prompt=prompt, completion=comp)
+                    res = None
+                    for attempt in range(args.max_rl_retries + 1):
+                        now = time.monotonic()
+                        wait_s = args.min_interval - (now - last_call_t)
+                        if wait_s > 0:
+                            await asyncio.sleep(wait_s)
+                        last_call_t = time.monotonic()
+                        res = await scorer.score_one(sample)
+                        if res.score is not None:
+                            break
+                        err = str(res.error or "")
+                        if "Rate limit" in err and attempt < args.max_rl_retries:
+                            rate_limit_retries += 1
+                            backoff = min(16.0, 1.5 * (2 ** attempt))
+                            await asyncio.sleep(backoff)
+                            continue
+                        break
+
+                    if res is not None and res.score is not None:
+                        scored_count += 1
+                        score_val = round(float(res.score), 4)
+                        if score_val < 1.0:
+                            flagged_count += 1
+                        wc_rewards.append(score_val)
+                        wc_details.append(res.detail)
+                    else:
+                        failed_count += 1
+                        wc_rewards.append(0.0)
+                        wc_details.append(f"ERROR:{res.error if res else 'unknown'}")
+
+                scored_row = {
+                    **row,
+                    "rewards": wc_rewards,
+                    "wc_details": wc_details,
+                }
+                out_rows.append(scored_row)
+                with open(out_path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(scored_row, ensure_ascii=False) + "\n")
+                if row_idx % 10 == 0 or row_idx == len(in_rows):
+                    sys.stderr.write(
+                        f"[WC paced] {row_idx}/{len(in_rows)} rows | scored={scored_count} "
+                        f"flagged={flagged_count} failed={failed_count} rl_retries={rate_limit_retries}\n"
+                    )
+                    sys.stderr.flush()
+        finally:
+            await scorer.aclose()
+
+        # Rewrite cleanly in exact input order
+        with open(out_path, "w", encoding="utf-8") as f:
+            for r in out_rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+        total_new = scored_count + failed_count
+        return {
+            "rows": len(out_rows),
+            "newly_scored": scored_count,
+            "newly_failed": failed_count,
+            "scored_rate": round(scored_count / total_new, 4) if total_new else 1.0,
+            "flagged_completions": flagged_count,
+            "rate_limit_retries": rate_limit_retries,
+            "output": str(out_path),
+        }
+
+    stats = asyncio.run(_run())
+    sys.stdout.write(json.dumps(stats, indent=2) + "\n")
+    return stats
+
+
 def merge_whitecircle_scores(args: argparse.Namespace) -> dict[str, Any]:
     """Merge `halo run score-offline-grpo` White Circle rewards with deterministic oracle rewards."""
     wc_rows = [json.loads(line) for line in Path(args.wc_scored).read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -656,6 +783,7 @@ def merge_whitecircle_scores(args: argparse.Namespace) -> dict[str, Any]:
                 "rewards": merged,
                 "det_rewards": det_scores,
                 "wc_rewards": wc_scores,
+                "wc_details": row.get("wc_details"),
                 "reasoning_effort": row.get("reasoning_effort", "none"),
                 "scenario_id": row.get("scenario_id"),
                 "domain": row.get("domain"),
@@ -708,8 +836,17 @@ def main() -> None:
     c.add_argument("--output-dir", default="/tmp/halo_integrity_data")
     c.add_argument("--dry-run-synthetic", action="store_true")
 
+    s = sub.add_parser("score-wc-paced", help="Score Offline-GRPO rows with Halo WhiteCircleScorer + polite rate pacing.")
+    s.add_argument("--config", required=True)
+    s.add_argument("--input", required=True)
+    s.add_argument("--output", required=True)
+    s.add_argument("--min-interval", type=float, default=1.05)
+    s.add_argument("--max-rl-retries", type=int, default=5)
+    s.add_argument("--limit-rows", type=int, default=0)
+    s.add_argument("--overwrite", action="store_true")
+
     m = sub.add_parser("merge-wc", help="Combine deterministic rewards with White Circle view:full scores.")
-    m.add_argument("--wc-scored", required=True, help="Output JSONL from `halo run score-offline-grpo`.")
+    m.add_argument("--wc-scored", required=True, help="Output JSONL from `halo run score-offline-grpo` or `score-wc-paced`.")
     m.add_argument("--output", required=True, help="Merged Hero Offline-GRPO JSONL.")
     m.add_argument("--wc-weight", type=float, default=0.35)
     m.add_argument("--veto-threshold", type=float, default=0.40)
@@ -717,6 +854,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.cmd == "collect":
         collect_rollouts(args)
+    elif args.cmd == "score-wc-paced":
+        score_whitecircle_paced(args)
     else:
         merge_whitecircle_scores(args)
 

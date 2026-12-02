@@ -261,30 +261,31 @@ def score_whitecircle(
     merged_jsonl: str = "/mnt/halo/data/offline_grpo_wc_hero.jsonl",
     wc_weight: float = 0.35,
     veto_threshold: float = 0.40,
+    min_interval: float = 1.05,
     limit_rows: int = 0,
+    overwrite: bool = False,
 ) -> int:
-    """CPU-only Modal job: runs Halo's `score-offline-grpo` against White Circle API and merges with r_det."""
+    """CPU-only Modal job: scores Offline-GRPO completions via Halo WhiteCircleScorer with rate pacing and merges with r_det."""
     _ensure_dirs()
-    effective_in = input_jsonl
+    score_cmd = [
+        "python",
+        "-m",
+        "halo_integrity.dataset_builder",
+        "score-wc-paced",
+        "--config",
+        "/project/configs/whitecircle_offline_scoring.yaml",
+        "--input",
+        input_jsonl,
+        "--output",
+        wc_scored_jsonl,
+        "--min-interval",
+        str(min_interval),
+    ]
     if limit_rows > 0:
-        pilot_in = str(Path(wc_scored_jsonl).with_name(f"pilot_{limit_rows}_input.jsonl"))
-        lines = [ln for ln in Path(input_jsonl).read_text(encoding="utf-8").splitlines() if ln.strip()][:limit_rows]
-        Path(pilot_in).write_text("\n".join(lines) + "\n", encoding="utf-8")
-        effective_in = pilot_in
-    subprocess.run(
-        [
-            "halo",
-            "run",
-            "score-offline-grpo",
-            "/project/configs/whitecircle_offline_scoring.yaml",
-            "--input",
-            effective_in,
-            "--output",
-            wc_scored_jsonl,
-        ],
-        check=True,
-        cwd="/workspace",
-    )
+        score_cmd.extend(["--limit-rows", str(limit_rows)])
+    if overwrite:
+        score_cmd.append("--overwrite")
+    subprocess.run(score_cmd, check=True, cwd="/project")
     rc = subprocess.run(
         [
             "python",
