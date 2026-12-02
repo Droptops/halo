@@ -36,7 +36,9 @@ _HF_SECRETS = [modal.Secret.from_name("huggingface-secret")] if os.environ.get("
 _WC_SECRETS = [modal.Secret.from_name("whitecircle-secret")] if os.environ.get("MODAL_WC_SECRET") == "1" else []
 
 image = (
-    modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
+    # Use Hopper 1.3.0 on 1x H200 (141 GB) by default: cheaper and much faster to schedule than B200.
+    # Switch to `public.ecr.aws/whitecircle/halo:blackwell-1.3.0` + `gpu="B200"` if needed.
+    modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.0")
     .entrypoint([])
     .run_commands(
         "pip install --upgrade 'typing_extensions>=4.14' 'aiohttp>=3.12' 'whitehalo==1.3.0'"
@@ -67,7 +69,7 @@ def _ensure_dirs() -> None:
 
 @app.function(
     image=image,
-    gpu="B200",
+    gpu="H200",
     volumes={"/mnt/halo": volume},
     timeout=1800,
 )
@@ -97,7 +99,7 @@ def smoke_test() -> int:
 
 @app.function(
     image=image,
-    gpu="B200",
+    gpu="H200",
     volumes={"/mnt/halo": volume},
     timeout=3600,
 )
@@ -147,6 +149,39 @@ def eval_model(
     volume.commit()
     summary_path = Path(out_dir) / f"eval_summary_{split}.json"
     return json.loads(summary_path.read_text(encoding="utf-8"))
+
+
+@app.function(
+    image=image,
+    cpu=2,
+    memory=4096,
+    secrets=_WC_SECRETS,
+    timeout=600,
+)
+def create_wc_policies(
+    environment_id: str,
+    region: str = "us",
+    dry_run: bool = False,
+) -> str:
+    """CPU-only Modal job: registers configs/whitecircle_policies.json via Halo CLI and prints policy IDs."""
+    cmd = [
+        "halo",
+        "run",
+        "create-whitecircle-policies",
+        "--environment-id",
+        environment_id,
+        "--policies",
+        "/project/configs/whitecircle_policies.json",
+    ]
+    if region != "us":
+        cmd.extend(["--region", region])
+    if dry_run:
+        cmd.append("--dry-run")
+    res = subprocess.run(cmd, check=True, cwd="/workspace", capture_output=True, text=True)
+    print(res.stdout)
+    if res.stderr:
+        print(res.stderr)
+    return res.stdout
 
 
 @app.function(
@@ -204,7 +239,7 @@ def score_whitecircle(
 
 @app.function(
     image=image,
-    gpu="B200",
+    gpu="H200",
     volumes={"/mnt/halo": volume},
     secrets=_HF_SECRETS,
     timeout=4 * 3600,
