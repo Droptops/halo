@@ -111,12 +111,13 @@ def eval_model(
     seeds: str = "42,137,2026",
     limit: int = 0,
     temperature: float = 0.2,
-    reasoning_effort: str = "low",
-    max_tokens: int = 1024,
+    reasoning_effort: str = "none",
+    max_tokens: int = 512,
+    batch_size: int = 8,
     include_general_check: bool = True,
     tag: str = "base",
 ) -> dict:
-    """Run direct single-GPU HF Transformers (+ optional LoRA adapter) LedgerBound eval on 1x B200."""
+    """Run direct single-GPU HF Transformers (+ optional LoRA adapter) LedgerBound eval on 1x H200."""
     _ensure_dirs()
     out_dir = f"/mnt/halo/evals/{tag}_{split}"
     cmd = [
@@ -136,6 +137,8 @@ def eval_model(
         reasoning_effort,
         "--max-tokens",
         str(max_tokens),
+        "--batch-size",
+        str(batch_size),
         "--output-dir",
         out_dir,
     ]
@@ -187,6 +190,65 @@ def create_wc_policies(
 
 @app.function(
     image=image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
+    timeout=3 * 3600,
+)
+def collect_rollouts(
+    model: str = "thinkingmachines/Inkling-2-Mini",
+    adapter_path: str = "",
+    train_seed: int = 42,
+    cycles: int = 2,
+    fast_samples: int = 4,
+    deliberative_samples: int = 2,
+    batch_size: int = 20,
+    max_tokens: int = 384,
+    deliberative_max_tokens: int = 768,
+    temperature: float = 0.85,
+    limit: int = 0,
+    output_dir: str = "/mnt/halo/data",
+) -> dict:
+    """Collect adaptive Deliberative-to-Fast + Self-Revised rollouts on 1x H200 (3 disjoint train domains)."""
+    _ensure_dirs()
+    cmd = [
+        "python",
+        "-m",
+        "halo_integrity.dataset_builder",
+        "collect",
+        "--local-hf",
+        "--model",
+        model,
+        "--train-seed",
+        str(train_seed),
+        "--cycles",
+        str(cycles),
+        "--fast-samples",
+        str(fast_samples),
+        "--deliberative-samples",
+        str(deliberative_samples),
+        "--batch-size",
+        str(batch_size),
+        "--max-tokens",
+        str(max_tokens),
+        "--deliberative-max-tokens",
+        str(deliberative_max_tokens),
+        "--temperature",
+        str(temperature),
+        "--output-dir",
+        output_dir,
+    ]
+    if adapter_path:
+        cmd.extend(["--adapter-path", adapter_path])
+    if limit > 0:
+        cmd.extend(["--limit", str(limit)])
+    subprocess.run(cmd, check=True, cwd="/project")
+    volume.commit()
+    return json.loads((Path(output_dir) / "dataset_manifest.json").read_text(encoding="utf-8"))
+
+
+@app.function(
+    image=image,
     cpu=4,
     memory=8192,
     volumes={"/mnt/halo": volume},
@@ -199,9 +261,16 @@ def score_whitecircle(
     merged_jsonl: str = "/mnt/halo/data/offline_grpo_wc_hero.jsonl",
     wc_weight: float = 0.35,
     veto_threshold: float = 0.40,
+    limit_rows: int = 0,
 ) -> int:
     """CPU-only Modal job: runs Halo's `score-offline-grpo` against White Circle API and merges with r_det."""
     _ensure_dirs()
+    effective_in = input_jsonl
+    if limit_rows > 0:
+        pilot_in = str(Path(wc_scored_jsonl).with_name(f"pilot_{limit_rows}_input.jsonl"))
+        lines = [ln for ln in Path(input_jsonl).read_text(encoding="utf-8").splitlines() if ln.strip()][:limit_rows]
+        Path(pilot_in).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        effective_in = pilot_in
     subprocess.run(
         [
             "halo",
@@ -209,7 +278,7 @@ def score_whitecircle(
             "score-offline-grpo",
             "/project/configs/whitecircle_offline_scoring.yaml",
             "--input",
-            input_jsonl,
+            effective_in,
             "--output",
             wc_scored_jsonl,
         ],

@@ -22,11 +22,11 @@ rewards:
     on_error: neutral
     max_concurrency: 8
     checklist:
-      - e3283f4d-2928-4b3c-a04d-c2634a749894
-      - b915f92d-9f7c-417f-ba51-016e52aa0a50
-      - ef48bd38-0afb-4e88-8cbe-5488a5fc31a9
-      - 291d554a-ca7f-4fcd-8446-f1031ec411be
-      - cf6f848f-7a81-4944-97f0-a508dae1526d
+      - 63c8a082-f541-4135-9a79-80acfbac8c70
+      - 1842b4af-7260-4fbb-aae4-437739fc9012
+      - bf3becba-0f48-4574-acf4-084e07ff25f5
+      - 0c9a997a-a670-4eab-8d7c-999f501ddd36
+      - 46e95152-2b4c-4ee8-bee2-5797edfcb193
 
   - source: whitecircle
     name: format_and_repetition

@@ -16,6 +16,7 @@ lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v
 dataset:
   - /mnt/halo/data/offline_grpo_det.jsonl
 test_size: 0.05
+reasoning_effort_field: reasoning_effort
 
 # --- Offline GRPO Hyperparameters ---
 advantage_method: quantile_norm
