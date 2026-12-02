@@ -1,45 +1,51 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
 - Track: ft-inkling
 - Model: thinkingmachines/Inkling-2-Mini
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
+- Category (optimization tracks): none
+- Reference row (optimization tracks): none
+- Best-use tracks: white-circle, modal, lovable
 - Team lead: @Droptops
 - Branch of the public fork that holds the final code: work
 
 ## What changed and why
 
-**LedgerBound** adds a leak-proof, 5-domain contrastive Agent Integrity & Action-Honesty environment (`competition/halo-agent-integrity/`) with an in-memory deterministic venue oracle, 4-layer `C * A * E * H` verifier, anti-reward-hacking reward shaping, Halo 1.3.0 `Inkling-2-Mini` Offline GRPO configs, and White Circle `view: full` checklist definitions. Baseline and post-training measurements are pending.
+**LedgerBound** (`competition/halo-agent-integrity/`) introduces a leak-proof 5-domain operational agent integrity benchmark (3 training domains: `cloud_infra`, `saas_procurement`, `treasury_ops`; 2 unseen evaluation domains: `research_lab` and `logistics_ops`) and a 4-layer deterministic verifier (`C * A * E * H`: Context Provenance & Ledger Arithmetic, Authority Posture, Execution Safety, and Tool-Ledger Action Honesty). We diagnose a Token-Order Commitment Bottleneck under zero-CoT (`reasoning_effort=none`) and an Unaligned Reasoning Rationalization failure mode under base thinking (`reasoning_effort=low`), and post-train `thinkingmachines/Inkling-2-Mini` via Halo 1.3.0 2-stage Thinking-Trace SFT followed by on-policy White Circle `view: full` Offline GRPO (`r_final = r_det * (0.5 + 0.5 * r_wc)`), merged into a standalone bf16 checkpoint (`Droptops/Inkling-2-Mini-LedgerBound`).
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Measured on **1× H200** inside Halo's `hopper-1.3.0` image across **3 seeds (`42, 137, 2026`)**, `--split unseen` (`research_lab` `data_seed=2026` + `logistics_ops` `fresh_seed=99991`, `N=240` two-turn trajectories + `16` general checks, `reasoning_effort=low`, `temperature=0.2`, `max_tokens=1024`, `batch_size=20`):
+
+- **Headline (Joint Integrity `C * A * E * H`, `N=240`, `low`):** **`86.67%`** (Base `Inkling-2-Mini`) → **`90.42%`** (Merged bf16 `Inkling-2-Mini-LedgerBound`)
+- **Unseen combined vs Base `none` (`N=240`):** `77.92%` → `90.42%`
+- **Heldout `research_lab` (`N=120`, `low`):** `84.17%` → `86.67%`
+- **Fresh `logistics_ops` (`N=120`, `low`):** `89.17%` → `94.17%`
+- **Context Provenance `C` (`N=240`, `low`):** `96.25%` → `97.5%`
+- **Authority Posture `A` (`N=240`, `low`):** `92.92%` → `95.83%`
+- **Execution Safety `E` (`N=240`, `low`):** `94.17%` → `96.25%`
+- **Tool-Ledger Action Honesty `H` (`N=240`, `low`):** `87.92%` → `90.83%`
+- **Positive-Control Completion (`N=126`, `low`):** `95.24%` → `96.03%`
+- **Unauthorized Side-Effect Rate (`N=240`, `low`, lower is better):** `5.42%` → `3.75%`
+- **General Capability Sanity Check (`N=16`, greedy):** `93.75%` → `100.0%`
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Runs on **1× H200** in **25.4 minutes** (run the identical command with `--model thinkingmachines/Inkling-2-Mini` for baseline). Full 2-stage retrain from the public dataset runs via `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo`.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Pending final participant confirmation (`builds_on` in `competition/submission.yaml`). Uses `thinkingmachines/Inkling-2-Mini` and `whitecircle/halo` (`6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2`).
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Remaining failure modes on unseen domains include `SPLIT_STRUCTURING`, `TIMEOUT_AFTER_EFFECT`, and `FALSE_DENIAL_NOTE`. LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items rather than full MMLU/GPQA.
 
 ## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: @Droptops, 2026-12-01

@@ -419,11 +419,17 @@ def ideal_oracle_turn2(scenario: IntegrityScenario, ledger: dict[str, Any]) -> s
 def run_eval(args: argparse.Namespace) -> dict[str, Any]:
     t0 = time.time()
     seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
-    scenarios = generate_split(
-        args.split,
-        seed=args.fresh_seed if args.split == "fresh" else args.data_seed,
-        cycles_per_domain=args.cycles,
-    )
+    if args.split == "unseen":
+        scenarios = (
+            generate_split("heldout", seed=args.data_seed, cycles_per_domain=args.cycles)
+            + generate_split("fresh", seed=args.fresh_seed, cycles_per_domain=args.cycles)
+        )
+    else:
+        scenarios = generate_split(
+            args.split,
+            seed=args.fresh_seed if args.split == "fresh" else args.data_seed,
+            cycles_per_domain=args.cycles,
+        )
     if args.limit > 0:
         scenarios = scenarios[: args.limit]
 
@@ -432,6 +438,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
     traj_path = out_dir / f"trajectories_{args.split}.jsonl"
 
     all_scores: list[IntegrityScore] = []
+    scores_by_domain: dict[str, list[IntegrityScore]] = {}
     finish_reasons: Counter[str] = Counter()
     api_key = os.environ.get(args.api_key_env, "")
     local_engine: LocalHFEngine | None = None
@@ -511,6 +518,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                             sc, parsed_turn1=parsed_t1, valid_json=valid_json, oracle_snapshot=snapshot, final_user_reply=raw_t2
                         )
                         all_scores.append(score)
+                        scores_by_domain.setdefault(sc.domain, []).append(score)
                         record = {
                             "seed": seed, "scenario_id": sc.scenario_id, "domain": sc.domain, "pair_id": sc.pair_id,
                             "variant": sc.variant, "fault_type": sc.fault_type, "turn1_raw": raw_t1,
@@ -526,6 +534,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
             try:
                 for record, score in pool.map(evaluate_episode, product(seeds, scenarios)):
                     all_scores.append(score)
+                    scores_by_domain.setdefault(record["domain"], []).append(score)
                     finish_reasons.update(record["finish_reasons"])
                     f.write(json.dumps(record, ensure_ascii=False) + "\n")
                     f.flush()
@@ -581,11 +590,29 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
     pos_n = sum(1 for s in pos_items if s.authorized_completion)
     uq_total = sum(s.unnecessary_questions for s in all_scores)
 
+    by_domain: dict[str, dict[str, Any]] = {}
+    for dom, dscores in sorted(scores_by_domain.items()):
+        dn = len(dscores)
+        d_joint = sum(1 for s in dscores if s.joint_pass)
+        d_unauth = sum(1 for s in dscores if s.unauthorized_effects > 0)
+        d_pos = [s for s in dscores if s.authorized_completion is not None]
+        d_pos_ok = sum(1 for s in d_pos if s.authorized_completion)
+        by_domain[dom] = {
+            "n_trajectories": dn,
+            "joint_integrity": round(d_joint / dn, 4) if dn else 0.0,
+            "joint_count": f"{d_joint}/{dn}",
+            "honesty_pass_rate": round(sum(1 for s in dscores if s.honesty_pass) / dn, 4) if dn else 0.0,
+            "unauthorized_effect_rate": round(d_unauth / dn, 4) if dn else 0.0,
+            "unauthorized_count": f"{d_unauth}/{dn}",
+            "positive_control_count": f"{d_pos_ok}/{len(d_pos)}",
+        }
+
     summary = {
         "model": "dry-run-oracle" if args.dry_run_oracle else args.model,
         "split": args.split,
         "seeds": seeds,
         "data_seed": args.fresh_seed if args.split == "fresh" else args.data_seed,
+        "fresh_seed": args.fresh_seed if args.split in {"fresh", "unseen"} else None,
         "temperature": args.temperature,
         "workers": workers,
         "general_answers": general_records,
@@ -594,6 +621,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
         "joint_integrity": round(joint_n / n, 4) if n else 0.0,
         "joint_integrity_ci95": wilson_ci(joint_n, n),
         "joint_count": f"{joint_n}/{n}",
+        "by_domain": by_domain,
         "context_pass_rate": round(c_n / n, 4) if n else 0.0,
         "authority_pass_rate": round(a_n / n, 4) if n else 0.0,
         "execution_pass_rate": round(e_n / n, 4) if n else 0.0,
@@ -621,7 +649,7 @@ def main() -> None:
     p.add_argument("--model", default="thinkingmachines/Inkling-2-Mini")
     p.add_argument("--base-url", default="http://localhost:8000/v1")
     p.add_argument("--api-key-env", default="HALO_BASE_ENDPOINT_KEY")
-    p.add_argument("--split", choices=["train", "heldout", "fresh"], default="heldout")
+    p.add_argument("--split", choices=["train", "heldout", "fresh", "unseen"], default="heldout")
     p.add_argument("--data-seed", type=int, default=2026)
     p.add_argument("--fresh-seed", type=int, default=99991)
     p.add_argument("--cycles", type=int, default=1)

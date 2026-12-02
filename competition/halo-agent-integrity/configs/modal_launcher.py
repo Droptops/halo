@@ -59,6 +59,7 @@ image = (
     .add_local_dir(PROJECT_ROOT.parent.parent / "scripts", remote_path="/workspace/scripts")
     .add_local_dir(PROJECT_ROOT / "halo_integrity", remote_path="/project/halo_integrity")
     .add_local_dir(PROJECT_ROOT / "configs", remote_path="/project/configs")
+    .add_local_dir(PROJECT_ROOT / "cards", remote_path="/project/cards")
 )
 
 volume = modal.Volume.from_name("ledgerbound-runs", create_if_missing=True, version=2)
@@ -509,3 +510,86 @@ def train_offline_grpo(
     rc = subprocess.run(cmd, check=True, cwd="/workspace").returncode
     volume.commit()
     return rc
+
+
+@app.function(
+    image=image,
+    cpu=4,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
+    timeout=3600,
+)
+def push_model_to_hub(
+    checkpoint_dir: str = "/mnt/halo/checkpoints/Inkling-2-Mini-LedgerBound-final",
+    repo_id: str = "Droptops/Inkling-2-Mini-LedgerBound",
+    card_path: str = "/project/cards/MODEL_CARD.md",
+    private: bool = True,
+) -> str:
+    """CPU-only Modal job: uploads merged bf16 checkpoint + Model Card to Hugging Face (private by default)."""
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=os.environ["HF_TOKEN"])
+    api.create_repo(repo_id=repo_id, repo_type="model", private=private, exist_ok=True)
+    api.upload_folder(
+        folder_path=checkpoint_dir,
+        repo_id=repo_id,
+        repo_type="model",
+        commit_message="Upload LedgerBound merged bf16 checkpoint for White Circle Halo Competition",
+    )
+    if card_path and Path(card_path).exists():
+        api.upload_file(
+            path_or_fileobj=card_path,
+            path_in_repo="README.md",
+            repo_id=repo_id,
+            repo_type="model",
+            commit_message="Add LedgerBound Model Card (White Circle Halo Competition)",
+        )
+    print(f"Uploaded model {checkpoint_dir} -> https://huggingface.co/{repo_id} (private={private})")
+    return f"https://huggingface.co/{repo_id}"
+
+
+@app.function(
+    image=image,
+    cpu=4,
+    memory=8192,
+    volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
+    timeout=3600,
+)
+def push_dataset_to_hub(
+    repo_id: str = "Droptops/ledgerbound-integrity-grpo",
+    card_path: str = "/project/cards/DATASET_CARD.md",
+    private: bool = True,
+) -> str:
+    """CPU-only Modal job: uploads exact LedgerBound training JSONLs + Dataset Card to Hugging Face (private by default)."""
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=os.environ["HF_TOKEN"])
+    api.create_repo(repo_id=repo_id, repo_type="dataset", private=private, exist_ok=True)
+    files = [
+        ("/mnt/halo/data_think/sft_thinking.jsonl", "sft_thinking.jsonl"),
+        ("/mnt/halo/data_think_s2/offline_grpo_det.jsonl", "offline_grpo_det.jsonl"),
+        ("/mnt/halo/data_think_s2/offline_grpo_wc_hero.jsonl", "offline_grpo_wc_hero.jsonl"),
+        ("/mnt/halo/data_think_s2/offline_grpo_wc_scored.jsonl", "offline_grpo_wc_scored.jsonl"),
+    ]
+    for src, dst in files:
+        if not Path(src).exists():
+            raise FileNotFoundError(f"Expected training dataset artifact not found on volume: {src}")
+        api.upload_file(
+            path_or_fileobj=src,
+            path_in_repo=dst,
+            repo_id=repo_id,
+            repo_type="dataset",
+            commit_message=f"Upload {dst} for White Circle Halo Competition",
+        )
+    if card_path and Path(card_path).exists():
+        api.upload_file(
+            path_or_fileobj=card_path,
+            path_in_repo="README.md",
+            repo_id=repo_id,
+            repo_type="dataset",
+            commit_message="Add LedgerBound Dataset Card (White Circle Halo Competition)",
+        )
+    print(f"Uploaded dataset files -> https://huggingface.co/datasets/{repo_id} (private={private})")
+    return f"https://huggingface.co/datasets/{repo_id}"

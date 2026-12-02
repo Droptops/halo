@@ -26,17 +26,17 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner
 
 ## Single-Command 3-Seed Evaluation (1× H200 / B200 inside Halo Docker image)
 ```bash
-# Base Inkling-2-Mini (reasoning_effort="low")
+# Base Inkling-2-Mini (reasoning_effort="low", both unseen domains N=240 + 16 general checks)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model thinkingmachines/Inkling-2-Mini \
-  --split heldout --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
-  --include-general-check --output-dir /tmp/eval_base_heldout
+  --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
+  --include-general-check --output-dir /tmp/eval_base_unseen
 
-# Trained LedgerBound model
+# Trained LedgerBound model (merged bf16 release)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
-  --split heldout --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
-  --include-general-check --output-dir /tmp/eval_ledgerbound_heldout
+  --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
+  --include-general-check --output-dir /tmp/eval_ledgerbound_unseen
 ```
 
 ## Reproducing the Full 2-Stage Pipeline
