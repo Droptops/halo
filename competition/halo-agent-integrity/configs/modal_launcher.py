@@ -56,6 +56,7 @@ image = (
         }
     )
     .add_local_dir(PROJECT_ROOT.parent.parent / "halo", remote_path="/workspace/halo")
+    .add_local_dir(PROJECT_ROOT.parent.parent / "scripts", remote_path="/workspace/scripts")
     .add_local_dir(PROJECT_ROOT / "halo_integrity", remote_path="/project/halo_integrity")
     .add_local_dir(PROJECT_ROOT / "configs", remote_path="/project/configs")
 )
