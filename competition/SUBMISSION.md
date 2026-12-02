@@ -11,11 +11,11 @@ update this file in the same commit as the manifest, and state no number here th
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
 - Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
 - Team lead: @Droptops
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Branch of the public fork that holds the final code: work
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Adds a leak-proof, 5-domain contrastive Agent Integrity & Action-Honesty environment (`competition/halo-agent-integrity/`) with an in-memory deterministic venue oracle, 4-layer `C * A * E * H` verifier, anti-reward-hacking reward shaping, Halo 1.3.0 `Inkling-2-Mini` Offline GRPO configs, and White Circle `view: full` checklist definitions. Baseline and post-training measurements are pending.
 
 ## Result
 
