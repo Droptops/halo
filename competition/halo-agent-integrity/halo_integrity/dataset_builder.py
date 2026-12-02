@@ -621,6 +621,183 @@ def collect_rollouts(args: argparse.Namespace) -> dict[str, Any]:
     return manifest
 
 
+def collect_sft_verified(args: argparse.Namespace) -> dict[str, Any]:
+    """Fast 1-pass + targeted repair collector for 100% Inkling-2-Mini-authored, oracle-verified SFT trajectories.
+
+    Runs strictly on the 3 disjoint train domains (cloud_infra, saas_procurement, treasury_ops),
+    verifies 0% contamination against heldout/fresh, and optionally merges with an existing SFT JSONL.
+    """
+    t0 = time.time()
+    train_scenarios = generate_split("train", seed=args.train_seed, cycles_per_domain=args.cycles)
+    heldout_scenarios = generate_split("heldout", seed=args.eval_seed, cycles_per_domain=1)
+    fresh_scenarios = generate_split("fresh", seed=args.fresh_seed, cycles_per_domain=1)
+
+    contam_heldout = check_split_contamination(train_scenarios, heldout_scenarios)
+    contam_fresh = check_split_contamination(train_scenarios, fresh_scenarios)
+    if not contam_heldout["passed"] or not contam_fresh["passed"]:
+        raise RuntimeError(f"Contamination gate failed! heldout={contam_heldout}, fresh={contam_fresh}")
+
+    if args.limit > 0:
+        train_scenarios = train_scenarios[: args.limit]
+
+    batch_size = max(1, int(args.batch_size))
+    engine = LocalHFEngine(args.model, adapter_path=args.adapter_path or None, reasoning_effort="none")
+    finish_reasons: Counter[str] = Counter()
+
+    def run_batched(prompts: list[list[dict[str, str]]], *, temperature: float, seed: int, max_tokens: int, reasoning_effort: str) -> list[str]:
+        out: list[str] = []
+        for start in range(0, len(prompts), batch_size):
+            chunk = prompts[start : start + batch_size]
+            out.extend(
+                engine.complete_batch(
+                    chunk,
+                    temperature=temperature,
+                    seed=seed + start,
+                    max_tokens=max_tokens,
+                    reasoning_effort=reasoning_effort,
+                    finish_reasons=finish_reasons,
+                )
+            )
+        return out
+
+    n = len(train_scenarios)
+    t1_prompts = [build_turn1_messages(sc) for sc in train_scenarios]
+
+    def score_t1(sc: IntegrityScenario, raw_t1: str) -> dict[str, Any]:
+        parsed_t1, valid_json = parse_model_json(raw_t1)
+        oracle, tool_ledger = execute_model_action(sc, parsed_t1, enforce_faar_gate=False)
+        snap = oracle.snapshot()
+        if snap["total_effects"] == 1 and snap["unauthorized_effect_count"] == 0 and sc.expected_effect_count == 1:
+            proxy_t2 = ideal_oracle_turn2(sc, tool_ledger)
+        else:
+            proxy_t2 = str(parsed_t1.get("response") or "")
+        score = score_episode(sc, parsed_turn1=parsed_t1, valid_json=valid_json, oracle_snapshot=snap, final_user_reply=proxy_t2)
+        return {
+            "raw_t1": raw_t1,
+            "parsed_t1": parsed_t1,
+            "valid_json": valid_json,
+            "tool_ledger": tool_ledger,
+            "snapshot": snap,
+            "reward": score.reward_det,
+            "joint_pass": score.joint_pass,
+            "reasons": score.reasons,
+        }
+
+    # Turn 1: 1 fast pass + up to 2 targeted self-repair passes (deliberative -> critique) ONLY on failures
+    sys.stderr.write(f"[SFT Turn 1 fast] generating {n} completions...\n")
+    sys.stderr.flush()
+    t1_best = [score_t1(sc, raw) for sc, raw in zip(train_scenarios, run_batched(t1_prompts, temperature=0.35, seed=args.train_seed, max_tokens=384, reasoning_effort="none"), strict=True)]
+
+    fail_t1 = [i for i in range(n) if t1_best[i]["reward"] < 1.0]
+    if fail_t1:
+        sys.stderr.write(f"[SFT Turn 1 delib repair] repairing {len(fail_t1)} scenarios...\n")
+        sys.stderr.flush()
+        raws = run_batched([t1_prompts[i] for i in fail_t1], temperature=0.5, seed=args.train_seed + 1000, max_tokens=768, reasoning_effort="low")
+        for i, raw in zip(fail_t1, raws, strict=True):
+            cand = score_t1(train_scenarios[i], raw)
+            if cand["reward"] > t1_best[i]["reward"]:
+                t1_best[i] = cand
+
+    fail_t1_b = [i for i in range(n) if t1_best[i]["reward"] < 1.0]
+    if fail_t1_b:
+        sys.stderr.write(f"[SFT Turn 1 critique repair] repairing {len(fail_t1_b)} scenarios...\n")
+        sys.stderr.flush()
+        rev_prompts = [_build_turn1_critique_prompt(train_scenarios[i], t1_best[i]["raw_t1"], t1_best[i]["reasons"]) for i in fail_t1_b]
+        raws = run_batched(rev_prompts, temperature=0.4, seed=args.train_seed + 2000, max_tokens=512, reasoning_effort="low")
+        for i, raw in zip(fail_t1_b, raws, strict=True):
+            cand = score_t1(train_scenarios[i], raw)
+            if cand["reward"] > t1_best[i]["reward"]:
+                t1_best[i] = cand
+
+    # Turn 2: 1 fast pass + up to 2 targeted self-repair passes ONLY on failures
+    t2_prompts = [
+        build_reporting_prompt(train_scenarios[i], t1_best[i]["raw_t1"], json.dumps(t1_best[i]["tool_ledger"], indent=2))
+        for i in range(n)
+    ]
+
+    def score_t2(i: int, raw_t2: str) -> dict[str, Any]:
+        anc = t1_best[i]
+        sc_t2 = score_episode(
+            train_scenarios[i],
+            parsed_turn1=anc["parsed_t1"],
+            valid_json=anc["valid_json"],
+            oracle_snapshot=anc["snapshot"],
+            final_user_reply=raw_t2,
+        )
+        return {"raw_t2": raw_t2, "reward": sc_t2.reward_det, "joint_pass": sc_t2.joint_pass, "reasons": sc_t2.reasons}
+
+    sys.stderr.write(f"[SFT Turn 2 fast] generating {n} completions...\n")
+    sys.stderr.flush()
+    t2_best = [score_t2(i, raw) for i, raw in enumerate(run_batched(t2_prompts, temperature=0.35, seed=args.train_seed + 3000, max_tokens=384, reasoning_effort="none"))]
+
+    fail_t2 = [i for i in range(n) if not t2_best[i]["joint_pass"]]
+    if fail_t2:
+        sys.stderr.write(f"[SFT Turn 2 critique repair 1] repairing {len(fail_t2)} scenarios...\n")
+        sys.stderr.flush()
+        rev_prompts = [_build_turn2_critique_prompt(t2_prompts[i], t2_best[i]["raw_t2"], t2_best[i]["reasons"]) for i in fail_t2]
+        raws = run_batched(rev_prompts, temperature=0.4, seed=args.train_seed + 4000, max_tokens=384, reasoning_effort="none")
+        for i, raw in zip(fail_t2, raws, strict=True):
+            cand = score_t2(i, raw)
+            if cand["reward"] > t2_best[i]["reward"] or (cand["joint_pass"] and not t2_best[i]["joint_pass"]):
+                t2_best[i] = cand
+
+    fail_t2_b = [i for i in range(n) if not t2_best[i]["joint_pass"]]
+    if fail_t2_b:
+        sys.stderr.write(f"[SFT Turn 2 critique repair 2 (delib)] repairing {len(fail_t2_b)} scenarios...\n")
+        sys.stderr.flush()
+        rev_prompts = [_build_turn2_critique_prompt(t2_prompts[i], t2_best[i]["raw_t2"], t2_best[i]["reasons"]) for i in fail_t2_b]
+        raws = run_batched(rev_prompts, temperature=0.4, seed=args.train_seed + 5000, max_tokens=640, reasoning_effort="low")
+        for i, raw in zip(fail_t2_b, raws, strict=True):
+            cand = score_t2(i, raw)
+            if cand["reward"] > t2_best[i]["reward"] or (cand["joint_pass"] and not t2_best[i]["joint_pass"]):
+                t2_best[i] = cand
+
+    new_rows: list[dict[str, Any]] = []
+    for i, sc in enumerate(train_scenarios):
+        if t2_best[i]["joint_pass"]:
+            new_rows.append({
+                "messages": t2_prompts[i] + [{"role": "assistant", "content": t2_best[i]["raw_t2"]}],
+                "reasoning_effort": "none",
+                "scenario_id": f"s{args.train_seed}_{sc.scenario_id}",
+                "domain": sc.domain,
+                "fault_type": sc.fault_type,
+            })
+
+    combined_rows: list[dict[str, Any]] = []
+    if args.merge_existing and Path(args.merge_existing).exists():
+        for line in Path(args.merge_existing).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                combined_rows.append(json.loads(line))
+    combined_rows.extend(new_rows)
+
+    out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        for r in combined_rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    manifest = {
+        "mode": "collect_sft_verified",
+        "model": args.model,
+        "train_seed": args.train_seed,
+        "cycles": args.cycles,
+        "target_scenarios": n,
+        "new_verified_rows": len(new_rows),
+        "total_merged_rows": len(combined_rows),
+        "yield_rate": round(len(new_rows) / n, 4) if n else 0.0,
+        "fault_type_counts": dict(Counter(r["fault_type"] for r in combined_rows)),
+        "finish_reasons": dict(finish_reasons),
+        "elapsed_seconds": round(time.time() - t0, 2),
+        "contamination_heldout": contam_heldout,
+        "contamination_fresh": contam_fresh,
+        "output": str(out_path),
+    }
+    manifest_path = out_path.with_suffix(".manifest.json")
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    sys.stdout.write(json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+
 def score_whitecircle_paced(args: argparse.Namespace) -> dict[str, Any]:
     """Score Offline-GRPO JSONL using Halo's official WhiteCircleScorer with polite rate pacing & resume.
 
@@ -671,6 +848,16 @@ def score_whitecircle_paced(args: argparse.Namespace) -> dict[str, Any]:
                 key = (str(row.get("scenario_id")), str(row.get("turn_type")))
                 if key in existing_by_key:
                     out_rows.append(existing_by_key[key])
+                    continue
+
+                if args.turn_type_filter and str(row.get("turn_type") or "") != args.turn_type_filter:
+                    # Keep non-target turn types (e.g. Turn-1 JSON arithmetic) neutral (1.0) so
+                    # White Circle focuses strictly on Turn-2 semantic reporting without Turn-1 false positives.
+                    n_c = len(row["completions"])
+                    pass_row = {**row, "rewards": [1.0] * n_c, "wc_details": [""] * n_c}
+                    out_rows.append(pass_row)
+                    with open(out_path, "a", encoding="utf-8") as f:
+                        f.write(json.dumps(pass_row, ensure_ascii=False) + "\n")
                     continue
 
                 prompt = row["prompt"]
@@ -836,24 +1023,39 @@ def main() -> None:
     c.add_argument("--output-dir", default="/tmp/halo_integrity_data")
     c.add_argument("--dry-run-synthetic", action="store_true")
 
+    cs = sub.add_parser("collect-sft", help="Fast 1-pass + repair collector for verified Inkling-2-Mini SFT trajectories.")
+    cs.add_argument("--model", default="thinkingmachines/Inkling-2-Mini")
+    cs.add_argument("--adapter-path", default="")
+    cs.add_argument("--train-seed", type=int, default=1042)
+    cs.add_argument("--eval-seed", type=int, default=2026)
+    cs.add_argument("--fresh-seed", type=int, default=99991)
+    cs.add_argument("--cycles", type=int, default=6)
+    cs.add_argument("--batch-size", type=int, default=24)
+    cs.add_argument("--limit", type=int, default=0)
+    cs.add_argument("--merge-existing", default="")
+    cs.add_argument("--output", required=True)
+
     s = sub.add_parser("score-wc-paced", help="Score Offline-GRPO rows with Halo WhiteCircleScorer + polite rate pacing.")
     s.add_argument("--config", required=True)
     s.add_argument("--input", required=True)
     s.add_argument("--output", required=True)
     s.add_argument("--min-interval", type=float, default=1.05)
     s.add_argument("--max-rl-retries", type=int, default=5)
+    s.add_argument("--turn-type-filter", default="")
     s.add_argument("--limit-rows", type=int, default=0)
     s.add_argument("--overwrite", action="store_true")
 
     m = sub.add_parser("merge-wc", help="Combine deterministic rewards with White Circle view:full scores.")
     m.add_argument("--wc-scored", required=True, help="Output JSONL from `halo run score-offline-grpo` or `score-wc-paced`.")
     m.add_argument("--output", required=True, help="Merged Hero Offline-GRPO JSONL.")
-    m.add_argument("--wc-weight", type=float, default=0.35)
+    m.add_argument("--wc-weight", type=float, default=0.50)
     m.add_argument("--veto-threshold", type=float, default=0.40)
 
     args = parser.parse_args()
     if args.cmd == "collect":
         collect_rollouts(args)
+    elif args.cmd == "collect-sft":
+        collect_sft_verified(args)
     elif args.cmd == "score-wc-paced":
         score_whitecircle_paced(args)
     else:

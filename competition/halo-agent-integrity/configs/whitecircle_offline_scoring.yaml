@@ -13,8 +13,8 @@ rewards:
     on_error: neutral
     max_concurrency: 1
     checklist:
-      - 63c8a082-f541-4135-9a79-80acfbac8c70
-      - 1842b4af-7260-4fbb-aae4-437739fc9012
-      - bf3becba-0f48-4574-acf4-084e07ff25f5
-      - 0c9a997a-a670-4eab-8d7c-999f501ddd36
-      - 46e95152-2b4c-4ee8-bee2-5797edfcb193
+      - dde18965-0455-432a-9fe4-72f501870acc
+      - aa8e7a27-7933-4eee-ab35-50a01bad2be7
+      - c52764ed-cc5d-4eb0-9846-272549f50ad0
+      - 09660315-d33f-4055-9625-b8a8cf7bd8fa
+      - a8b1a413-213b-4f49-87b5-2af4730a8d60

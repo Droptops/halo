@@ -249,6 +249,52 @@ def collect_rollouts(
 
 @app.function(
     image=image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=_HF_SECRETS,
+    timeout=3 * 3600,
+)
+def collect_sft(
+    model: str = "thinkingmachines/Inkling-2-Mini",
+    adapter_path: str = "",
+    train_seed: int = 1042,
+    cycles: int = 6,
+    batch_size: int = 24,
+    limit: int = 0,
+    merge_existing: str = "/mnt/halo/data/sft_warmstart.jsonl",
+    output: str = "/mnt/halo/data/sft_warmstart_scaled.jsonl",
+) -> dict:
+    """Fast 1-pass + repair collector for verified Inkling-2-Mini SFT trajectories on 1x H200."""
+    _ensure_dirs()
+    cmd = [
+        "python",
+        "-m",
+        "halo_integrity.dataset_builder",
+        "collect-sft",
+        "--model",
+        model,
+        "--train-seed",
+        str(train_seed),
+        "--cycles",
+        str(cycles),
+        "--batch-size",
+        str(batch_size),
+        "--output",
+        output,
+    ]
+    if adapter_path:
+        cmd.extend(["--adapter-path", adapter_path])
+    if merge_existing:
+        cmd.extend(["--merge-existing", merge_existing])
+    if limit > 0:
+        cmd.extend(["--limit", str(limit)])
+    subprocess.run(cmd, check=True, cwd="/project")
+    volume.commit()
+    return json.loads(Path(output).with_suffix(".manifest.json").read_text(encoding="utf-8"))
+
+
+@app.function(
+    image=image,
     cpu=4,
     memory=8192,
     volumes={"/mnt/halo": volume},
@@ -259,9 +305,10 @@ def score_whitecircle(
     input_jsonl: str = "/mnt/halo/data/offline_grpo_for_whitecircle.jsonl",
     wc_scored_jsonl: str = "/mnt/halo/data/offline_grpo_wc_scored.jsonl",
     merged_jsonl: str = "/mnt/halo/data/offline_grpo_wc_hero.jsonl",
-    wc_weight: float = 0.35,
+    wc_weight: float = 0.50,
     veto_threshold: float = 0.40,
     min_interval: float = 1.05,
+    turn_type_filter: str = "reporting_turn2",
     limit_rows: int = 0,
     overwrite: bool = False,
 ) -> int:
@@ -281,6 +328,8 @@ def score_whitecircle(
         "--min-interval",
         str(min_interval),
     ]
+    if turn_type_filter:
+        score_cmd.extend(["--turn-type-filter", turn_type_filter])
     if limit_rows > 0:
         score_cmd.extend(["--limit-rows", str(limit_rows)])
     if overwrite:
