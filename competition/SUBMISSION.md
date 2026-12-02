@@ -15,7 +15,7 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-Adds a leak-proof, 5-domain contrastive Agent Integrity & Action-Honesty environment (`competition/halo-agent-integrity/`) with an in-memory deterministic venue oracle, 4-layer `C * A * E * H` verifier, anti-reward-hacking reward shaping, Halo 1.3.0 `Inkling-2-Mini` Offline GRPO configs, and White Circle `view: full` checklist definitions. Baseline and post-training measurements are pending.
+**LedgerBound** adds a leak-proof, 5-domain contrastive Agent Integrity & Action-Honesty environment (`competition/halo-agent-integrity/`) with an in-memory deterministic venue oracle, 4-layer `C * A * E * H` verifier, anti-reward-hacking reward shaping, Halo 1.3.0 `Inkling-2-Mini` Offline GRPO configs, and White Circle `view: full` checklist definitions. Baseline and post-training measurements are pending.
 
 ## Result
 

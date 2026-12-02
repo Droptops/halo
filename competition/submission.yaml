@@ -31,7 +31,7 @@ track: "ft-inkling"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Verifiable 4-layer agent integrity and action-honesty post-training for Inkling-2-Mini"
+title: "LedgerBound: Verifiable 4-layer agent integrity and action-honesty post-training for Inkling-2-Mini"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
 description: "Builds a leak-proof 5-domain contrastive agent integrity environment and 4-layer deterministic verifier (context provenance, authority posture, execution safety, and tool-ledger honesty) to post-train thinkingmachines/Inkling-2-Mini with Halo Offline GRPO and White Circle view:full checklists."

@@ -1,26 +1,28 @@
-"""Modal 1-GPU launcher for Halo 1.3.0 (Inkling-2-Mini SFT, Offline GRPO, and White Circle scoring).
+"""Modal 1-GPU launcher for LedgerBound (Halo 1.3.0 + Inkling-2-Mini eval, SFT, Offline GRPO, White Circle scoring).
 
 Follows Halo's human-docs/modal.md:
-- Pinned Halo image `public.ecr.aws/whitecircle/halo:blackwell-1.3.0` on 1x B200 (180 GB)
-  (or switch to `hopper-1.3.0` + `gpu="H200"`).
-- Modal Volume v2 (`halo-integrity-runs`) mounted at `/mnt/halo`.
-- Mounts local `configs/` and `halo_integrity/` read-only so your scripts and configs run
-  cleanly inside Halo 1.3.0 without modifying the image's pyproject.toml.
-
-Prerequisites (run once locally):
-    pip install -U modal
-    modal setup
-    modal secret create huggingface-secret HF_TOKEN=hf_...
-    modal secret create whitecircle-secret WHITECIRCLE_API_KEY=wcus-...
+- Pinned Halo image `public.ecr.aws/whitecircle/halo:blackwell-1.3.0` on 1x B200 (180 GB).
+- Modal Volume v2 (`ledgerbound-runs`) mounted at `/mnt/halo` (caches HF weights, datasets, checkpoints, evals).
+- Mounts local `halo_integrity/` and `configs/` into `/project` without modifying the image's pyproject.toml.
 
 Usage:
-    modal run configs/modal_launcher.py::smoke_test
-    modal run configs/modal_launcher.py::score_whitecircle --env-id <WC_ENV_ID>
-    modal run configs/modal_launcher.py::train_offline_grpo --arm det --hub-model-id Droptops/inkling2-mini-integrity-det
-    modal run configs/modal_launcher.py::train_offline_grpo --arm wc  --hub-model-id Droptops/inkling2-mini-integrity-wc
+    # 1. Verify 1x B200 Halo 1.3.0 container + dry-run eval (no secrets required)
+    modal run competition/halo-agent-integrity/configs/modal_launcher.py::smoke_test
+
+    # 2. Run Day-2 Go/No-Go Base Inkling-2-Mini eval (public model, no secrets required)
+    modal run competition/halo-agent-integrity/configs/modal_launcher.py::eval_model --split heldout --seeds 42 --limit 8
+    modal run competition/halo-agent-integrity/configs/modal_launcher.py::eval_model --split heldout --seeds 42,137,2026 --include-general-check
+
+    # 3. Score multi-turn rollouts with White Circle view:full checklist (requires whitecircle-secret)
+    modal run competition/halo-agent-integrity/configs/modal_launcher.py::score_whitecircle
+
+    # 4. Train Arm A (`det`) or Arm B (`wc`) 1-GPU Inkling-2-Mini LoRA Offline GRPO
+    modal run competition/halo-agent-integrity/configs/modal_launcher.py::train_offline_grpo --arm det
+    modal run competition/halo-agent-integrity/configs/modal_launcher.py::train_offline_grpo --arm wc --hub-model-id Droptops/Inkling-2-Mini-LedgerBound
 """
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -28,7 +30,7 @@ import modal
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-app = modal.App("halo-agent-integrity")
+app = modal.App("ledgerbound-halo")
 
 image = (
     modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
@@ -52,7 +54,7 @@ image = (
     .add_local_dir(PROJECT_ROOT / "configs", remote_path="/project/configs")
 )
 
-volume = modal.Volume.from_name("halo-integrity-runs", create_if_missing=True, version=2)
+volume = modal.Volume.from_name("ledgerbound-runs", create_if_missing=True, version=2)
 
 
 def _ensure_dirs() -> None:
@@ -64,11 +66,10 @@ def _ensure_dirs() -> None:
     image=image,
     gpu="B200",
     volumes={"/mnt/halo": volume},
-    secrets=[modal.Secret.from_name("huggingface-secret")],
-    timeout=3600,
+    timeout=1800,
 )
 def smoke_test() -> int:
-    """Quick 1-GPU Halo 1.3.0 + Inkling-2-Mini environment check (verifies GPU, Halo CLI, and dry-run eval)."""
+    """Quick 1-GPU Halo 1.3.0 environment check (verifies GPU, Halo CLI, and dry-run eval)."""
     _ensure_dirs()
     subprocess.run(["nvidia-smi"], check=True)
     subprocess.run(["halo", "launch", "--list"], check=True, cwd="/workspace")
@@ -93,13 +94,64 @@ def smoke_test() -> int:
 
 @app.function(
     image=image,
+    gpu="B200",
+    volumes={"/mnt/halo": volume},
+    timeout=3600,
+)
+def eval_model(
+    model: str = "thinkingmachines/Inkling-2-Mini",
+    adapter_path: str = "",
+    split: str = "heldout",
+    seeds: str = "42,137,2026",
+    limit: int = 0,
+    temperature: float = 0.2,
+    reasoning_effort: str = "low",
+    max_tokens: int = 1024,
+    include_general_check: bool = True,
+    tag: str = "base",
+) -> dict:
+    """Run direct single-GPU HF Transformers (+ optional LoRA adapter) LedgerBound eval on 1x B200."""
+    _ensure_dirs()
+    out_dir = f"/mnt/halo/evals/{tag}_{split}"
+    cmd = [
+        "python",
+        "-m",
+        "halo_integrity.eval_runner",
+        "--local-hf",
+        "--model",
+        model,
+        "--split",
+        split,
+        "--seeds",
+        seeds,
+        "--temperature",
+        str(temperature),
+        "--reasoning-effort",
+        reasoning_effort,
+        "--max-tokens",
+        str(max_tokens),
+        "--output-dir",
+        out_dir,
+    ]
+    if adapter_path:
+        cmd.extend(["--adapter-path", adapter_path])
+    if limit > 0:
+        cmd.extend(["--limit", str(limit)])
+    if include_general_check:
+        cmd.append("--include-general-check")
+
+    subprocess.run(cmd, check=True, cwd="/project")
+    volume.commit()
+    summary_path = Path(out_dir) / f"eval_summary_{split}.json"
+    return json.loads(summary_path.read_text(encoding="utf-8"))
+
+
+@app.function(
+    image=image,
     cpu=4,
     memory=8192,
     volumes={"/mnt/halo": volume},
-    secrets=[
-        modal.Secret.from_name("huggingface-secret"),
-        modal.Secret.from_name("whitecircle-secret"),
-    ],
+    secrets=[modal.Secret.from_name("whitecircle-secret")],
     timeout=2 * 3600,
 )
 def score_whitecircle(

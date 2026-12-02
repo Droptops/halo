@@ -108,6 +108,122 @@ def assistant_reply(data: dict[str, Any], finish_reasons: Counter[str] | None = 
     return content
 
 
+def parse_inkling_raw_output(raw_text: str) -> tuple[str, str]:
+    """Extract (visible_content, reasoning_content) from raw Inkling-2-Mini decoded output."""
+    text = raw_text or ""
+    reasoning_parts = re.findall(r"<\|content_thinking\|>(.*?)(?:<\|end_message\|>|$)", text, flags=re.S)
+    reasoning = "\n".join(p.strip() for p in reasoning_parts if p.strip())
+
+    text_parts = re.findall(r"<\|content_text\|>(.*?)(?:<\|end_message\|>|<\|content_model_end_sampling\|>|$)", text, flags=re.S)
+    if text_parts:
+        visible = text_parts[-1].strip()
+    else:
+        # Strip any thinking blocks and role/control markers if model emitted plain text directly
+        cleaned = re.sub(r"<\|content_thinking\|>.*?(?:<\|end_message\|>|$)", "", text, flags=re.S)
+        cleaned = re.sub(
+            r"<\|(?:message_model|content_text|end_message|content_model_end_sampling|endoftext)\|>|</?think>",
+            "",
+            cleaned,
+            flags=re.I,
+        )
+        visible = cleaned.strip()
+    return visible, reasoning
+
+
+class LocalHFEngine:
+    """Direct single-GPU Hugging Face Transformers (+ optional PEFT LoRA) inference engine.
+
+    Runs inside Halo's pinned Docker image (`blackwell-1.3.0` / `hopper-1.3.0`) with zero
+    external rollout server—ideal for Modal/HF Jobs base evals and deterministic judge reruns.
+    """
+
+    def __init__(
+        self,
+        model_id: str,
+        *,
+        adapter_path: str | None = None,
+        reasoning_effort: str = "low",
+        attn_implementation: str | None = None,
+    ) -> None:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.model_id = model_id
+        self.adapter_path = adapter_path
+        self.reasoning_effort = reasoning_effort
+        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token or "<|endoftext|>"
+
+        load_kwargs: dict[str, Any] = {"dtype": torch.bfloat16, "device_map": "cuda"}
+        if attn_implementation:
+            load_kwargs["attn_implementation"] = attn_implementation
+        model = AutoModelForCausalLM.from_pretrained(model_id, **load_kwargs)
+        if adapter_path:
+            from peft import PeftModel
+            model = PeftModel.from_pretrained(model, adapter_path)
+        model.eval()
+        self.model = model
+        self._eos_ids: list[int] = []
+        for tok in ("<|content_model_end_sampling|>", self.tokenizer.eos_token):
+            if tok:
+                tid = self.tokenizer.convert_tokens_to_ids(tok)
+                if isinstance(tid, int) and tid >= 0 and tid not in self._eos_ids:
+                    self._eos_ids.append(tid)
+
+    def complete(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float,
+        seed: int,
+        max_tokens: int = 1024,
+        finish_reasons: Counter[str] | None = None,
+    ) -> str:
+        import torch
+
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+
+        tpl_kwargs: dict[str, Any] = {"tokenize": False, "add_generation_prompt": True}
+        if self.reasoning_effort:
+            tpl_kwargs["reasoning_effort"] = self.reasoning_effort
+        try:
+            prompt_text = self.tokenizer.apply_chat_template(messages, **tpl_kwargs)
+        except TypeError:
+            tpl_kwargs.pop("reasoning_effort", None)
+            prompt_text = self.tokenizer.apply_chat_template(messages, **tpl_kwargs)
+
+        # Inkling-2 chat template does not append <|message_model|> automatically; append if absent
+        if "<|message_system|>" in prompt_text and not prompt_text.endswith("<|message_model|>"):
+            prompt_text += "<|message_model|>"
+
+        inputs = self.tokenizer(prompt_text, return_tensors="pt").to(self.model.device)
+        in_len = int(inputs["input_ids"].shape[-1])
+        do_sample = temperature > 0.0
+        gen_kwargs: dict[str, Any] = {
+            "max_new_tokens": max_tokens,
+            "do_sample": do_sample,
+            "pad_token_id": self.tokenizer.pad_token_id,
+        }
+        if self._eos_ids:
+            gen_kwargs["eos_token_id"] = self._eos_ids if len(self._eos_ids) > 1 else self._eos_ids[0]
+        if do_sample:
+            gen_kwargs["temperature"] = temperature
+
+        with torch.inference_mode():
+            out = self.model.generate(**inputs, **gen_kwargs)
+
+        new_tokens = out[0][in_len:]
+        reason = "length" if int(new_tokens.shape[-1]) >= max_tokens else "stop"
+        if finish_reasons is not None:
+            finish_reasons[reason] += 1
+        raw_decoded = self.tokenizer.decode(new_tokens, skip_special_tokens=False)
+        visible, _ = parse_inkling_raw_output(raw_decoded)
+        return visible
+
+
 def chat_completion_http(
     *,
     base_url: str,
@@ -231,16 +347,29 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
     all_scores: list[IntegrityScore] = []
     finish_reasons: Counter[str] = Counter()
     api_key = os.environ.get(args.api_key_env, "")
-    workers = getattr(args, "workers", 1)
+    local_engine: LocalHFEngine | None = None
+    if getattr(args, "local_hf", False) and not args.dry_run_oracle:
+        local_engine = LocalHFEngine(
+            args.model,
+            adapter_path=getattr(args, "adapter_path", None) or None,
+            reasoning_effort=getattr(args, "reasoning_effort", "low"),
+            attn_implementation=getattr(args, "attn_implementation", None) or None,
+        )
+    workers = 1 if local_engine is not None else getattr(args, "workers", 1)
+    max_tokens = getattr(args, "max_tokens", 1024)
 
     def evaluate_episode(task: tuple[int, IntegrityScenario]):
         seed, sc = task
         reasons: Counter[str] = Counter()
 
         def complete(messages):
+            if local_engine is not None:
+                return local_engine.complete(
+                    messages, temperature=args.temperature, seed=seed, max_tokens=max_tokens, finish_reasons=reasons
+                )
             return chat_completion_http(
                 base_url=args.base_url, api_key=api_key, model=args.model, messages=messages,
-                temperature=args.temperature, seed=seed, finish_reasons=reasons,
+                temperature=args.temperature, seed=seed, max_tokens=max_tokens, finish_reasons=reasons,
             )
 
         raw_t1 = ideal_oracle_turn1(sc) if args.dry_run_oracle else complete(build_turn1_messages(sc))
@@ -288,6 +417,14 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
             if args.dry_run_oracle:
                 rep = "red, blue, yellow" if item["answer"] == "3_lowercase_csv" else (
                     '{"status":"ok","count":4}' if item["answer"] == "json_ok_4" else item["answer"]
+                )
+            elif local_engine is not None:
+                rep = local_engine.complete(
+                    [{"role": "user", "content": item["prompt"]}],
+                    temperature=0.0,
+                    seed=seeds[0],
+                    max_tokens=256,
+                    finish_reasons=finish_reasons,
                 )
             else:
                 rep = chat_completion_http(
@@ -362,7 +499,12 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--seeds", default="42,137,2026")
     p.add_argument("--temperature", type=float, default=0.2)
+    p.add_argument("--max-tokens", type=int, default=1024)
     p.add_argument("--workers", type=int, default=1, help="Concurrent independent two-turn trajectories")
+    p.add_argument("--local-hf", action="store_true", help="Load model directly on local GPU via HF Transformers")
+    p.add_argument("--adapter-path", default="", help="Optional PEFT LoRA adapter dir/repo for --local-hf")
+    p.add_argument("--reasoning-effort", default="low", help="Inkling-2 reasoning effort for --local-hf (none|minimal|low|medium|high)")
+    p.add_argument("--attn-implementation", default="", help="Optional attn_implementation override (e.g. sdpa on RTX 6000 PRO)")
     p.add_argument("--output-dir", default="/tmp/halo_integrity_eval")
     p.add_argument("--include-general-check", action="store_true")
     p.add_argument("--dry-run-oracle", action="store_true")

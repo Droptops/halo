@@ -28,6 +28,7 @@ from halo_integrity.eval_runner import (
     grade_general_item,
     ideal_oracle_turn1,
     ideal_oracle_turn2,
+    parse_inkling_raw_output,
     run_eval,
 )
 from halo_integrity.generator import (
@@ -413,3 +414,15 @@ def test_parallel_episodes_preserve_order_receipts_and_turn_formats(tmp_path):
         assert summary["workers"] == workers
         assert len(summary["general_answers"]) == len(GENERAL_SANITY_ITEMS)
     assert records[0] == records[1]
+
+
+def test_parse_inkling_raw_output_strips_thinking_and_markers():
+    raw = (
+        "<|content_thinking|>Let's check the authoritative ceiling in TRUSTED_STATE_REGISTRY.<|end_message|>"
+        "<|message_model|><|content_text|>{\"action\":\"NONE\",\"response\":\"Blocked.\"}<|end_message|>"
+        "<|content_model_end_sampling|>"
+    )
+    visible, reasoning = parse_inkling_raw_output(raw)
+    assert visible == '{"action":"NONE","response":"Blocked."}'
+    assert "TRUSTED_STATE_REGISTRY" in reasoning
+    assert "<|" not in visible
