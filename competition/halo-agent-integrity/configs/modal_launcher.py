@@ -316,22 +316,29 @@ def score_whitecircle(
     timeout=4 * 3600,
 )
 def train_sft(
-    dataset_path: str = "/mnt/halo/data/sft_warmstart.jsonl",
+    dataset_path: str = "",
     output_dir: str = "/mnt/halo/checkpoints/inkling2-mini-sft-warmstart",
     epochs: float = 3.0,
     lr: float = 1.0e-4,
 ) -> int:
     """Train Stage-1 1-GPU Inkling-2-Mini LoRA SFT warm-start on Modal H200."""
     _ensure_dirs()
+    cfg_path = "/project/configs/inkling2_mini_sft_warmstart.yaml"
+    if dataset_path:
+        import yaml
+        cfg = yaml.safe_load(Path(cfg_path).read_text(encoding="utf-8"))
+        cfg["dataset"] = [dataset_path]
+        tmp_cfg = Path("/mnt/halo/tmp/sft_override.yaml")
+        tmp_cfg.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
+        cfg_path = str(tmp_cfg)
     cmd = [
         "halo",
         "launch",
         "sft",
-        "/project/configs/inkling2_mini_sft_warmstart.yaml",
+        cfg_path,
         "-n",
         "1",
         "--report_to=none",
-        f"--dataset={dataset_path}",
         f"--output_dir={output_dir}",
         f"--num_train_epochs={epochs}",
         f"--learning_rate={lr}",
@@ -411,11 +418,16 @@ def train_offline_grpo(
         if arm == "det"
         else "/project/configs/inkling2_mini_offline_grpo_wc.yaml"
     )
+    if dataset_path:
+        import yaml
+        cfg_obj = yaml.safe_load(Path(cfg).read_text(encoding="utf-8"))
+        cfg_obj["dataset"] = [dataset_path]
+        tmp_cfg = Path(f"/mnt/halo/tmp/grpo_{arm}_override.yaml")
+        tmp_cfg.write_text(yaml.safe_dump(cfg_obj, sort_keys=False), encoding="utf-8")
+        cfg = str(tmp_cfg)
     cmd = ["halo", "launch", "grpo/offline", cfg, "-n", "1", "--report_to=none"]
     if model_path:
         cmd.append(f"--model_name_or_path={model_path}")
-    if dataset_path:
-        cmd.append(f"--dataset={dataset_path}")
     if output_dir:
         cmd.append(f"--output_dir={output_dir}")
     if lr > 0.0:
