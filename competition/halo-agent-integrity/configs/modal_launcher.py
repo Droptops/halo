@@ -317,9 +317,10 @@ def score_whitecircle(
 def train_offline_grpo(
     arm: str = "wc",
     max_steps: int = -1,
+    output_dir: str = "",
     hub_model_id: str = "",
 ) -> int:
-    """Train Arm A (`det`) or Arm B (`wc`) 1-GPU Inkling-2-Mini LoRA Offline GRPO on Modal B200."""
+    """Train Arm A (`det`) or Arm B (`wc`) 1-GPU Inkling-2-Mini LoRA Offline GRPO on Modal H200."""
     _ensure_dirs()
     cfg = (
         "/project/configs/inkling2_mini_offline_grpo_det.yaml"
@@ -327,8 +328,12 @@ def train_offline_grpo(
         else "/project/configs/inkling2_mini_offline_grpo_wc.yaml"
     )
     cmd = ["halo", "launch", "grpo/offline", cfg, "-n", "1", "--report_to=none"]
+    if output_dir:
+        cmd.append(f"--output_dir={output_dir}")
     if max_steps > 0:
         cmd.append(f"--max_steps={max_steps}")
+        if max_steps <= 20:
+            cmd.extend(["--save_strategy=no", "--eval_strategy=no"])
     if hub_model_id:
         cmd.extend(["--push_to_hub=true", f"--hub_model_id={hub_model_id}"])
     rc = subprocess.run(cmd, check=True, cwd="/workspace").returncode
