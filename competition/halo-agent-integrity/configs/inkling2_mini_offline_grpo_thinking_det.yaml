@@ -1,0 +1,59 @@
+# Stage-2 Arm A (Controlled Ablation Baseline): Inkling-2-Mini 1-GPU LoRA Offline GRPO
+# starting from merged Stage-1 Thinking-Trace SFT checkpoint using Deterministic Oracle Rewards ONLY.
+# Identical hyperparameters, model initialization, and seed to Arm B (`inkling2_mini_offline_grpo_thinking_wc.yaml`).
+
+model_name_or_path: /mnt/halo/checkpoints/inkling2-mini-sft-thinking-merged
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+dataset:
+  - /mnt/halo/data_think_s2/offline_grpo_det.jsonl
+test_size: 0.05
+reasoning_effort_field: reasoning_effort
+
+# --- Offline GRPO Hyperparameters (matched to Arm B) ---
+policy_gradient_formulation: reinforce
+advantage_method: quantile_norm
+loss_type: dapo
+kl_beta: 0.06
+initial_min_log_prob: -0.5
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+max_prompt_length: 2048
+max_completion_length: 1024
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+learning_rate: 1.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+num_train_epochs: 2.0
+seed: 42
+
+output_dir: /mnt/halo/checkpoints/inkling2-mini-think-s2-grpo-det
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+eval_strategy: steps
+eval_steps: 50
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 0
+remove_unused_columns: false
+dataloader_drop_last: true
+generate_eval_examples: false
