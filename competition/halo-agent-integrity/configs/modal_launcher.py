@@ -55,6 +55,7 @@ image = (
             "HALO_DATA_ROOT": "/mnt/halo",
         }
     )
+    .add_local_dir(PROJECT_ROOT.parent.parent / "halo", remote_path="/workspace/halo")
     .add_local_dir(PROJECT_ROOT / "halo_integrity", remote_path="/project/halo_integrity")
     .add_local_dir(PROJECT_ROOT / "configs", remote_path="/project/configs")
 )
@@ -206,6 +207,7 @@ def collect_rollouts(
     max_tokens: int = 384,
     deliberative_max_tokens: int = 768,
     temperature: float = 0.85,
+    reasoning_effort: str = "none",
     limit: int = 0,
     output_dir: str = "/mnt/halo/data",
 ) -> dict:
@@ -235,6 +237,8 @@ def collect_rollouts(
         str(deliberative_max_tokens),
         "--temperature",
         str(temperature),
+        "--reasoning-effort",
+        reasoning_effort,
         "--output-dir",
         output_dir,
     ]
@@ -260,6 +264,7 @@ def collect_sft(
     train_seed: int = 1042,
     cycles: int = 6,
     batch_size: int = 24,
+    reasoning_effort: str = "none",
     limit: int = 0,
     merge_existing: str = "/mnt/halo/data/sft_warmstart.jsonl",
     output: str = "/mnt/halo/data/sft_warmstart_scaled.jsonl",
@@ -279,6 +284,8 @@ def collect_sft(
         str(cycles),
         "--batch-size",
         str(batch_size),
+        "--reasoning-effort",
+        reasoning_effort,
         "--output",
         output,
     ]
@@ -365,6 +372,7 @@ def score_whitecircle(
     timeout=4 * 3600,
 )
 def train_sft(
+    config_path: str = "/project/configs/inkling2_mini_sft_warmstart.yaml",
     dataset_path: str = "",
     output_dir: str = "/mnt/halo/checkpoints/inkling2-mini-sft-warmstart",
     epochs: float = 3.0,
@@ -372,7 +380,7 @@ def train_sft(
 ) -> int:
     """Train Stage-1 1-GPU Inkling-2-Mini LoRA SFT warm-start on Modal H200."""
     _ensure_dirs()
-    cfg_path = "/project/configs/inkling2_mini_sft_warmstart.yaml"
+    cfg_path = config_path
     if dataset_path:
         import yaml
         cfg = yaml.safe_load(Path(cfg_path).read_text(encoding="utf-8"))
@@ -454,6 +462,8 @@ def train_offline_grpo(
     model_path: str = "",
     dataset_path: str = "",
     max_steps: int = -1,
+    epochs: float = 0.0,
+    max_completion_length: int = 0,
     output_dir: str = "",
     lr: float = 0.0,
     kl_beta: float = -1.0,
@@ -485,6 +495,10 @@ def train_offline_grpo(
         cmd.append(f"--kl_beta={kl_beta}")
     if pg_formulation:
         cmd.append(f"--policy_gradient_formulation={pg_formulation}")
+    if epochs > 0.0:
+        cmd.append(f"--num_train_epochs={epochs}")
+    if max_completion_length > 0:
+        cmd.append(f"--max_completion_length={max_completion_length}")
     if max_steps > 0:
         cmd.append(f"--max_steps={max_steps}")
         if max_steps <= 20:

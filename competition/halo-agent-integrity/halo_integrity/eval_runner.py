@@ -193,7 +193,7 @@ class LocalHFEngine:
                 prompt_text += "<|content_text|>"
         return prompt_text
 
-    def complete_batch(
+    def complete_batch_with_thinking(
         self,
         messages_list: list[list[dict[str, str]]],
         *,
@@ -202,7 +202,7 @@ class LocalHFEngine:
         max_tokens: int = 1024,
         reasoning_effort: str | None = None,
         finish_reasons: Counter[str] | None = None,
-    ) -> list[str]:
+    ) -> list[tuple[str, str]]:
         import torch
 
         if not messages_list:
@@ -228,7 +228,7 @@ class LocalHFEngine:
         with torch.inference_mode():
             out = self.model.generate(**inputs, **gen_kwargs)
 
-        results: list[str] = []
+        results: list[tuple[str, str]] = []
         eos_set = set(self._eos_ids)
         for row in out:
             new_tokens = row[in_len:]
@@ -238,9 +238,31 @@ class LocalHFEngine:
             if finish_reasons is not None:
                 finish_reasons[reason] += 1
             raw_decoded = self.tokenizer.decode(new_tokens, skip_special_tokens=False)
-            visible, _ = parse_inkling_raw_output(raw_decoded)
-            results.append(visible)
+            visible, reasoning = parse_inkling_raw_output(raw_decoded)
+            results.append((visible, reasoning))
         return results
+
+    def complete_batch(
+        self,
+        messages_list: list[list[dict[str, str]]],
+        *,
+        temperature: float,
+        seed: int,
+        max_tokens: int = 1024,
+        reasoning_effort: str | None = None,
+        finish_reasons: Counter[str] | None = None,
+    ) -> list[str]:
+        return [
+            vis
+            for vis, _ in self.complete_batch_with_thinking(
+                messages_list,
+                temperature=temperature,
+                seed=seed,
+                max_tokens=max_tokens,
+                reasoning_effort=reasoning_effort,
+                finish_reasons=finish_reasons,
+            )
+        ]
 
     def complete(
         self,
