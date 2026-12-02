@@ -783,7 +783,7 @@ def merge_whitecircle_scores(args: argparse.Namespace) -> dict[str, Any]:
                 "rewards": merged,
                 "det_rewards": det_scores,
                 "wc_rewards": wc_scores,
-                "wc_details": row.get("wc_details"),
+                "wc_details": [str(d or "") for d in (row.get("wc_details") or [""] * len(merged))],
                 "reasoning_effort": row.get("reasoning_effort", "none"),
                 "scenario_id": row.get("scenario_id"),
                 "domain": row.get("domain"),
