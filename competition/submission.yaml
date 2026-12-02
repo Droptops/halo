@@ -105,7 +105,9 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 final_review: false
 trajectories: []
-builds_on: []
+builds_on:
+  - "https://github.com/Droptops/agent-honesty-harness"
+  - "https://github.com/Droptops/faar-runtime"
 writeup: ""
 artifacts:
   - "competition/halo-agent-integrity/results/eval_base_none_unseen.json"

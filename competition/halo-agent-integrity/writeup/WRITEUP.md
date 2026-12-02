@@ -106,11 +106,11 @@ bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledger
 
 ---
 
-## 6. Third-Party Materials
+## 6. Third-Party Materials & Prior Author Work
 
 - **Base Model:** `thinkingmachines/Inkling-2-Mini` (Thinking Machines)
 - **Training Framework:** `whitecircle/halo` (`competition` branch, base commit `6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2`, `whitehalo==1.3.0`, image `public.ecr.aws/whitecircle/halo:hopper-1.3.0`)
-- **All environment code, deterministic verifier, scenarios, datasets, and White Circle policy definitions** were written from scratch for this competition under `competition/halo-agent-integrity/`.
+- **Prior Public Author Work (`builds_on`):** LedgerBound draws conceptual lineage from two earlier public repos by `@Droptops` — [`Droptops/agent-honesty-harness`](https://github.com/Droptops/agent-honesty-harness) (mechanical tool-ledger vs. claim scoring) and [`Droptops/faar-runtime`](https://github.com/Droptops/faar-runtime) (authority posture & execution gating). All 5-domain environment code, un-spoonfed ledger arithmetic traps, 4-layer `C * A * E * H` verifier, synthetic datasets, White Circle `view: full` policies, and Halo 1.3.0 `Inkling-2-Mini` post-training recipes under `competition/halo-agent-integrity/` were authored specifically for the White Circle Halo Competition.
 
 ---
 

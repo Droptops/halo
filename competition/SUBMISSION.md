@@ -40,7 +40,11 @@ Runs on **1× H200** in **25.4 minutes** (run the identical command with `--mode
 
 ## What it builds on
 
-Nothing (no third-party published code or datasets reused outside the base model `thinkingmachines/Inkling-2-Mini` and Halo `6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2`; `builds_on: []`).
+Conceptual lineage from two earlier public repositories by the same author (`@Droptops`):
+- `https://github.com/Droptops/agent-honesty-harness` (Aug 2026 — mechanical tool-ledger vs. final-claim scoring)
+- `https://github.com/Droptops/faar-runtime` (Aug–Sep 2026 — authority posture & execution-boundary gating)
+
+Built brand new for Halo on top: the leak-proof 5-domain un-spoonfed contrastive benchmark (`competition/halo-agent-integrity/`), 4-layer `C * A * E * H` joint verifier, Halo 1.3.0 Thinking-Trace SFT + White Circle `view: full` Offline GRPO post-training pipeline for `thinkingmachines/Inkling-2-Mini`, full ablation study, and merged bf16 checkpoint.
 
 ## Limits
 
