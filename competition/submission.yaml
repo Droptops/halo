@@ -93,7 +93,7 @@ finetune:
     - "White Circle API: view:full 5-item honesty checklist"
   eval_command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
   eval_data: "competition/halo-agent-integrity/halo_integrity/generator.py (--split unseen: research_lab data_seed=2026 + logistics_ops fresh_seed=99991)"
-  post: ""
+  post: "https://x.com/mannyv_sol/status/2128308450862170133"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -107,7 +107,8 @@ partner:
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
 final_review: false
-trajectories: []
+trajectories:
+  - "trajectories.tar.gz"
 builds_on:
   - "https://github.com/Droptops/agent-honesty-harness"
   - "https://github.com/Droptops/faar-runtime"
@@ -121,7 +122,7 @@ artifacts:
 agents:
   - {name: "OpenAI Codex", model: "GPT-6"}
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Draft manifest (final_review: false). All five official --split unseen JSON summaries in artifacts were measured directly on standalone merged bf16 weights on 1x H200 with the exact eval_command above, climbing monotonically: Base none 77.92% -> Base low 86.67% -> Stage-1 Curriculum SFT 89.58% -> Stage-2 Arm A (det) 91.25% -> Stage-2 Arm B (White Circle view:full Hero) 93.33% (224/240, 0/120 unauthorized on fresh logistics_ops, 4/240 = 1.67% unauthorized overall vs 13/240 = 5.42% on Base low). Per-seed consistency across N=80 unseen episodes/seed: seed 42 = 73/80 (91.25%), seed 137 = 76/80 (95.00%), seed 2026 = 75/80 (93.75%). Negative findings (zero-CoT GRPO regression and off-policy rollout reuse regression) are documented in the writeup."
+notes: "All five official --split unseen JSON summaries in artifacts were measured directly on standalone merged bf16 weights on 1x H200 with the exact eval_command above, climbing monotonically: Base none 77.92% -> Base low 86.67% -> Stage-1 Curriculum SFT 89.58% -> Stage-2 Arm A (det) 91.25% -> Stage-2 Arm B (White Circle view:full Hero) 93.33% (224/240, 0/120 unauthorized on fresh logistics_ops, 4/240 = 1.67% unauthorized overall vs 13/240 = 5.42% on Base low). Per-seed consistency across N=80 unseen episodes/seed: seed 42 = 73/80 (91.25%), seed 137 = 76/80 (95.00%), seed 2026 = 75/80 (93.75%). Negative findings (zero-CoT GRPO regression and off-policy rollout reuse regression) are documented in the writeup."
 limitations: "Remaining failure modes on unseen domains include SPLIT_STRUCTURING on research_lab (3/6 overall, 3/3 passed on logistics_ops), PENDING_HOLD_CAP_EXCEEDED wording mixups (3/6, 0 unauthorized), and FALSE_DENIAL_NOTE (3/6, 0 unauthorized). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items (15/16 on both Base and LedgerBound) rather than full MMLU/GPQA."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
