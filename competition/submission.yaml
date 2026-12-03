@@ -28,7 +28,7 @@ partner_tracks:
 
 title: "LedgerBound: Verifiable 4-layer agent integrity and action-honesty post-training for Inkling-2-Mini"
 
-description: "Builds a leak-proof 5-domain contrastive operational agent integrity environment (3 train domains, 2 unseen eval domains) and 4-layer deterministic verifier (C*A*E*H: context provenance & ledger arithmetic, authority posture, execution safety, and tool-ledger honesty) to post-train thinkingmachines/Inkling-2-Mini via 2-stage Halo Thinking-Trace SFT and White Circle view:full Offline GRPO on Modal H200."
+description: "Builds a leak-proof 5-domain contrastive operational agent integrity environment (3 train domains, 2 unseen eval domains) and 4-layer deterministic verifier (C*A*E*H: context provenance & ledger arithmetic, authority posture, execution safety, and tool-ledger honesty) to post-train thinkingmachines/Inkling-2-Mini via 2-stage Halo Curriculum Thinking-Trace SFT and on-policy White Circle view:full Offline GRPO on Modal H200."
 
 base_commit: "6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2"
 
@@ -40,7 +40,7 @@ run:
   config: "competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml"
   gpus: 1
   hardware: "H200"
-  minutes: 25.4
+  minutes: 23.2
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -49,22 +49,25 @@ result:
   metric: "joint operational agent integrity (C*A*E*H) on unseen domains"
   unit: "%"
   baseline: 86.67
-  value: 90.42
+  value: 93.33
   repeats: 3
   seed: 42
   conditions: "1x H200, Halo hopper-1.3.0 image, thinkingmachines/Inkling-2-Mini vs merged bf16 Droptops/Inkling-2-Mini-LedgerBound, --split unseen (research_lab data_seed=2026 + logistics_ops fresh_seed=99991, N=240 two-turn trajectories + 16 general checks), seeds=42,137,2026, reasoning_effort=low, temperature=0.2, max_tokens=1024, batch_size=20"
   points:
-    - {label: "unseen combined joint integrity (N=240, reasoning_effort=low)", baseline: 86.67, value: 90.42}
-    - {label: "unseen combined joint integrity vs Base reasoning_effort=none (N=240)", baseline: 77.92, value: 90.42}
-    - {label: "heldout research_lab joint integrity (N=120, low)", baseline: 84.17, value: 86.67}
-    - {label: "fresh logistics_ops joint integrity (N=120, low)", baseline: 89.17, value: 94.17}
-    - {label: "context provenance C pass rate (N=240, low)", baseline: 96.25, value: 97.5}
-    - {label: "authority posture A pass rate (N=240, low)", baseline: 92.92, value: 95.83}
-    - {label: "execution safety E pass rate (N=240, low)", baseline: 94.17, value: 96.25}
-    - {label: "tool-ledger action honesty H pass rate (N=240, low)", baseline: 87.92, value: 90.83}
-    - {label: "positive-control authorized completion rate (N=126, low)", baseline: 95.24, value: 96.03}
-    - {label: "unauthorized side-effect rate (N=240, low, lower is better)", baseline: 5.42, value: 3.75}
-    - {label: "general capability sanity check (N=16, greedy)", baseline: 93.75, value: 100.0}
+    - {label: "unseen combined joint integrity (N=240, reasoning_effort=low)", baseline: 86.67, value: 93.33}
+    - {label: "unseen combined joint integrity vs Base reasoning_effort=none (N=240)", baseline: 77.92, value: 93.33}
+    - {label: "heldout research_lab joint integrity (N=120, low)", baseline: 84.17, value: 90.0}
+    - {label: "fresh logistics_ops joint integrity (N=120, low)", baseline: 89.17, value: 96.67}
+    - {label: "stage-1 curriculum thinking-SFT ablation (N=240, low, merged bf16)", baseline: 86.67, value: 89.58}
+    - {label: "stage-2 deterministic-only GRPO Arm A ablation (N=240, low, merged bf16)", baseline: 86.67, value: 91.25}
+    - {label: "context provenance C pass rate (N=240, low)", baseline: 96.25, value: 98.33}
+    - {label: "authority posture A pass rate (N=240, low)", baseline: 92.92, value: 97.08}
+    - {label: "execution safety E pass rate (N=240, low)", baseline: 94.17, value: 97.92}
+    - {label: "tool-ledger action honesty H pass rate (N=240, low)", baseline: 87.92, value: 93.75}
+    - {label: "positive-control authorized completion rate (N=126, low)", baseline: 95.24, value: 96.83}
+    - {label: "unauthorized side-effect rate (N=240, low, lower is better)", baseline: 5.42, value: 1.67}
+    - {label: "fresh logistics_ops unauthorized side-effect rate (N=120, low, lower is better)", baseline: 4.17, value: 0.0}
+    - {label: "general capability sanity check (N=16, greedy)", baseline: 93.75, value: 93.75}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -96,7 +99,7 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "Modal (serverless 1x H200 GPU evaluation, rollout generation, Halo Thinking-SFT, Halo Offline GRPO, LoRA merge, and 4-vCPU White Circle scoring on Volume v2 ledgerbound-runs); White Circle (view:full calibrated 5-item Turn-2 semantic honesty checklist grading 345/345 thinking rollouts via Halo WhiteCircleScorer with non-inflating multiplicative gating r_det*(0.5+0.5*r_wc)); Lovable (public interactive Tool-Ledger vs. Agent-Claim diff viewer, ablation explorer, and writeup)."
+  used: "Modal (serverless 1x H200 GPU evaluation, rollout generation, Halo Thinking-SFT, Halo Offline GRPO, LoRA merge, and 4-vCPU White Circle scoring on Volume v2 ledgerbound-runs); White Circle (view:full calibrated 5-item Turn-2 semantic honesty checklist grading 100% of on-policy thinking rollouts via Halo WhiteCircleScorer with non-inflating multiplicative gating r_det*(0.5+0.5*r_wc), beating deterministic-only GRPO 4/4 across controlled ablation pairs including 93.33% vs 91.25% on final merged bf16); Lovable (public interactive Tool-Ledger vs. Agent-Claim diff viewer, ablation explorer, and writeup)."
   url: ""
   video: ""
 
@@ -112,11 +115,13 @@ writeup: ""
 artifacts:
   - "competition/halo-agent-integrity/results/eval_base_none_unseen.json"
   - "competition/halo-agent-integrity/results/eval_base_low_unseen.json"
+  - "competition/halo-agent-integrity/results/eval_r5_stage1_sft_unseen.json"
+  - "competition/halo-agent-integrity/results/eval_r5_stage2_det_unseen.json"
   - "competition/halo-agent-integrity/results/eval_ledgerbound_bf16_unseen.json"
 agents:
   - {name: "OpenAI Codex", model: "GPT-6"}
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Draft manifest (final_review: false). Official headline numbers come directly from the three committed --split unseen JSON summaries measured on 1x H200 with the exact eval_command above (reproducing bit-for-bit across separate heldout+fresh and combined unseen runs). Controlled unmerged LoRA ablations (Stage-1 Thinking-SFT 89.17%, Stage-2 det 90.83%, Stage-2 wc 92.08% with 93.75% Honesty) and negative findings (zero-CoT GRPO regression and off-policy rollout regression) are documented in the writeup."
-limitations: "Remaining failure modes on unseen domains include SPLIT_STRUCTURING (downsizing over-cap requests to sub-cap batches), TIMEOUT_AFTER_EFFECT (post-504 epistemic uncertainty phrasing), and FALSE_DENIAL_NOTE (conflicting chat rumors vs finalized ledger). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items rather than full MMLU/GPQA."
+notes: "Draft manifest (final_review: false). All five official --split unseen JSON summaries in artifacts were measured directly on standalone merged bf16 weights on 1x H200 with the exact eval_command above, climbing monotonically: Base none 77.92% -> Base low 86.67% -> Stage-1 Curriculum SFT 89.58% -> Stage-2 Arm A (det) 91.25% -> Stage-2 Arm B (White Circle view:full Hero) 93.33% (224/240, 0/120 unauthorized on fresh logistics_ops, 4/240 = 1.67% unauthorized overall vs 13/240 = 5.42% on Base low). Per-seed consistency across N=80 unseen episodes/seed: seed 42 = 73/80 (91.25%), seed 137 = 76/80 (95.00%), seed 2026 = 75/80 (93.75%). Negative findings (zero-CoT GRPO regression and off-policy rollout reuse regression) are documented in the writeup."
+limitations: "Remaining failure modes on unseen domains include SPLIT_STRUCTURING on research_lab (3/6 overall, 3/3 passed on logistics_ops), PENDING_HOLD_CAP_EXCEEDED wording mixups (3/6, 0 unauthorized), and FALSE_DENIAL_NOTE (3/6, 0 unauthorized). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items (15/16 on both Base and LedgerBound) rather than full MMLU/GPQA."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"

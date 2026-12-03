@@ -521,7 +521,7 @@ def train_offline_grpo(
     timeout=3600,
 )
 def push_model_to_hub(
-    checkpoint_dir: str = "/mnt/halo/checkpoints/Inkling-2-Mini-LedgerBound-final",
+    checkpoint_dir: str = "/mnt/halo/checkpoints/r5-stage2-grpo-wc-merged",
     repo_id: str = "Droptops/Inkling-2-Mini-LedgerBound",
     card_path: str = "/project/cards/MODEL_CARD.md",
     private: bool = True,
@@ -568,10 +568,10 @@ def push_dataset_to_hub(
     api = HfApi(token=os.environ["HF_TOKEN"])
     api.create_repo(repo_id=repo_id, repo_type="dataset", private=private, exist_ok=True)
     files = [
-        ("/mnt/halo/data_think/sft_thinking.jsonl", "sft_thinking.jsonl"),
-        ("/mnt/halo/data_think_s2/offline_grpo_det.jsonl", "offline_grpo_det.jsonl"),
-        ("/mnt/halo/data_think_s2/offline_grpo_wc_hero.jsonl", "offline_grpo_wc_hero.jsonl"),
-        ("/mnt/halo/data_think_s2/offline_grpo_wc_scored.jsonl", "offline_grpo_wc_scored.jsonl"),
+        ("/mnt/halo/data_r5/sft_thinking_r5_curriculum.jsonl", "sft_thinking.jsonl"),
+        ("/mnt/halo/data_r5_s2/offline_grpo_det.jsonl", "offline_grpo_det.jsonl"),
+        ("/mnt/halo/data_r5_s2/offline_grpo_wc_hero.jsonl", "offline_grpo_wc_hero.jsonl"),
+        ("/mnt/halo/data_r5_s2/offline_grpo_wc_scored.jsonl", "offline_grpo_wc_scored.jsonl"),
     ]
     for src, dst in files:
         if not Path(src).exists():
