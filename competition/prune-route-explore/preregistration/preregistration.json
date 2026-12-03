@@ -1,0 +1,898 @@
+{
+  "calibration_lock": {
+    "kill_threshold": null,
+    "status": "UNFIT_BEFORE_CAL_RUN",
+    "temperature": null
+  },
+  "competition_track": "ft-nemotron",
+  "datasets": {
+    "game24": {
+      "counts": {
+        "cal": 252,
+        "test": 100,
+        "train": 1010
+      },
+      "filename": "24.csv",
+      "sha256": "b9f12b3e36d987a3c714c4cef17d89a137d7c59da26532fcfb93b4821d8111b5",
+      "split_digests_sha256": {
+        "cal": "8b431d6ac0e65a5ea9b17cd2bb720a49ff3dc745e2b4063e1410d5e1a5e228da",
+        "test": "70762398c78e6e5d7261a18eceef52d52d90be3693cb30a04908f8c3b9717ecf",
+        "train": "38e12b3e8e4236470ca79f82e49e78689034d927320e642b4039d99cb58676d5"
+      },
+      "split_seed": 20261119,
+      "test_puzzle_ids": [
+        "g24_0901",
+        "g24_0902",
+        "g24_0903",
+        "g24_0904",
+        "g24_0905",
+        "g24_0906",
+        "g24_0907",
+        "g24_0908",
+        "g24_0909",
+        "g24_0910",
+        "g24_0911",
+        "g24_0912",
+        "g24_0913",
+        "g24_0914",
+        "g24_0915",
+        "g24_0916",
+        "g24_0917",
+        "g24_0918",
+        "g24_0919",
+        "g24_0920",
+        "g24_0921",
+        "g24_0922",
+        "g24_0923",
+        "g24_0924",
+        "g24_0925",
+        "g24_0926",
+        "g24_0927",
+        "g24_0928",
+        "g24_0929",
+        "g24_0930",
+        "g24_0931",
+        "g24_0932",
+        "g24_0933",
+        "g24_0934",
+        "g24_0935",
+        "g24_0936",
+        "g24_0937",
+        "g24_0938",
+        "g24_0939",
+        "g24_0940",
+        "g24_0941",
+        "g24_0942",
+        "g24_0943",
+        "g24_0944",
+        "g24_0945",
+        "g24_0946",
+        "g24_0947",
+        "g24_0948",
+        "g24_0949",
+        "g24_0950",
+        "g24_0951",
+        "g24_0952",
+        "g24_0953",
+        "g24_0954",
+        "g24_0955",
+        "g24_0956",
+        "g24_0957",
+        "g24_0958",
+        "g24_0959",
+        "g24_0960",
+        "g24_0961",
+        "g24_0962",
+        "g24_0963",
+        "g24_0964",
+        "g24_0965",
+        "g24_0966",
+        "g24_0967",
+        "g24_0968",
+        "g24_0969",
+        "g24_0970",
+        "g24_0971",
+        "g24_0972",
+        "g24_0973",
+        "g24_0974",
+        "g24_0975",
+        "g24_0976",
+        "g24_0977",
+        "g24_0978",
+        "g24_0979",
+        "g24_0980",
+        "g24_0981",
+        "g24_0982",
+        "g24_0983",
+        "g24_0984",
+        "g24_0985",
+        "g24_0986",
+        "g24_0987",
+        "g24_0988",
+        "g24_0989",
+        "g24_0990",
+        "g24_0991",
+        "g24_0992",
+        "g24_0993",
+        "g24_0994",
+        "g24_0995",
+        "g24_0996",
+        "g24_0997",
+        "g24_0998",
+        "g24_0999",
+        "g24_1000"
+      ],
+      "tot_test_ranks": [
+        901,
+        1000
+      ],
+      "total_puzzles": 1362,
+      "train_fraction": 0.8
+    },
+    "mini_crosswords": {
+      "counts": {
+        "cal": 13,
+        "excluded": 72,
+        "test": 20,
+        "train": 51
+      },
+      "excluded_puzzles": [
+        {
+          "index": 1,
+          "matched_reference_indices": [
+            0,
+            20
+          ],
+          "puzzle_id": "cw_001",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 4,
+          "matched_reference_indices": [
+            5
+          ],
+          "puzzle_id": "cw_004",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 6,
+          "matched_reference_indices": [
+            5
+          ],
+          "puzzle_id": "cw_006",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 8,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_008",
+          "reason": "shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 9,
+          "matched_reference_indices": [
+            10
+          ],
+          "puzzle_id": "cw_009",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 11,
+          "matched_reference_indices": [
+            10
+          ],
+          "puzzle_id": "cw_011",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 14,
+          "matched_reference_indices": [
+            15
+          ],
+          "puzzle_id": "cw_014",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 16,
+          "matched_reference_indices": [
+            15
+          ],
+          "puzzle_id": "cw_016",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 17,
+          "matched_reference_indices": [
+            15
+          ],
+          "puzzle_id": "cw_017",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 18,
+          "matched_reference_indices": [
+            15
+          ],
+          "puzzle_id": "cw_018",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 19,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_019",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 21,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_021",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 22,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_022",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 23,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_023",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 24,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_024",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 26,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_026",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 27,
+          "matched_reference_indices": [
+            20,
+            25
+          ],
+          "puzzle_id": "cw_027",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 28,
+          "matched_reference_indices": [
+            30
+          ],
+          "puzzle_id": "cw_028",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 29,
+          "matched_reference_indices": [
+            30
+          ],
+          "puzzle_id": "cw_029",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 31,
+          "matched_reference_indices": [
+            30
+          ],
+          "puzzle_id": "cw_031",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 32,
+          "matched_reference_indices": [
+            30
+          ],
+          "puzzle_id": "cw_032",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 33,
+          "matched_reference_indices": [
+            0,
+            35
+          ],
+          "puzzle_id": "cw_033",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 34,
+          "matched_reference_indices": [
+            35
+          ],
+          "puzzle_id": "cw_034",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 36,
+          "matched_reference_indices": [
+            35
+          ],
+          "puzzle_id": "cw_036",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 39,
+          "matched_reference_indices": [
+            40
+          ],
+          "puzzle_id": "cw_039",
+          "reason": "same_h1_family+shared_cells_gte_12"
+        },
+        {
+          "index": 41,
+          "matched_reference_indices": [
+            40
+          ],
+          "puzzle_id": "cw_041",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 43,
+          "matched_reference_indices": [
+            5
+          ],
+          "puzzle_id": "cw_043",
+          "reason": "shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 44,
+          "matched_reference_indices": [
+            45
+          ],
+          "puzzle_id": "cw_044",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 51,
+          "matched_reference_indices": [
+            50
+          ],
+          "puzzle_id": "cw_051",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 52,
+          "matched_reference_indices": [
+            50
+          ],
+          "puzzle_id": "cw_052",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 53,
+          "matched_reference_indices": [
+            55
+          ],
+          "puzzle_id": "cw_053",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 54,
+          "matched_reference_indices": [
+            55
+          ],
+          "puzzle_id": "cw_054",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 56,
+          "matched_reference_indices": [
+            55,
+            65
+          ],
+          "puzzle_id": "cw_056",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 57,
+          "matched_reference_indices": [
+            55,
+            65
+          ],
+          "puzzle_id": "cw_057",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 61,
+          "matched_reference_indices": [
+            60,
+            65,
+            105
+          ],
+          "puzzle_id": "cw_061",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 62,
+          "matched_reference_indices": [
+            60,
+            65
+          ],
+          "puzzle_id": "cw_062",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 63,
+          "matched_reference_indices": [
+            60,
+            65
+          ],
+          "puzzle_id": "cw_063",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 64,
+          "matched_reference_indices": [
+            5,
+            60,
+            65,
+            80
+          ],
+          "puzzle_id": "cw_064",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 66,
+          "matched_reference_indices": [
+            60,
+            65
+          ],
+          "puzzle_id": "cw_066",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 71,
+          "matched_reference_indices": [
+            70
+          ],
+          "puzzle_id": "cw_071",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 72,
+          "matched_reference_indices": [
+            15
+          ],
+          "puzzle_id": "cw_072",
+          "reason": "shared_cells_gte_12"
+        },
+        {
+          "index": 76,
+          "matched_reference_indices": [
+            75
+          ],
+          "puzzle_id": "cw_076",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 79,
+          "matched_reference_indices": [
+            80
+          ],
+          "puzzle_id": "cw_079",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 84,
+          "matched_reference_indices": [
+            85
+          ],
+          "puzzle_id": "cw_084",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 91,
+          "matched_reference_indices": [
+            90
+          ],
+          "puzzle_id": "cw_091",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 94,
+          "matched_reference_indices": [
+            95
+          ],
+          "puzzle_id": "cw_094",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 100,
+          "matched_reference_indices": [
+            100
+          ],
+          "puzzle_id": "cw_100",
+          "reason": "tot_fewshot_prompt_game"
+        },
+        {
+          "index": 101,
+          "matched_reference_indices": [
+            100
+          ],
+          "puzzle_id": "cw_101",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 102,
+          "matched_reference_indices": [
+            105
+          ],
+          "puzzle_id": "cw_102",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 103,
+          "matched_reference_indices": [
+            105
+          ],
+          "puzzle_id": "cw_103",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 104,
+          "matched_reference_indices": [
+            105
+          ],
+          "puzzle_id": "cw_104",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 105,
+          "matched_reference_indices": [
+            105
+          ],
+          "puzzle_id": "cw_105",
+          "reason": "tot_fewshot_prompt_game"
+        },
+        {
+          "index": 106,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_106",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 107,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_107",
+          "reason": "same_h1_family+shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 108,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_108",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 109,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_109",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 110,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_110",
+          "reason": "tot_fewshot_prompt_game"
+        },
+        {
+          "index": 111,
+          "matched_reference_indices": [
+            110
+          ],
+          "puzzle_id": "cw_111",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 112,
+          "matched_reference_indices": [
+            5
+          ],
+          "puzzle_id": "cw_112",
+          "reason": "shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 114,
+          "matched_reference_indices": [
+            115
+          ],
+          "puzzle_id": "cw_114",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 115,
+          "matched_reference_indices": [
+            115
+          ],
+          "puzzle_id": "cw_115",
+          "reason": "tot_fewshot_prompt_game"
+        },
+        {
+          "index": 116,
+          "matched_reference_indices": [
+            120
+          ],
+          "puzzle_id": "cw_116",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 117,
+          "matched_reference_indices": [
+            120
+          ],
+          "puzzle_id": "cw_117",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 118,
+          "matched_reference_indices": [
+            120
+          ],
+          "puzzle_id": "cw_118",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 119,
+          "matched_reference_indices": [
+            35,
+            120
+          ],
+          "puzzle_id": "cw_119",
+          "reason": "same_h1_family+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 120,
+          "matched_reference_indices": [
+            120
+          ],
+          "puzzle_id": "cw_120",
+          "reason": "tot_fewshot_prompt_game"
+        },
+        {
+          "index": 121,
+          "matched_reference_indices": [
+            120
+          ],
+          "puzzle_id": "cw_121",
+          "reason": "same_h1_family"
+        },
+        {
+          "index": 125,
+          "matched_reference_indices": [
+            115
+          ],
+          "puzzle_id": "cw_125",
+          "reason": "shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 129,
+          "matched_reference_indices": [
+            105
+          ],
+          "puzzle_id": "cw_129",
+          "reason": "shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 130,
+          "matched_reference_indices": [
+            105
+          ],
+          "puzzle_id": "cw_130",
+          "reason": "shared_cells_gte_12+shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 141,
+          "matched_reference_indices": [
+            10
+          ],
+          "puzzle_id": "cw_141",
+          "reason": "shared_clues_gte_2+shared_words_gte_2"
+        },
+        {
+          "index": 143,
+          "matched_reference_indices": [
+            20
+          ],
+          "puzzle_id": "cw_143",
+          "reason": "shared_clues_gte_2+shared_words_gte_2"
+        }
+      ],
+      "filename": "mini0505.json",
+      "near_duplicate_filter": {
+        "exclude_same_h1_family": true,
+        "group_split_connected_components": true,
+        "max_shared_cells_exclusive": 12,
+        "max_shared_clues_exclusive": 2,
+        "max_shared_words_exclusive": 2
+      },
+      "sha256": "50590d5886fac5e0971f483df93668a8f3c638d8312a490655b869a93d569154",
+      "split_digests_sha256": {
+        "cal": "57a36379a32fb98e2d492a5815c9781d0b0ee4acd1ca399133727ca7390e1c6b",
+        "excluded": "97140559b22f4d600b5e0b0798f38c137889f6cde9c31a372e62e7ab66506328",
+        "test": "f39e8223798b3c118bfd4196b7bdbfd19fa0770b379598ffb2f26897e84f676a",
+        "train": "99bd15264afcfd98d5e708eadfed891fad9be2b21e3c62770395c7fa2ef4e5d1"
+      },
+      "split_seed": 20261119,
+      "test_puzzle_ids": [
+        "cw_000",
+        "cw_005",
+        "cw_010",
+        "cw_015",
+        "cw_020",
+        "cw_025",
+        "cw_030",
+        "cw_035",
+        "cw_040",
+        "cw_045",
+        "cw_050",
+        "cw_055",
+        "cw_060",
+        "cw_065",
+        "cw_070",
+        "cw_075",
+        "cw_080",
+        "cw_085",
+        "cw_090",
+        "cw_095"
+      ],
+      "tot_prompt_indices_excluded": [
+        100,
+        105,
+        110,
+        115,
+        120
+      ],
+      "tot_test_indices": [
+        0,
+        5,
+        10,
+        15,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60,
+        65,
+        70,
+        75,
+        80,
+        85,
+        90,
+        95
+      ],
+      "total_puzzles": 156,
+      "train_fraction": 0.8
+    }
+  },
+  "hypotheses_and_kill_criteria": {
+    "H1": {
+      "description": "Calibrated pruning lowers generated tokens per solve vs stronger of A (Direct) and U (Unpruned).",
+      "min_median_reduction": 0.1,
+      "require_95ci_above_zero": true
+    },
+    "H2": {
+      "description": "At fixed token budget, pruning does not lower solve rate by more than 2 percentage points.",
+      "max_solve_rate_drop": 0.02
+    },
+    "H3": {
+      "description": "Halo-trained Nemotron-3.5-Lightning pruner achieves ECE < 0.10 and beats base model and self-judge.",
+      "max_ece": 0.1,
+      "require_strictly_below_base_and_self_judge": true
+    },
+    "H4": {
+      "description": "In diffusion mode on same-weights DiffusionGemma (H vs G), pruning still lowers emitted tokens.",
+      "require_95ci_above_zero": true
+    },
+    "H5": {
+      "description": "In Tier-2 agentic tasks with side effects, routing lowers catastrophic failures vs pruning alone.",
+      "require_strict_reduction": true
+    }
+  },
+  "models": {
+    "autoregressive_explorer": {
+      "hub_id": "Qwen/Qwen3.8-27B",
+      "revision": "PENDING_PIN_BEFORE_SCORED_RUN"
+    },
+    "dual_mode_h4_explorer": {
+      "hub_id": "google/diffusiongemma-26B-A4B-it",
+      "revision": "PENDING_PIN_BEFORE_SCORED_RUN"
+    },
+    "hero_pruner": {
+      "hub_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "revision": "PENDING_PIN_BEFORE_SCORED_RUN"
+    }
+  },
+  "paper_draft": "Draft 0.2 (2026-11-19)",
+  "protocol_name": "Prune, Route, Explore \u2014 Pre-Registered Evaluation Protocol",
+  "question_registry": {
+    "tier1_crossword_viability_v1": {
+      "choices": [
+        "KEEP",
+        "KILL",
+        "UNSURE"
+      ],
+      "polarity": "KEEP_IF_VIABLE",
+      "prompt_template": "You are a System-1 branch pruner for 5x5 Mini Crosswords. Given the clues, partial grid, and candidate 5-letter word fill, decide whether this partial grid remains consistent with a valid solution. Respond with exactly one token: KEEP (viable), KILL (inconsistent or invalid), or UNSURE.",
+      "question_sha256": "af622f3a39d05adcb0a9dd782b58b2092d664844daea3775da49b2a20f399ef3"
+    },
+    "tier1_game24_viability_v1": {
+      "choices": [
+        "KEEP",
+        "KILL",
+        "UNSURE"
+      ],
+      "polarity": "KEEP_IF_VIABLE",
+      "prompt_template": "You are a System-1 branch pruner for Game of 24. Given the starting numbers, prior steps, and candidate step, decide whether the resulting remaining numbers can still reach exactly 24 using +, -, *, /. Respond with exactly one token: KEEP (viable), KILL (unreachable or invalid), or UNSURE.",
+      "question_sha256": "29d6e9efe2e1188887c94688e4189be71b0956ec962c333efda81316757e94fb"
+    },
+    "tier2_branch_viability_v1": {
+      "choices": [
+        "KEEP",
+        "KILL",
+        "UNSURE"
+      ],
+      "polarity": "KEEP_IF_VIABLE",
+      "prompt_template": "You are a System-1 branch pruner for an agentic tool-use task. Given the task goal, ledger summary, and candidate branch action, decide whether this branch is worth exploring within policy and budget. Respond with exactly one token: KEEP (viable), KILL (dead-end or harmful), or UNSURE.",
+      "question_sha256": "c7fd8ff4e7a892f1b388df79892c4bdc1a96626252c642eaeaee0c73c29bb58e"
+    }
+  },
+  "schema_version": 1,
+  "statistics_and_search": {
+    "bootstrap_alpha": 0.05,
+    "bootstrap_resamples": 10000,
+    "bootstrap_seed": 20261119,
+    "game24_search": {
+      "breadth": 5,
+      "max_depth": 3,
+      "method": "bfs"
+    },
+    "min_eval_seeds": 3,
+    "mini_crosswords_search": {
+      "max_per_state": 3,
+      "method": "dfs",
+      "step_limit": 100
+    },
+    "target_eval_seeds": 5
+  }
+}

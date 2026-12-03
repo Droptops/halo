@@ -1,0 +1,16 @@
+Upstream Tier-1 Benchmark Datasets Attribution
+==============================================
+
+The two raw Tier-1 puzzle datasets in this directory come unmodified from the
+MIT-licensed Tree of Thoughts repository:
+  https://github.com/princeton-nlp/tree-of-thought-llm
+  Yao, S., Yu, D., Zhao, J., Shafran, I., Griffiths, T. L., Cao, Y., & Narasimhan, K. (2023).
+  "Tree of Thoughts: Deliberate Problem Solving with Large Language Models." arXiv:2305.10601.
+
+Files:
+- 24.csv: 1,362 Game of 24 puzzles originally sourced from 4nums.com
+  (src/tot/data/24/24.csv in princeton-nlp/tree-of-thought-llm).
+- mini0505.json: 156 5x5 Mini Crosswords puzzles originally sourced from GooBix
+  (src/tot/data/crosswords/mini0505.json in princeton-nlp/tree-of-thought-llm).
+
+License: MIT License (Copyright (c) 2023 Shunyu Yao).
