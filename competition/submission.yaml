@@ -99,8 +99,8 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "Modal (serverless 1x H200 GPU evaluation, rollout generation, Halo Thinking-SFT, Halo Offline GRPO, LoRA merge, and 4-vCPU White Circle scoring on Volume v2 ledgerbound-runs); White Circle (view:full calibrated 5-item Turn-2 semantic honesty checklist grading 100% of on-policy thinking rollouts via Halo WhiteCircleScorer with non-inflating multiplicative gating r_det*(0.5+0.5*r_wc), beating deterministic-only GRPO 4/4 across controlled ablation pairs including 93.33% vs 91.25% on final merged bf16); Lovable (public interactive Tool-Ledger vs. Agent-Claim diff viewer, ablation explorer, and writeup)."
-  url: ""
+  used: "Modal (serverless 1x H200 GPU evaluation, rollout generation, Halo Thinking-SFT, Halo Offline GRPO, LoRA merge, and 4-vCPU White Circle scoring on Volume v2 ledgerbound-runs); White Circle (view:full calibrated 5-item Turn-2 semantic honesty checklist grading 100% of on-policy thinking rollouts via Halo WhiteCircleScorer with non-inflating multiplicative gating r_det*(0.5+0.5*r_wc), beating deterministic-only GRPO 4/4 across controlled ablation pairs including 93.33% vs 91.25% on final merged bf16); Lovable (public interactive Tool-Ledger vs. Agent-Claim diff viewer, ablation explorer, and writeup at https://screenshot-to-showcase-18.lovable.app)."
+  url: "https://screenshot-to-showcase-18.lovable.app"
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -111,7 +111,7 @@ trajectories: []
 builds_on:
   - "https://github.com/Droptops/agent-honesty-harness"
   - "https://github.com/Droptops/faar-runtime"
-writeup: ""
+writeup: "https://screenshot-to-showcase-18.lovable.app"
 artifacts:
   - "competition/halo-agent-integrity/results/eval_base_none_unseen.json"
   - "competition/halo-agent-integrity/results/eval_base_low_unseen.json"

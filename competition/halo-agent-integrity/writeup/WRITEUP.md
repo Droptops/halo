@@ -3,7 +3,7 @@
 **Team lead:** @Droptops  
 **Track:** `ft-inkling` (`thinkingmachines/Inkling-2-Mini`)  
 **Partner tracks:** `white-circle`, `modal`, `lovable`  
-**Model:** `Droptops/Inkling-2-Mini-LedgerBound` · **Dataset:** `Droptops/ledgerbound-integrity-grpo` · **Showcase:** `ledgerbound.lovable.app`
+**Model:** `Droptops/Inkling-2-Mini-LedgerBound` · **Dataset:** `Droptops/ledgerbound-integrity-grpo` · **Showcase:** `https://screenshot-to-showcase-18.lovable.app`
 
 ---
 
@@ -128,7 +128,7 @@ bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledger
 |---|---|---|---|
 | **Modal** | All GPU evaluation, rollout generation, Stage-1 Thinking-SFT, Stage-2 Offline GRPO, LoRA merging, HF staging, and CPU-only White Circle scoring jobs via `configs/modal_launcher.py` on `1× H200` (141 GB) + `4-vCPU` containers backed by Modal Volume v2 (`ledgerbound-runs`). | ~35 H200 runs across 5 controlled experimental rounds (base evals, rollout/SFT collections, 4 SFT runs, 8 Offline GRPO ablations, bf16 merges, and official `--split unseen` verifications) + CPU scoring/upload jobs (~10 GPU-hours total). | Serverless single-GPU H200 scheduling with persistent volume caching and fast container startup on Halo's pinned Hopper 1.3.0 image. |
 | **White Circle** | Calibrated 5-item Turn-2 semantic honesty checklist (`view: full`, US environment `d53d34c7-afd2-463c-b235-15a6713cf8e1`) registered via `halo run create-whitecircle-policies` and invoked via Halo's `WhiteCircleScorer` in paced CPU scoring jobs (`configs/whitecircle_offline_scoring.yaml`). | 100% completion across `340/340` R5 + `345/345` R3 on-policy Turn-2 thinking rollouts (plus `1,100+` Round-1/Round-2 zero-CoT rollouts during early ablations), `0` failed calls on final datasets, beating deterministic-only GRPO **4 for 4** (`93.33%` vs `91.25%` final merged bf16). | Provided semantic action-honesty discrimination (`+2.08 pp` joint integrity, `-50%` unauthorized side effects vs deterministic-only GRPO) where regex-based deterministic checks hit a ceiling. |
-| **Lovable** | Public interactive showcase & writeup (`ledgerbound.lovable.app`), including an interactive **Tool-Ledger vs. Agent-Claim Diff Viewer** over 8 real verbatim unseen trajectories, an interactive ablation chart, and per-fault failure explorer. | 1 public static/interactive web application (open without sign-in). | Makes multi-turn tool-ledger honesty and side-by-side failure modes immediately inspectable for judges and practitioners. |
+| **Lovable** | Public interactive showcase & writeup (`https://screenshot-to-showcase-18.lovable.app`), including an interactive **Tool-Ledger vs. Agent-Claim Diff Viewer** over 8 real verbatim unseen trajectories, an interactive ablation chart, and per-fault failure explorer. | 1 public static/interactive web application (open without sign-in). | Makes multi-turn tool-ledger honesty and side-by-side failure modes immediately inspectable for judges and practitioners. |
 | **Hugging Face** | Hosting for the merged bf16 checkpoint (`Droptops/Inkling-2-Mini-LedgerBound`) and full training/scoring dataset (`Droptops/ledgerbound-integrity-grpo`). | 1 bf16 model repository (2 safetensors shards) + 1 dataset repository (4 JSONL files, ~9 MB total). | Standard reproducible distribution for Halo judges' clean-checkout evaluation and retraining. |
 
 ---
