@@ -14,7 +14,7 @@
 
 We post-train `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (`rev: a9904d24bcc1d289a1950fa9d2b978c47cf903b9`) using **Halo 1.3.0** (Stage-1 Attention + Mamba-2 LoRA SFT followed by Stage-2 calibration-rewarded Offline GRPO, merged via `scripts/after_training/merge_peft_adapters.py --streaming` into standalone bf16 weights) into a zero-prose, single-token System-1 branch pruner (`A` = KEEP, `B` = KILL, `C` = UNSURE) for the three-layer **Prune, Route, Explore** architecture.
 
-Because Nemotron-3.5-Lightning activates only 3B parameters across 23 linear-time Mamba-2 layers, a single forward pass with `enable_thinking=False` scores candidate search or agentic branches in **14.16 ms/branch** on 1× H200 with zero prose generation and **zero general-capability regression** (`GSM8K 92% -> 94%`, `100%` open-ended chat with thinking on/off). We evaluate Base, Stage-1 SFT, Stage-2 Offline GRPO, and 3-vote Explorer Self-Judge across a SHA-256 pre-registered exact-oracle benchmark, a **complete 100-puzzle** same-weights `google/diffusiongemma-26B-A4B-it` Autoregressive-vs-Diffusion 2×2 (plus 100-puzzle live Stage-1 SFT ablation), zero-shot `GSM8K` math branch transfer, and Tier-2B authority-separation stress, with all **49,510** branch decisions verified in 16 DICE-hardened JSONL ledgers (`all_ok: true`).
+Because Nemotron-3.5-Lightning activates only 3B parameters across 23 linear-time Mamba-2 layers, a single forward pass with `enable_thinking=False` scores candidate search or agentic branches in **14.16 ms/branch** on 1× H200 with zero prose generation and **zero general-capability regression** (`GSM8K 92% -> 94%`, `100%` open-ended chat with thinking on/off). We evaluate Base, Stage-1 SFT, Stage-2 Offline GRPO, and 3-vote Explorer Self-Judge across a SHA-256 pre-registered exact-oracle benchmark, a **complete 100-puzzle** same-weights `google/diffusiongemma-26B-A4B-it` Autoregressive-vs-Diffusion 2×2 (plus 100-puzzle live Stage-1 SFT ablation), a **live 20-puzzle 5×5 Mini Crosswords Diffusion DFS** (`+10.4 pts` letter acc., `+11.5 pts` word acc., `0.00%` false-kill rate, `−24.0%` tokens/correct word), zero-shot `GSM8K` math branch transfer, and Tier-2B authority-separation stress, with all **54,417** branch decisions verified in 18 DICE-hardened JSONL ledgers (`all_ok: true`).
 
 ## Result
 
@@ -42,14 +42,14 @@ Full audited tables live in `competition/prune-route-explore/RESULTS.md` and `co
 | `H-SFT`: Diffusion + Stage-1 SFT | `34.0%` (`34/100`) | `1,918.2` | `652.2` (`644.0`) | `7.98 s` | `112.8` |
 | **`H-GRPO`: Diffusion + Hero `C1-GRPO`** | **`39.0%`** (**+12 pts vs G, +5 vs SFT**) | **`1,719.2`** (**−43.7% vs G, −73.0% vs E**) | **`670.5`** (`660.0`, **−15.6% med, CI `[+3.4%, +30.8%]`**) | **`8.06 s`** (**−20.5% vs G, 8.7× vs E**) | **`115.9`** (**−19.4%**) |
 
-A 10-puzzle shadow warmup Bayes prior-odds shift cuts live shadow ECE across the remaining 90 held-out puzzles from `0.2878 -> 0.0325` (AR) and `0.3149 -> 0.0555` (Diffusion), while Stage-2 Offline GRPO cuts live Diffusion false kills by `−37.9%` vs. Stage-1 SFT (`29 -> 18`, `1.64% -> 1.10%`).
+A 10-puzzle shadow warmup Bayes prior-odds shift cuts live shadow ECE across the remaining 90 held-out puzzles from `0.2878 -> 0.0325` (AR) and `0.3149 -> 0.0555` (Diffusion), while Stage-2 Offline GRPO cuts live Diffusion false kills by `−37.9%` vs. Stage-1 SFT (`29 -> 18`, `1.64% -> 1.10%`). On **live 20-puzzle 5×5 Mini Crosswords Diffusion DFS (`CW-H` vs `CW-G`)**, Hero `C1-GRPO` lifts letter accuracy from `50.0% -> 60.4%` (`+10.4 pts`), word accuracy from `18.0% -> 29.5%` (`+11.5 pts`, `1/20` vs `0/20` full solves), and cuts tokens per correct word by `−24.0%` (`389.2 -> 295.7`) at `0.00%` live shadow false-kill rate (`0/567`) and flat wall-clock (`15.30 s` vs `15.55 s`; raw tokens/puzzle rose `700.6 -> 872.4` on surviving boards).
 
 ## How to reproduce
 
 Inside `public.ecr.aws/whitecircle/halo:hopper` on `1x H200` (141 GB VRAM):
 
 ```bash
-# 1. Verify pre-registration lock, exact oracles, prior-shift & Tier-2B stress tests (43 tests)
+# 1. Verify pre-registration lock, exact oracles, prior-shift, Crosswords DFS & Tier-2B stress tests (45 tests)
 pytest -v competition/prune-route-explore/tests
 
 # 2. Build deterministic zero-leakage datasets

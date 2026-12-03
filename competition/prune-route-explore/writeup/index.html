@@ -202,7 +202,7 @@
       <span class="pill green">Track: ft-nemotron</span>
       <span class="pill blue">NVIDIA Nemotron-3.5-Lightning-30B-A3B</span>
       <span class="pill">Halo 1.3.0 SFT + Offline GRPO</span>
-      <span class="pill pass">49,510 DICE-Verified Ledger Records (16 Ledgers)</span>
+      <span class="pill pass">54,417 DICE-Verified Ledger Records (18 Ledgers)</span>
     </div>
     <h1>Prune, Route, Explore: Calibrated System-1 Branch Pruning with Nemotron-3.5-Lightning</h1>
     <p class="subtitle">
@@ -651,6 +651,52 @@
         </tbody>
       </table>
     </div>
+
+    <h3>Live 20-Puzzle 5&times;5 Mini Crosswords Diffusion DFS (<code>CW-G</code> Unpruned vs. <code>CW-H</code> Pruned)</h3>
+    <p>
+      To verify live pruning across <strong>both</strong> Tier-1 Tree-of-Thoughts puzzle families, we ran ToT&rsquo;s exact <strong>20 held-out 5&times;5 Mini Crosswords test grids</strong> (<code>cw_000, cw_005, &hellip;, cw_095</code>, DFS <code>step_limit=25</code>, <code>max_per_state=3</code>, <code>DiffusionGemma-26B</code> Diffusion mode + public Hero <code>C1-GRPO</code>):
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Condition (n=20 ToT Grids)</th>
+            <th class="num">Letter Acc. (r_letter)</th>
+            <th class="num">Word Acc. (r_word)</th>
+            <th class="num">Full Solves</th>
+            <th class="num">Tok / Correct Word</th>
+            <th class="num">Mean Tokens</th>
+            <th class="num">Wall-Clock</th>
+            <th class="num">Live False-Kill f</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>CW-G:</strong> Diffusion Unpruned DFS (+ shadow)</td>
+            <td class="num">50.0%</td>
+            <td class="num">18.0%</td>
+            <td class="num">0 / 20</td>
+            <td class="num">389.2</td>
+            <td class="num">700.6</td>
+            <td class="num">15.30 s</td>
+            <td class="num"><strong>0.00%</strong> (0 / 567 kills)</td>
+          </tr>
+          <tr class="highlight">
+            <td><strong>CW-H:</strong> Diffusion + Hero <code>C1-GRPO</code> Pruned DFS</td>
+            <td class="num"><strong>60.4%</strong> (+10.4 pts)</td>
+            <td class="num"><strong>29.5%</strong> (+11.5 pts)</td>
+            <td class="num"><strong>1 / 20</strong> (5%)</td>
+            <td class="num"><strong>295.7</strong> (&minus;24.0%)</td>
+            <td class="num">872.4 (+24.5%)</td>
+            <td class="num">15.55 s (+1.7%)</td>
+            <td class="num">94.0 calls / 2.14 s</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="color:var(--muted); font-size:0.89rem;">
+      At flat wall-clock (<code>15.30 s</code> vs <code>15.55 s</code>), pruning lifted letter accuracy by <strong>+10.4 pts</strong>, lifted word accuracy by <strong>+11.5 pts (+63.9% rel.)</strong>, produced the only full-grid solve, and cut tokens per correct word by <strong>&minus;24.0%</strong> with <strong>0.00%</strong> live false kills (<code>0/567</code> shadow kills; 5-puzzle warmup Bayes shift lowered shadow ECE <code>0.5509 &rarr; 0.1348</code>, Brier <code>0.4558 &rarr; 0.0605</code>). Raw tokens/puzzle rose because surviving higher-quality partial grids elicited richer word proposals instead of dead-board truncations.
+    </p>
   </section>
 
   <!-- 5. GENERAL REGRESSION, ZERO-SHOT OOD TRANSFER & TIER-2B AUTHORITY SEPARATION -->
@@ -866,7 +912,7 @@ python competition/prune-route-explore/scripts/eval_regression_and_transfer.py \
       <div class="card">
         <h3>Platforms Used</h3>
         <ul>
-          <li><strong>NVIDIA Brev Cloud (Nebius <code>gpu-h200-sxm.1gpu-16vcpu-200gb</code>, 1&times; H200 SXM 141 GB, $6.48/hr):</strong> Ran all Halo 1.3.0 training (Stage-1 SFT + Stage-2 Offline GRPO inside <code>public.ecr.aws/whitecircle/halo:hopper</code>), streaming bf16 merges, 3-seed exact-oracle evals, merge-parity &amp; HF round-trip verify, general-capability regression + Tier-2B + GSM8K OOD probe, complete 100-puzzle same-weights <code>DiffusionGemma-26B</code> H4 2&times;2, and 100-puzzle live Stage-1 SFT Diffusion ablation. Total active GPU time: ~8.7 hrs (~$57 of $100 Brev credit); VM verified stopped.</li>
+          <li><strong>NVIDIA Brev Cloud (Nebius <code>gpu-h200-sxm.1gpu-16vcpu-200gb</code>, 1&times; H200 SXM 141 GB, $6.48/hr):</strong> Ran all Halo 1.3.0 training (Stage-1 SFT + Stage-2 Offline GRPO inside <code>public.ecr.aws/whitecircle/halo:hopper</code>), streaming bf16 merges, 3-seed exact-oracle evals, merge-parity &amp; HF round-trip verify, general-capability regression + Tier-2B + GSM8K OOD probe, complete 100-puzzle same-weights <code>DiffusionGemma-26B</code> H4 2&times;2, 100-puzzle live Stage-1 SFT Diffusion ablation, and live 20-puzzle 5&times;5 Mini Crosswords Diffusion DFS. Total active GPU time: ~9.0 hrs (~$59 of $100 Brev credit); VM verified stopped.</li>
           <li><strong>Local Workstation &amp; NVIDIA DGX Sparks (<code>$0</code>):</strong> Exact-oracle harness, prior-shift recalibration, <code>pytest</code> &amp; <code>ruff</code> checks, DICE ledger verification, and persistent backups.</li>
           <li><strong>Hugging Face Hub &amp; Spaces:</strong> Public standalone merged bf16 model, deterministic zero-leakage dataset, and this static writeup Space.</li>
           <li><strong>GitHub:</strong> Version control, pre-registration SHA-256 history, and competition branch <code>ft-nemotron</code>.</li>
@@ -888,7 +934,7 @@ python competition/prune-route-explore/scripts/eval_regression_and_transfer.py \
 
   <footer>
     <span><strong>Team lead: @Droptops</strong> &middot; Track: <code>ft-nemotron</code> &middot; White Circle Halo Competition 2026</span>
-    <span>Agent: Antigravity / Gemini 4 Neon &middot; 49,510 DICE-verified ledger records (16 ledgers)</span>
+    <span>Agent: Antigravity / Gemini 4 Neon &middot; 54,417 DICE-verified ledger records (18 ledgers)</span>
   </footer>
 </div>
 

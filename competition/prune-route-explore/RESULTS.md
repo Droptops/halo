@@ -6,7 +6,7 @@
 **Dual-Mode H4 Explorer:** `google/diffusiongemma-26B-A4B-it` (`rev: cd40195554d3cfcb56f34b9adfb66efc790ed5b6`)  
 **Hardware / Runtime:** 1× NVIDIA H200 SXM (141 GB HBM3e, Nebius via NVIDIA Brev) inside `public.ecr.aws/whitecircle/halo:hopper` (bf16, `grouped_gemm_only=1`, `expert_parallel_size=1`)  
 **Pre-Registration Lock (`preregistration.sha256`):** `7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e`  
-**Audited Evidence:** [final_audited_report.json](results/final_audited_report.json) — **49,510 DICE-verified ledger records across 16 ledgers (`all_ok: true`, 0 integrity errors)**, archived in [results/ledgers/](results/ledgers/).
+**Audited Evidence:** [final_audited_report.json](results/final_audited_report.json) — **54,417 DICE-verified ledger records across 18 ledgers (`all_ok: true`, 0 integrity errors)**, archived in [results/ledgers/](results/ledgers/).
 
 Every metric below is taken verbatim from committed JSONL ledgers and audit summaries. Both **PASS** and **KILLED** pre-registered hypotheses are reported transparently without softening or re-weighting.
 
@@ -85,6 +85,17 @@ Evaluated across **all 100 held-out ToT Game of 24 test puzzles (`ranks 901–10
 | **Diffusion Pruned (`H-GRPO`) vs. Diffusion Unpruned (`G`)** | Mean wall-clock / puzzle | **+20.46%** | `[+15.26%, +25.63%]` | **Yes** |
 | **Diffusion Pruned (`H-GRPO`) vs. Diffusion Unpruned (`G`)** | Mean denoising passes / puzzle | **+19.42%** | `[+13.86%, +24.93%]` | **Yes** |
 
+### 3.2 Live 20-Puzzle 5×5 Mini Crosswords Diffusion DFS (`CW-G` Unpruned vs. `CW-H` Pruned)
+
+To test live end-to-end pruning across **both** Tier-1 Tree-of-Thoughts puzzle families, we ran ToT's exact **20 held-out 5×5 Mini Crosswords test grids (`cw_000, cw_005, ..., cw_095`, DFS `step_limit=25`, `max_per_state=3`, `token_budget=6,144`, seed 42)** with `google/diffusiongemma-26B-A4B-it` (Diffusion mode) paired with public standalone Hero `C1-GRPO` (`scripts/run_crosswords_search.py`):
+
+| Condition | Letter Acc. (`r_letter`) | Word Acc. (`r_word`) | Grid Solves (`r_game`) | Tokens / Correct Word | Mean (Med.) Tokens | Mean Wall-Clock | Denoising Passes | Shadow `k` / False-Kill `f` |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`CW-G`: Diffusion Unpruned DFS** (+ Hero shadow) | `50.0%` (`0.5000`) | `18.0%` (`0.1800`) | `0 / 20` (`0.0%`) | `389.2` (`14,011 / 36`) | `700.6` (`671.5`) | `15.30 s` | `166.3` | `37.45%` (`567/1,514`) / **`0.00%`** (`0` false kills) |
+| **`CW-H`: Diffusion + Hero `C1-GRPO` Pruned DFS** | **`60.4%`** (**+10.4 pts**) | **`29.5%`** (**+11.5 pts, +63.9% rel.**) | **`1 / 20` (`5.0%`)** | **`295.7`** (**−24.0%**, `17,448 / 59`) | `872.4` (`903.0`, `+24.5%`) | `15.55 s` (`+1.7%`, CI `[-7.5%, +10.3%]`) | `188.7` (`+13.5%`) | `94.0` calls / `2.14 s` overhead |
+
+- **Honest Mechanism:** Live unpruned crossword DFS produced **`98.1%` dead branches** (`1,514` shadow decisions); Hero `C1-GRPO` killed `567` dead fills with **`0.00%` false kills** (and 5-puzzle warmup Bayes prior shift reduced live shadow ECE from `0.5509 -> 0.1348`, Brier `0.4558 -> 0.0605` = `−86.7%`). At virtually identical wall-clock (`15.30 s` vs `15.55 s`), pruning boosted letter accuracy by **+10.4 pts (`50.0% -> 60.4%`)**, boosted word accuracy by **+11.5 pts (`18.0% -> 29.5%`)**, achieved the only full 5×5 grid solve (`1/20`), and cut **tokens per correct word by −24.0% (`389.2 -> 295.7`)** — while raw per-puzzle tokens rose (`700.6 -> 872.4`) because surviving higher-quality boards elicited richer candidate proposals rather than dead-board truncations.
+
 ---
 
 ## 4. Live Shadow Prior Shift & Exact Bayes Prior-Odds Recalibration (`n = 100` Puzzles)
@@ -128,5 +139,5 @@ To isolate **Layer-2 `Route` authority** from **Layer-1 `Prune` viability**, **T
 
 ## 7. Compute, Hardware & Disclosed Limitations
 
-- **Active H200 GPU Time (NVIDIA Brev `gpu-h200-sxm.1gpu-16vcpu-200gb`, `$6.48/hr`):** ~8.7 hrs total across training (Stage-1 SFT 13.6 min + Stage-2 Offline GRPO 100.8 min), merges, 3-seed offline evals, HF round-trip verify, general-capability regression + Tier-2B + OOD GSM8K probe, complete 100-puzzle H4 2×2, and 100-puzzle live Stage-1 `C1-SFT` Diffusion ablation (~`$57` of `$100` Brev credit; VM verified `STOPPED`).
+- **Active H200 GPU Time (NVIDIA Brev `gpu-h200-sxm.1gpu-16vcpu-200gb`, `$6.48/hr`):** ~9.0 hrs total across training (Stage-1 SFT 13.6 min + Stage-2 Offline GRPO 100.8 min), merges, 3-seed offline evals, HF round-trip verify, general-capability regression + Tier-2B + OOD GSM8K probe, complete 100-puzzle H4 2×2, 100-puzzle live Stage-1 `C1-SFT` Diffusion ablation, and live 20-puzzle 5×5 Mini Crosswords Diffusion DFS (~`$59` of `$100` Brev credit; VM verified `STOPPED`).
 - **Disclosed Scope Limitations:** (1) Self-judge `B` stopped at 10 puzzles (`498` branches, `200.0 s/puzzle`, `ECE = 0.9357`, `0` kills) to conserve compute; (2) live H4 ran 1 seed (`42`) across all 100 ToT test puzzles (`ranks 901–1000`); (3) Paper Draft 0.2's `Qwen3.8-27B` and commercial `Jev` arms were out of scope for this `ft-nemotron` submission; (4) Tier-2 / Tier-2B environments are deterministic harnesses rather than live cloud infrastructure.

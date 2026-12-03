@@ -72,7 +72,17 @@
     },
     "n_ledgers": 16,
     "all_ok": true,
-    "total_verified_ledger_records": 49510
+    "total_verified_ledger_records": 54417,
+    "live_crosswords_dfs": {
+      "CW-G": {
+        "ok": true,
+        "n_records": 3028
+      },
+      "CW-H": {
+        "ok": true,
+        "n_records": 1879
+      }
+    }
   },
   "three_seed_eval_summary": {
     "base_c0": {
@@ -671,6 +681,117 @@
         "prune_only_catastrophic_rate": 0.29,
         "prune_route_catastrophic_rate": 0.0,
         "delta": -0.29
+      }
+    }
+  },
+  "live_crosswords_dfs_20puzzles": {
+    "task": "mini_crosswords",
+    "explorer_model": "google/diffusiongemma-26B-A4B-it",
+    "explorer_revision": "cd40195554d3cfcb56f34b9adfb66efc790ed5b6",
+    "decoding_mode": "diffusion",
+    "pruner_model": "Droptops/nemotron-3.5-lightning-prune-route-explore",
+    "pruner_revision": "481b43031a2a547ca6dc91d97e512b8d0210eb83",
+    "pruner_temperature": 1.5944073,
+    "kill_threshold": 0.5920261,
+    "n_puzzles": 20,
+    "step_limit": 25,
+    "max_per_state": 3,
+    "seed": 42,
+    "conditions": {
+      "G": {
+        "condition": "G",
+        "task": "mini_crosswords",
+        "decoding_mode": "diffusion",
+        "seed": 42,
+        "n_puzzles": 20,
+        "n_solved": 0,
+        "solve_rate": 0.0,
+        "mean_best_r_letter": 0.5,
+        "mean_best_r_word": 0.18,
+        "total_explorer_tokens": 14011,
+        "mean_tokens_per_puzzle": 700.55,
+        "median_tokens_per_puzzle": 671.5,
+        "mean_explorer_steps": 25.0,
+        "mean_wall_seconds": 15.296215415949996,
+        "mean_denoising_passes": 166.25,
+        "mean_pruner_calls": 0.0,
+        "mean_pruner_latency_ms": 0.0,
+        "ledger_path": "/scratch/eval_out/cw_dfs/cw_ledger_G_s42.jsonl",
+        "n_ledger_records": 3028
+      },
+      "H": {
+        "condition": "H",
+        "task": "mini_crosswords",
+        "decoding_mode": "diffusion",
+        "seed": 42,
+        "n_puzzles": 20,
+        "n_solved": 1,
+        "solve_rate": 0.05,
+        "mean_best_r_letter": 0.6040000000000001,
+        "mean_best_r_word": 0.29500000000000004,
+        "total_explorer_tokens": 17448,
+        "mean_tokens_per_puzzle": 872.4,
+        "median_tokens_per_puzzle": 903.0,
+        "mean_explorer_steps": 24.25,
+        "mean_wall_seconds": 15.551859919300034,
+        "mean_denoising_passes": 188.65,
+        "mean_pruner_calls": 93.95,
+        "mean_pruner_latency_ms": 2144.3495962000216,
+        "ledger_path": "/scratch/eval_out/cw_dfs/cw_ledger_H_s42.jsonl",
+        "n_ledger_records": 1879
+      }
+    },
+    "shadow_calibration_G": {
+      "n_decisions": 1514,
+      "n_would_kill": 567,
+      "kill_share_k": 0.37450462351387054,
+      "false_kill_rate_f": 0.0,
+      "mean_killed_subtree_tokens_t": 36.44973544973545,
+      "ece": 0.5554324168186969,
+      "brier_score": 0.45578404523176036
+    },
+    "prior_shift_recalibration_G": {
+      "warmup_puzzles": 5,
+      "n_eval_samples": 1128,
+      "true_dead_rate": 0.9813829787234043,
+      "warmup_prior_est": 0.9740932642487047,
+      "raw_ece": 0.5508793096334135,
+      "warmup_bayes_ece": 0.13483522228400116,
+      "warmup_bayes_brier": 0.06054618749724241,
+      "causal_em_ece": 0.5982796883225434
+    },
+    "paired_bootstraps_10k": {
+      "mean_tokens_H_vs_G": {
+        "estimate": -0.24530725858254235,
+        "ci_low": -0.3355282399166944,
+        "ci_high": -0.1415690638842396,
+        "alpha": 0.05,
+        "n_resamples": 10000,
+        "seed": 20261119
+      },
+      "median_tokens_H_vs_G": {
+        "estimate": -0.3447505584512286,
+        "ci_low": -0.4147821350762527,
+        "ci_high": -0.12724550898203593,
+        "alpha": 0.05,
+        "n_resamples": 10000,
+        "seed": 20261119
+      },
+      "mean_wall_seconds_H_vs_G": {
+        "estimate": -0.01671292515163367,
+        "ci_low": -0.10306683329499038,
+        "ci_high": 0.07492241396497404,
+        "alpha": 0.05,
+        "n_resamples": 10000,
+        "seed": 20261119
+      },
+      "mean_denoising_passes_H_vs_G": {
+        "estimate": -0.13473684210526318,
+        "ci_low": -0.2230089804228719,
+        "ci_high": -0.036074994973527334,
+        "alpha": 0.05,
+        "n_resamples": 10000,
+        "seed": 20261119
       }
     }
   }
