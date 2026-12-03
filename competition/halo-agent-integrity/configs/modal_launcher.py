@@ -525,11 +525,18 @@ def push_model_to_hub(
     repo_id: str = "Droptops/Inkling-2-Mini-LedgerBound",
     card_path: str = "/project/cards/MODEL_CARD.md",
     private: bool = True,
+    recreate: bool = False,
 ) -> str:
     """CPU-only Modal job: uploads merged bf16 checkpoint + Model Card to Hugging Face (private by default)."""
     from huggingface_hub import HfApi
 
     api = HfApi(token=os.environ["HF_TOKEN"])
+    if recreate:
+        try:
+            api.delete_repo(repo_id=repo_id, repo_type="model")
+            print(f"Cleared prior staged repo {repo_id} to free private LFS quota")
+        except Exception as exc:
+            print(f"delete_repo skipped ({exc})")
     api.create_repo(repo_id=repo_id, repo_type="model", private=private, exist_ok=True)
     api.upload_folder(
         folder_path=checkpoint_dir,
