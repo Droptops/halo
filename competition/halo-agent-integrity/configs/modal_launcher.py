@@ -618,7 +618,7 @@ def set_hub_visibility(
     from huggingface_hub import HfApi
 
     api = HfApi(token=os.environ["HF_TOKEN"])
-    m_res = api.update_repo_visibility(repo_id=model_repo, repo_type="model", private=private)
-    d_res = api.update_repo_visibility(repo_id=dataset_repo, repo_type="dataset", private=private)
+    m_res = api.update_repo_settings(repo_id=model_repo, repo_type="model", private=private)
+    d_res = api.update_repo_settings(repo_id=dataset_repo, repo_type="dataset", private=private)
     print(f"Updated visibility (private={private}): model={model_repo} -> {m_res}, dataset={dataset_repo} -> {d_res}")
     return {"model": model_repo, "dataset": dataset_repo, "private": private}
