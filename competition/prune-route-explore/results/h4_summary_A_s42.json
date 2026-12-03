@@ -1,0 +1,466 @@
+{
+  "condition": "A",
+  "seed": 42,
+  "n_puzzles": 50,
+  "n_solved": 11,
+  "solve_rate": 0.22,
+  "total_explorer_tokens": 11882,
+  "tokens_per_solve": 1080.1818181818182,
+  "mean_tokens_per_puzzle": 237.64,
+  "mean_wall_seconds": 13.070566017439923,
+  "mean_denoising_passes": 237.64,
+  "per_puzzle": [
+    {
+      "puzzle_id": "g24_0901",
+      "solved": true,
+      "explorer_tokens": 227,
+      "denoising_passes": 227,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 20.698721830998693
+    },
+    {
+      "puzzle_id": "g24_0902",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.779210650000095
+    },
+    {
+      "puzzle_id": "g24_0903",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.844798805999744
+    },
+    {
+      "puzzle_id": "g24_0904",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.683324611998614
+    },
+    {
+      "puzzle_id": "g24_0905",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.702760108000803
+    },
+    {
+      "puzzle_id": "g24_0906",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.770472619999055
+    },
+    {
+      "puzzle_id": "g24_0907",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.861236401999122
+    },
+    {
+      "puzzle_id": "g24_0908",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.822783278001225
+    },
+    {
+      "puzzle_id": "g24_0909",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.718955457999982
+    },
+    {
+      "puzzle_id": "g24_0910",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.567664923999473
+    },
+    {
+      "puzzle_id": "g24_0911",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.577008591999402
+    },
+    {
+      "puzzle_id": "g24_0912",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.604784878001738
+    },
+    {
+      "puzzle_id": "g24_0913",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.596781143000044
+    },
+    {
+      "puzzle_id": "g24_0914",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.675764331001119
+    },
+    {
+      "puzzle_id": "g24_0915",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.729204511000717
+    },
+    {
+      "puzzle_id": "g24_0916",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.818114245001198
+    },
+    {
+      "puzzle_id": "g24_0917",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.692983853001351
+    },
+    {
+      "puzzle_id": "g24_0918",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.691168975999972
+    },
+    {
+      "puzzle_id": "g24_0919",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.565354574999219
+    },
+    {
+      "puzzle_id": "g24_0920",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.547272273999624
+    },
+    {
+      "puzzle_id": "g24_0921",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.576470432999486
+    },
+    {
+      "puzzle_id": "g24_0922",
+      "solved": true,
+      "explorer_tokens": 149,
+      "denoising_passes": 149,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 7.8712316999990435
+    },
+    {
+      "puzzle_id": "g24_0923",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.613063541999509
+    },
+    {
+      "puzzle_id": "g24_0924",
+      "solved": true,
+      "explorer_tokens": 254,
+      "denoising_passes": 254,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.462533509000423
+    },
+    {
+      "puzzle_id": "g24_0925",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.627241314999992
+    },
+    {
+      "puzzle_id": "g24_0926",
+      "solved": true,
+      "explorer_tokens": 145,
+      "denoising_passes": 145,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 7.716279663000023
+    },
+    {
+      "puzzle_id": "g24_0927",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.6962698669995
+    },
+    {
+      "puzzle_id": "g24_0928",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.654068923000523
+    },
+    {
+      "puzzle_id": "g24_0929",
+      "solved": true,
+      "explorer_tokens": 142,
+      "denoising_passes": 142,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 7.603838208000525
+    },
+    {
+      "puzzle_id": "g24_0930",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.687147413000275
+    },
+    {
+      "puzzle_id": "g24_0931",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.730579663999379
+    },
+    {
+      "puzzle_id": "g24_0932",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.726351673998579
+    },
+    {
+      "puzzle_id": "g24_0933",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.972895390999838
+    },
+    {
+      "puzzle_id": "g24_0934",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.83120476699878
+    },
+    {
+      "puzzle_id": "g24_0935",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.965394162998564
+    },
+    {
+      "puzzle_id": "g24_0936",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.939734268000393
+    },
+    {
+      "puzzle_id": "g24_0937",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.446396085999368
+    },
+    {
+      "puzzle_id": "g24_0938",
+      "solved": true,
+      "explorer_tokens": 152,
+      "denoising_passes": 152,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 8.745748747000107
+    },
+    {
+      "puzzle_id": "g24_0939",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.696041655000954
+    },
+    {
+      "puzzle_id": "g24_0940",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.572830384000554
+    },
+    {
+      "puzzle_id": "g24_0941",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.522995982999419
+    },
+    {
+      "puzzle_id": "g24_0942",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.18455171200003
+    },
+    {
+      "puzzle_id": "g24_0943",
+      "solved": true,
+      "explorer_tokens": 245,
+      "denoising_passes": 245,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 13.673651294000592
+    },
+    {
+      "puzzle_id": "g24_0944",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.268899962999058
+    },
+    {
+      "puzzle_id": "g24_0945",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.24766243600061
+    },
+    {
+      "puzzle_id": "g24_0946",
+      "solved": true,
+      "explorer_tokens": 145,
+      "denoising_passes": 145,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 8.059796597999593
+    },
+    {
+      "puzzle_id": "g24_0947",
+      "solved": false,
+      "explorer_tokens": 256,
+      "denoising_passes": 256,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 14.137988333000976
+    },
+    {
+      "puzzle_id": "g24_0948",
+      "solved": true,
+      "explorer_tokens": 141,
+      "denoising_passes": 141,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 7.783603767999011
+    },
+    {
+      "puzzle_id": "g24_0949",
+      "solved": true,
+      "explorer_tokens": 156,
+      "denoising_passes": 156,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 8.6401874889998
+    },
+    {
+      "puzzle_id": "g24_0950",
+      "solved": true,
+      "explorer_tokens": 142,
+      "denoising_passes": 142,
+      "pruner_calls": 0,
+      "pruner_latency_ms": 0.0,
+      "wall_seconds": 7.925275857000088
+    }
+  ],
+  "ledger_path": "/scratch/eval_out/h4_full50/h4_ledger_A_s42.jsonl",
+  "decoding_mode": "autoregressive"
+}

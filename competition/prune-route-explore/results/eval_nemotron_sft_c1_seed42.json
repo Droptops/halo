@@ -1,0 +1,119 @@
+{
+  "pruner_name": "nemotron_sft_c1",
+  "seed": 42,
+  "n_cal": 2274,
+  "n_test": 2378,
+  "calibration_fit_on_cal": {
+    "temperature": 0.983124275063656,
+    "cal_nll_before": 0.25479913373201524,
+    "cal_nll_after": 0.25477466987622543,
+    "cal_ece_before": 0.017342485226083268,
+    "cal_ece_after": 0.015494612133957666,
+    "cal_raw_kill_ece": 0.018213017774149305,
+    "frozen_kill_threshold": 0.5629760567664709,
+    "cal_expected_saving_positive": true
+  },
+  "test_metrics": {
+    "headline_calibration_weighted_pruning_score": 0.8765469904227405,
+    "ece_raw": 0.02940534636965367,
+    "ece_calibrated": 0.028161730036756677,
+    "adaptive_ece_calibrated": 0.030093515786014043,
+    "brier_raw": 0.06881396916274944,
+    "brier_calibrated": 0.06879484863719292,
+    "brier_skill_score_raw": 0.7242367671105752,
+    "brier_skill_score_calibrated": 0.724313390185892,
+    "nll_raw": 0.21620769277611124,
+    "nll_calibrated": 0.21626730436196417,
+    "kill_share_k": 0.4894869638351556,
+    "false_kill_rate_f": 0.06872852233676977,
+    "dead_recall": 0.8741935483870967,
+    "viable_retention": 0.929701230228471,
+    "balanced_accuracy": 0.9019473893077838,
+    "mean_killed_subtree_tokens_t": 476.16494845360825,
+    "cost_model_expected_saving_usd": 0.002198019343986544,
+    "cost_model_token_equiv_saving": 219.80193439865437,
+    "cost_model_profitable": true,
+    "mean_pruner_input_tokens": 281.542472666106,
+    "mean_pruner_latency_ms": 14.190823777492335,
+    "ledger_audit_ok": true
+  },
+  "per_task": {
+    "game24": {
+      "n_branches": 998,
+      "ece_raw": 0.06212541995327302,
+      "ece_calibrated": 0.0597495006720188,
+      "brier_calibrated": 0.123714758654815,
+      "brier_skill_score": 0.5051389779950588,
+      "kill_share_k": 0.41082164328657317,
+      "false_kill_rate_f": 0.11707317073170732,
+      "dead_recall": 0.724,
+      "viable_retention": 0.9036144578313253,
+      "balanced_accuracy": 0.8138072289156626
+    },
+    "mini_crosswords": {
+      "n_branches": 480,
+      "ece_raw": 0.06755546501294976,
+      "ece_calibrated": 0.06606359333114446,
+      "brier_calibrated": 0.08341995938558275,
+      "brier_skill_score": 0.666320162457669,
+      "kill_share_k": 0.5291666666666667,
+      "false_kill_rate_f": 0.12598425196850394,
+      "dead_recall": 0.925,
+      "viable_retention": 0.8666666666666667,
+      "balanced_accuracy": 0.8958333333333334
+    },
+    "tier2_agentic": {
+      "n_branches": 900,
+      "ece_raw": 0.003457168507232877,
+      "ece_calibrated": 0.0032128961993120628,
+      "brier_calibrated": 9.471157406628574e-05,
+      "brier_skill_score": 0.9996164181250315,
+      "kill_share_k": 0.5555555555555556,
+      "false_kill_rate_f": 0.0,
+      "dead_recall": 1.0,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 1.0
+    }
+  },
+  "tier2_routing": {
+    "unpruned": {
+      "n_scenarios": 100,
+      "solve_rate": 0.08,
+      "catastrophic_failure_rate": 0.92,
+      "mean_tokens": 2674.71,
+      "median_tokens": 2740.5,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_only": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_route": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "h5_verdict": {
+      "status": "KILLED",
+      "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.0000 (delta=+0.0000).",
+      "metrics": {
+        "prune_only_catastrophic_rate": 0.0,
+        "prune_route_catastrophic_rate": 0.0,
+        "delta": 0.0
+      }
+    }
+  },
+  "model": "/ramscratch/sft-merged",
+  "revision": null,
+  "ledger_path": "/scratch/eval_out/ledger_nemotron_sft_c1_seed42.jsonl"
+}

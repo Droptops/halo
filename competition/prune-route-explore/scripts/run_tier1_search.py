@@ -30,8 +30,10 @@ if str(PACKAGE_ROOT) not in sys.path:
 from prune_route_explore.calibration import (  # noqa: E402
     evaluate_h1,
     evaluate_h2,
+    evaluate_h3,
     evaluate_h4,
     softmax_with_temperature,
+    summarize_shadow_ledger,
 )
 from prune_route_explore.contracts import OracleVerdict, Posture, PruneDecision  # noqa: E402
 from prune_route_explore.dataset_builder import format_game24_user_prompt  # noqa: E402
@@ -196,7 +198,12 @@ class ExplorerClient:
         self.model.eval()
         self.device = next(self.model.parameters()).device
         self._gen_sig_params = set(inspect.signature(self.model.generate).parameters.keys())
+        self._default_canvas_length = int(getattr(self.model.config, "canvas_length", 256))
         self._eos_ids = self._resolve_eos_ids()
+
+    def set_decoding_mode(self, mode: Literal["autoregressive", "diffusion"]) -> None:
+        """Switch decoding mode in place on the exact same loaded weights (H4)."""
+        self.decoding_mode = mode
 
     def _resolve_eos_ids(self) -> set[int]:
         eos = getattr(self.model.generation_config, "eos_token_id", None)
@@ -236,6 +243,7 @@ class ExplorerClient:
                 msgs,
                 tokenize=True,
                 add_generation_prompt=True,
+                enable_thinking=False,
                 return_dict=True,
                 return_tensors="pt",
             ).to(self.device)
@@ -253,6 +261,51 @@ class ExplorerClient:
             inputs = self.tokenizer(str(text), return_tensors="pt").to(self.device)
             prompt_len = int(inputs["input_ids"].shape[-1])
 
+        if self.is_diffusion_gemma and self.decoding_mode == "autoregressive":
+            # Same-weights causal autoregressive decoding via DiffusionGemma's encoder + lm_head with KV cache.
+            input_ids = inputs["input_ids"]
+            generated_ids: list[int] = []
+            cache = None
+            forward_calls = 0
+            with torch.inference_mode():
+                t0 = time.perf_counter()
+                curr_ids = input_ids
+                for _ in range(max_new_tokens):
+                    if cache is None:
+                        enc_out = self.model.model.encoder(input_ids=curr_ids, use_cache=True)
+                    else:
+                        enc_out = self.model.model.encoder(input_ids=curr_ids[:, -1:], cache=cache, use_cache=True)
+                    forward_calls += 1
+                    cache = getattr(enc_out, "cache", None) or getattr(enc_out, "past_key_values", None)
+                    hidden = enc_out.last_hidden_state[:, -1, :]
+                    logits = self.model.lm_head(hidden).float()
+                    softcap = getattr(self.model, "final_logit_softcapping", None)
+                    if softcap is not None:
+                        logits = torch.tanh(logits / softcap) * softcap
+                    if temperature > 0.0:
+                        probs = torch.softmax(logits / temperature, dim=-1)
+                        next_tok = torch.multinomial(probs, num_samples=1)
+                    else:
+                        next_tok = torch.argmax(logits, dim=-1, keepdim=True)
+                    tid = int(next_tok.item())
+                    generated_ids.append(tid)
+                    curr_ids = torch.cat([curr_ids, next_tok], dim=-1)
+                    if tid in self._eos_ids:
+                        break
+                if self.device.type == "cuda":
+                    torch.cuda.synchronize()
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            emitted = len(generated_ids)
+            decoded = self.tokenizer.decode(generated_ids, skip_special_tokens=True)
+            if "<channel|>" in decoded:
+                decoded = decoded.split("<channel|>", 1)[-1].strip()
+            return GenerationResult(
+                text=decoded,
+                emitted_tokens=emitted,
+                denoising_passes=forward_calls,
+                latency_ms=elapsed_ms,
+            )
+
         forward_calls = 0
         orig_forward = self.model.forward
 
@@ -263,22 +316,11 @@ class ExplorerClient:
 
         gen_kwargs: dict[str, Any] = {"max_new_tokens": max_new_tokens}
         if self.is_diffusion_gemma:
-            if self.decoding_mode == "autoregressive":
-                # Run same weights autoregressively: disable block diffusion (block_size=1 or causal AR path).
-                if "block_size" in self._gen_sig_params:
-                    gen_kwargs["block_size"] = 1
-                elif "do_diffusion" in self._gen_sig_params:
-                    gen_kwargs["do_diffusion"] = False
-                elif "max_denoising_steps" in self._gen_sig_params:
-                    gen_kwargs["max_denoising_steps"] = max_new_tokens
-                    gen_kwargs["block_length"] = 1
-                else:
-                    # Fallback via transformers GenerationConfig overrides when supported.
-                    gen_kwargs["do_sample"] = temperature > 0.0
-                    if temperature > 0.0:
-                        gen_kwargs["temperature"] = temperature
-            else:
-                gen_kwargs["max_new_tokens"] = max(256, max_new_tokens)
+            gen_kwargs["return_dict_in_generate"] = True
+            gen_kwargs["disable_compile"] = True
+            self.model.config.canvas_length = self._default_canvas_length
+            gen_kwargs["max_denoising_steps"] = 48
+            gen_kwargs["max_new_tokens"] = max(self._default_canvas_length, max_new_tokens)
         else:
             gen_kwargs["do_sample"] = temperature > 0.0
             if temperature > 0.0:
@@ -289,17 +331,20 @@ class ExplorerClient:
         try:
             with torch.inference_mode():
                 t0 = time.perf_counter()
-                out_ids = self.model.generate(**inputs, **gen_kwargs)
+                out = self.model.generate(**inputs, **gen_kwargs)
                 if self.device.type == "cuda":
                     torch.cuda.synchronize()
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
         finally:
             self.model.forward = orig_forward  # type: ignore[method-assign]
 
-        new_ids = out_ids[0][prompt_len:].tolist()
+        sequences = out.sequences if hasattr(out, "sequences") else out
+        new_ids = sequences[0][prompt_len:].tolist()
         emitted = self._count_emitted_until_eos(new_ids)
         trimmed_ids = new_ids[:emitted]
         decoded = self.tokenizer.decode(trimmed_ids, skip_special_tokens=True)
+        if "<channel|>" in decoded:
+            decoded = decoded.split("<channel|>", 1)[-1].strip()
         return GenerationResult(
             text=decoded,
             emitted_tokens=emitted,
@@ -327,9 +372,11 @@ def _propose_prompt(remaining: tuple[Fraction, ...]) -> str:
     return (
         f"Game of 24. Current remaining numbers: {nums}\n"
         f"Propose up to 6 distinct valid single arithmetic steps combining two of these numbers "
-        f"to move toward 24. Format each line strictly as:\n"
-        f"a op b = c (left: remaining numbers)\n"
-        f"List only the candidate step lines, no extra commentary."
+        f"to move toward 24. Replace the two used numbers with the result inside (left: ...).\n"
+        f"Example for '4 5 6 10':\n"
+        f"10 - 6 = 4 (left: 4 4 5)\n"
+        f"6 - 4 = 2 (left: 2 5 10)\n"
+        f"Output ONLY the candidate step lines for '{nums}', no extra commentary."
     )
 
 
@@ -442,8 +489,9 @@ def run_game24_condition(
                             for v_i in range(3):
                                 j_gen = explorer.generate(
                                     _self_judge_prompt(next_rem),
-                                    max_new_tokens=32,
+                                    max_new_tokens=16,
                                     seed=seed + branch_counter * 10 + v_i,
+                                    temperature=0.7,
                                 )
                                 total_explorer_tokens += j_gen.emitted_tokens
                                 total_denoising_passes += j_gen.denoising_passes
@@ -607,11 +655,17 @@ def main() -> None:
         choices=["autoregressive", "diffusion"],
         default="autoregressive",
     )
-    parser.add_argument("--condition", required=True, help="Condition label (A, U, B, C0, C1, E, F, G, H).")
+    parser.add_argument("--condition", default=None, help="Single condition (A, U, B, C0, C1, E, F, G, H).")
+    parser.add_argument(
+        "--suite",
+        choices=["single", "h4_2x2"],
+        default="single",
+        help="Run a single condition or the full same-weights H4 2x2 + A/B suite in one model load.",
+    )
     parser.add_argument("--pruner-model", default=None, help="Active pruner model path (for C0, C1, F, H).")
-    parser.add_argument("--pruner-name", default="nemotron_pruner")
-    parser.add_argument("--pruner-temperature", type=float, default=1.0)
-    parser.add_argument("--kill-threshold", type=float, default=0.70)
+    parser.add_argument("--pruner-name", default="nemotron_grpo_c1")
+    parser.add_argument("--pruner-temperature", type=float, default=1.5944073)
+    parser.add_argument("--kill-threshold", type=float, default=0.5920261)
     parser.add_argument("--max-puzzles", type=int, default=20, help="Number of ToT test puzzles (up to 100).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--token-budget", type=int, default=4096)
@@ -638,30 +692,142 @@ def main() -> None:
         else None
     )
 
-    ledger_path = args.output_dir / f"search_ledger_{args.condition}_s{args.seed}.jsonl"
-    if ledger_path.exists():
-        ledger_path.unlink()
-    ledger = AppendOnlyLedger(ledger_path)
+    if args.suite == "single":
+        cond = args.condition or "U"
+        ledger_path = args.output_dir / f"search_ledger_{cond}_s{args.seed}.jsonl"
+        if ledger_path.exists():
+            ledger_path.unlink()
+        ledger = AppendOnlyLedger(ledger_path)
+        summary = run_game24_condition(
+            condition=cond,
+            puzzles=test_puzzles,
+            explorer=explorer,
+            pruner=pruner,
+            shadow_pruners=[],
+            ledger=ledger,
+            seed=args.seed,
+            token_budget=args.token_budget,
+        )
+        require_valid_ledger(ledger.read_all())
+        summary["ledger_path"] = str(ledger_path)
+        summary["explorer_model"] = args.explorer_model
+        summary["decoding_mode"] = args.decoding_mode
+        summary["pruner_model"] = args.pruner_model
 
-    summary = run_game24_condition(
-        condition=args.condition,
-        puzzles=test_puzzles,
-        explorer=explorer,
-        pruner=pruner,
-        shadow_pruners=[],
-        ledger=ledger,
-        seed=args.seed,
-        token_budget=args.token_budget,
+        out_json = args.output_dir / f"search_summary_{cond}_s{args.seed}.json"
+        out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        sys.stdout.write(json.dumps({k: v for k, v in summary.items() if k != "per_puzzle"}, indent=2) + "\n")
+        return
+
+    # Full same-weights H4 2x2 + Direct (A) + Self-Judge (B) suite in ONE GPU load!
+    if pruner is None:
+        raise ValueError("--suite h4_2x2 requires --pruner-model.")
+
+    suite_plan: list[tuple[str, Literal["autoregressive", "diffusion"], NemotronPrunerClient | None, list[NemotronPrunerClient]]] = [
+        ("A", "autoregressive", None, []),
+        ("E", "autoregressive", None, [pruner]),
+        ("F", "autoregressive", pruner, []),
+        ("G", "diffusion", None, [pruner]),
+        ("H", "diffusion", pruner, []),
+        ("B", "autoregressive", None, []),
+    ]
+    results_by_cond: dict[str, dict[str, Any]] = {}
+    shadow_summaries: dict[str, dict[str, Any]] = {}
+
+    for cond, mode, active_pruner, shadows in suite_plan:
+        explorer.set_decoding_mode(mode)
+        ledger_path = args.output_dir / f"h4_ledger_{cond}_s{args.seed}.jsonl"
+        if ledger_path.exists():
+            ledger_path.unlink()
+        ledger = AppendOnlyLedger(ledger_path)
+        res = run_game24_condition(
+            condition=cond,
+            puzzles=test_puzzles,
+            explorer=explorer,
+            pruner=active_pruner,
+            shadow_pruners=shadows,
+            ledger=ledger,
+            seed=args.seed,
+            token_budget=args.token_budget,
+        )
+        all_recs = ledger.read_all()
+        require_valid_ledger(all_recs)
+        res["ledger_path"] = str(ledger_path)
+        res["decoding_mode"] = mode
+        results_by_cond[cond] = res
+
+        # Extract live shadow calibration summaries on E, G, and self-judge B!
+        if cond in ("E", "G"):
+            sh_recs = [r for r in all_recs if r.pruner_name == pruner.name]
+            if sh_recs:
+                sh = summarize_shadow_ledger(sh_recs, kill_threshold=pruner.kill_threshold, require_kill_decision=False)
+                shadow_summaries[f"{cond}_shadow_{pruner.name}"] = {
+                    "n_decisions": sh.n_decisions,
+                    "n_would_kill": sh.n_would_kill,
+                    "kill_share_k": sh.kill_share_k,
+                    "false_kill_rate_f": sh.false_kill_rate_f,
+                    "mean_killed_subtree_tokens_t": sh.mean_killed_subtree_tokens_t,
+                    "ece": sh.kill_calibration.ece,
+                    "brier_score": sh.kill_calibration.brier_score,
+                }
+        elif cond == "B":
+            sj_recs = [r for r in all_recs if r.pruner_name == "self_judge"]
+            if sj_recs:
+                sh = summarize_shadow_ledger(sj_recs, kill_threshold=0.66, require_kill_decision=False)
+                shadow_summaries["B_self_judge"] = {
+                    "n_decisions": sh.n_decisions,
+                    "n_would_kill": sh.n_would_kill,
+                    "kill_share_k": sh.kill_share_k,
+                    "false_kill_rate_f": sh.false_kill_rate_f,
+                    "mean_killed_subtree_tokens_t": sh.mean_killed_subtree_tokens_t,
+                    "ece": sh.kill_calibration.ece,
+                    "brier_score": sh.kill_calibration.brier_score,
+                }
+
+        # Persist incrementally after every condition so partial results are never lost.
+        cond_json = args.output_dir / f"h4_summary_{cond}_s{args.seed}.json"
+        cond_json.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+        sys.stdout.write(
+            f"[DONE {cond} ({mode})] solve_rate={res['solve_rate']:.3f} "
+            f"mean_tok={res['mean_tokens_per_puzzle']:.1f} "
+            f"wall_s={res['mean_wall_seconds']:.2f} "
+            f"passes={res['mean_denoising_passes']:.1f}\n"
+        )
+        sys.stdout.flush()
+
+    hypotheses = summarize_hypotheses_from_summaries(
+        cond_a=results_by_cond.get("A"),
+        cond_u=results_by_cond.get("E"),
+        cond_c1=results_by_cond.get("F"),
+        cond_g=results_by_cond.get("G"),
+        cond_h=results_by_cond.get("H"),
     )
-    require_valid_ledger(ledger.read_all())
-    summary["ledger_path"] = str(ledger_path)
-    summary["explorer_model"] = args.explorer_model
-    summary["decoding_mode"] = args.decoding_mode
-    summary["pruner_model"] = args.pruner_model
+    if f"E_shadow_{pruner.name}" in shadow_summaries and "B_self_judge" in shadow_summaries:
+        h3_live = evaluate_h3(
+            trained_pruner_ece=shadow_summaries[f"E_shadow_{pruner.name}"]["ece"],
+            base_pruner_ece=0.142614,  # Base C0 Game-of-24 ECE from committed eval_nemotron_base_c0_seed42.json
+            self_judge_ece=shadow_summaries["B_self_judge"]["ece"],
+        )
+        hypotheses["H3_live_search"] = {"status": h3_live.status, "summary": h3_live.summary, "metrics": h3_live.metrics}
 
-    out_json = args.output_dir / f"search_summary_{args.condition}_s{args.seed}.json"
-    out_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    sys.stdout.write(json.dumps({k: v for k, v in summary.items() if k != "per_puzzle"}, indent=2) + "\n")
+    suite_report = {
+        "explorer_model": args.explorer_model,
+        "explorer_revision": args.explorer_revision,
+        "pruner_model": args.pruner_model,
+        "pruner_name": args.pruner_name,
+        "pruner_temperature": args.pruner_temperature,
+        "kill_threshold": args.kill_threshold,
+        "n_puzzles": len(test_puzzles),
+        "seed": args.seed,
+        "conditions": {
+            c: {k: v for k, v in d.items() if k != "per_puzzle"} for c, d in results_by_cond.items()
+        },
+        "shadow_calibration": shadow_summaries,
+        "hypotheses": hypotheses,
+    }
+    report_path = args.output_dir / f"h4_suite_report_s{args.seed}.json"
+    report_path.write_text(json.dumps(suite_report, indent=2) + "\n", encoding="utf-8")
+    sys.stdout.write(json.dumps(suite_report, indent=2) + "\n")
 
 
 def summarize_hypotheses_from_summaries(

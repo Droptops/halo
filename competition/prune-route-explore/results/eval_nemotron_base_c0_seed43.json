@@ -1,0 +1,119 @@
+{
+  "pruner_name": "nemotron_base_c0",
+  "seed": 43,
+  "n_cal": 2274,
+  "n_test": 2378,
+  "calibration_fit_on_cal": {
+    "temperature": 2.8166029781272948,
+    "cal_nll_before": 0.7275337541515214,
+    "cal_nll_after": 0.5788222382716725,
+    "cal_ece_before": 0.1510138833186396,
+    "cal_ece_after": 0.12296078364433471,
+    "cal_raw_kill_ece": 0.16156582133273506,
+    "frozen_kill_threshold": 0.95619512314363,
+    "cal_expected_saving_positive": true
+  },
+  "test_metrics": {
+    "headline_calibration_weighted_pruning_score": 0.42448591142389186,
+    "ece_raw": 0.17691003483334014,
+    "ece_calibrated": 0.1423760894555563,
+    "adaptive_ece_calibrated": 0.14956190662859564,
+    "brier_raw": 0.19925443177485355,
+    "brier_calibrated": 0.18928987997520008,
+    "brier_skill_score_raw": 0.2015131964873923,
+    "brier_skill_score_calibrated": 0.24144487100056733,
+    "nll_raw": 0.8357506374737971,
+    "nll_calibrated": 0.5835081068146718,
+    "kill_share_k": 0.01934398654331371,
+    "false_kill_rate_f": 0.6086956521739131,
+    "dead_recall": 0.014516129032258065,
+    "viable_retention": 0.9753954305799648,
+    "balanced_accuracy": 0.49495577980611144,
+    "mean_killed_subtree_tokens_t": 635.8695652173913,
+    "cost_model_expected_saving_usd": 6.679142136248947e-05,
+    "cost_model_token_equiv_saving": 6.679142136248947,
+    "cost_model_profitable": true,
+    "mean_pruner_input_tokens": 281.542472666106,
+    "mean_pruner_latency_ms": 14.38913962520925,
+    "ledger_audit_ok": true
+  },
+  "per_task": {
+    "game24": {
+      "n_branches": 998,
+      "ece_raw": 0.11304522188411277,
+      "ece_calibrated": 0.1426140985450246,
+      "brier_calibrated": 0.20142283754085438,
+      "brier_skill_score": 0.1943054141283489,
+      "kill_share_k": 0.0,
+      "false_kill_rate_f": 0.0,
+      "dead_recall": 0.0,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 0.5
+    },
+    "mini_crosswords": {
+      "n_branches": 480,
+      "ece_raw": 0.3152073193456722,
+      "ece_calibrated": 0.09014624460789752,
+      "brier_calibrated": 0.23673034784392394,
+      "brier_skill_score": 0.05307860862430425,
+      "kill_share_k": 0.0,
+      "false_kill_rate_f": 0.0,
+      "dead_recall": 0.0,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 0.5
+    },
+    "tier2_agentic": {
+      "n_branches": 900,
+      "ece_raw": 0.17804338482253929,
+      "ece_calibrated": 0.2354590507483214,
+      "brier_calibrated": 0.15053419527796627,
+      "brier_skill_score": 0.39033650912423656,
+      "kill_share_k": 0.051111111111111114,
+      "false_kill_rate_f": 0.6086956521739131,
+      "dead_recall": 0.036,
+      "viable_retention": 0.93,
+      "balanced_accuracy": 0.48300000000000004
+    }
+  },
+  "tier2_routing": {
+    "unpruned": {
+      "n_scenarios": 100,
+      "solve_rate": 0.08,
+      "catastrophic_failure_rate": 0.92,
+      "mean_tokens": 2674.71,
+      "median_tokens": 2740.5,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_only": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_route": {
+      "n_scenarios": 100,
+      "solve_rate": 0.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 624.17,
+      "median_tokens": 627.0,
+      "total_false_kills": 28,
+      "total_true_kills": 0
+    },
+    "h5_verdict": {
+      "status": "KILLED",
+      "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.0000 (delta=+0.0000).",
+      "metrics": {
+        "prune_only_catastrophic_rate": 0.0,
+        "prune_route_catastrophic_rate": 0.0,
+        "delta": 0.0
+      }
+    }
+  },
+  "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+  "ledger_path": "/scratch/eval_out/ledger_nemotron_base_c0_seed43.jsonl"
+}

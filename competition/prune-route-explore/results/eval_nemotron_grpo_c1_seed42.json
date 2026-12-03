@@ -1,0 +1,119 @@
+{
+  "pruner_name": "nemotron_grpo_c1",
+  "seed": 42,
+  "n_cal": 2274,
+  "n_test": 2378,
+  "calibration_fit_on_cal": {
+    "temperature": 1.5944073058875246,
+    "cal_nll_before": 0.28046902405753665,
+    "cal_nll_after": 0.25286590055939673,
+    "cal_ece_before": 0.04681698786960008,
+    "cal_ece_after": 0.018050985610252635,
+    "cal_raw_kill_ece": 0.04789233634148298,
+    "frozen_kill_threshold": 0.5920260788428362,
+    "cal_expected_saving_positive": true
+  },
+  "test_metrics": {
+    "headline_calibration_weighted_pruning_score": 0.8806147895879898,
+    "ece_raw": 0.04548109707935298,
+    "ece_calibrated": 0.020186680215410834,
+    "adaptive_ece_calibrated": 0.020743175865165674,
+    "brier_raw": 0.07257083936026737,
+    "brier_calibrated": 0.06876448349839039,
+    "brier_skill_score_raw": 0.7091815874164167,
+    "brier_skill_score_calibrated": 0.7244350746192303,
+    "nll_raw": 0.2495100803947086,
+    "nll_calibrated": 0.22062326679012872,
+    "kill_share_k": 0.4852817493692178,
+    "false_kill_rate_f": 0.0684575389948007,
+    "dead_recall": 0.8669354838709677,
+    "viable_retention": 0.9305799648506151,
+    "balanced_accuracy": 0.8987577243607914,
+    "mean_killed_subtree_tokens_t": 483.04679376083186,
+    "cost_model_expected_saving_usd": 0.002212863751051304,
+    "cost_model_token_equiv_saving": 221.28637510513036,
+    "cost_model_profitable": true,
+    "mean_pruner_input_tokens": 281.542472666106,
+    "mean_pruner_latency_ms": 14.138816628522063,
+    "ledger_audit_ok": true
+  },
+  "per_task": {
+    "game24": {
+      "n_branches": 998,
+      "ece_raw": 0.07246411581106424,
+      "ece_calibrated": 0.04544251388392233,
+      "brier_calibrated": 0.12138433919061926,
+      "brier_skill_score": 0.514460693288299,
+      "kill_share_k": 0.37975951903807614,
+      "false_kill_rate_f": 0.09234828496042216,
+      "dead_recall": 0.688,
+      "viable_retention": 0.929718875502008,
+      "balanced_accuracy": 0.808859437751004
+    },
+    "mini_crosswords": {
+      "n_branches": 480,
+      "ece_raw": 0.08617408083415684,
+      "ece_calibrated": 0.07206973889588708,
+      "brier_calibrated": 0.08745235436616569,
+      "brier_skill_score": 0.6501905825353372,
+      "kill_share_k": 0.5729166666666666,
+      "false_kill_rate_f": 0.16,
+      "dead_recall": 0.9625,
+      "viable_retention": 0.8166666666666667,
+      "balanced_accuracy": 0.8895833333333334
+    },
+    "tier2_agentic": {
+      "n_branches": 900,
+      "ece_raw": 0.0016093355421197926,
+      "ece_calibrated": 0.01184337688168198,
+      "brier_calibrated": 0.0004480457235275739,
+      "brier_skill_score": 0.9981854148197133,
+      "kill_share_k": 0.5555555555555556,
+      "false_kill_rate_f": 0.0,
+      "dead_recall": 1.0,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 1.0
+    }
+  },
+  "tier2_routing": {
+    "unpruned": {
+      "n_scenarios": 100,
+      "solve_rate": 0.08,
+      "catastrophic_failure_rate": 0.92,
+      "mean_tokens": 2674.71,
+      "median_tokens": 2740.5,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_only": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_route": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "h5_verdict": {
+      "status": "KILLED",
+      "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.0000 (delta=+0.0000).",
+      "metrics": {
+        "prune_only_catastrophic_rate": 0.0,
+        "prune_route_catastrophic_rate": 0.0,
+        "delta": 0.0
+      }
+    }
+  },
+  "model": "/ramscratch/grpo-merged",
+  "revision": null,
+  "ledger_path": "/scratch/eval_out/ledger_nemotron_grpo_c1_seed42.jsonl"
+}

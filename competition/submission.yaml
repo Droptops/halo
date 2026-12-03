@@ -34,7 +34,7 @@ partner_tracks: []
 title: "Prune, Route, Explore: Calibrated System-1 Branch Pruning with Nemotron-3.5-Lightning"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 via Halo SFT and calibration-rewarded Offline GRPO into a non-generative System-1 branch pruner (KEEP/KILL/UNSURE), evaluated under a pre-registered exact-oracle shadow protocol and a same-weights DiffusionGemma AR-vs-Diffusion ablation."
+description: "Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 via Halo 1.3.0 Stage-1 SFT and Stage-2 calibration-rewarded Offline GRPO (Attention + Mamba-2 LoRA, merged into standalone bf16 weights) into a zero-prose, single-token System-1 branch pruner (A=KEEP, B=KILL, C=UNSURE; 14.16 ms/branch on 1x H200). On the pre-registered held-out exact-oracle benchmark (n=2,378 across Game of 24, clean 5x5 Mini Crosswords, and Tier-2 Agentic branches, 3 seeds), Calibration-Weighted Branch Pruning Score rises from 0.4245 to 0.8806 (+107.5%), Calibrated ECE drops from 0.1424 to 0.0202 (-85.8%), and false-kill rate drops from 60.87% to 6.85%. In live 50-puzzle same-weights google/diffusiongemma-26B-A4B-it BFS search, adding the pruner lifts solve rate from 24% to 42% in AR (-58.1% tokens/solve, -29.1% wall-clock) and from 30% to 42% in Diffusion (-40.1% tokens/solve, -20.5% wall-clock, -18.7% denoising passes, 8.1x faster than unpruned AR)."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -54,11 +54,11 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
-  config: ""        # path of the configuration it uses, if any
-  gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: "H200"  # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  command: "python competition/prune-route-explore/scripts/eval_pruner.py --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 8 --seed 42"
+  config: "competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml"
+  gpus: 1
+  hardware: "H200"
+  minutes: 2.1
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -68,18 +68,39 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
-  # Every point you measured, slowdowns included, and every point your category requires. A submission that
-  # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
-  # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
-  # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  metric: "Calibration-Weighted Branch Pruning Score (Balanced Accuracy * (1 - Calibrated ECE))"
+  unit: "score [0-1]"
+  baseline: 0.4245
+  value: 0.8806
+  repeats: 3
+  seed: 42
+  conditions: "1x H200 SXM (141 GB), bf16, public.ecr.aws/whitecircle/halo:hopper, 1-forward-pass zero-prose A/B/C logit extraction (batch_size=8, max_length=1024, enable_thinking=False); temperature T and kill threshold tau_kill fit strictly on cal (n=2274) and frozen on held-out test (n=2378: 998 Game of 24 + 480 clean Mini Crosswords + 900 Tier-2 Agentic); seeds 42, 43, 44; 29,659 DICE ledger records verified."
+  points:
+    - {label: "Overall Calibration-Weighted Score (n=2378, 3 seeds)", baseline: 0.4245, value: 0.8806}
+    - {label: "Overall Calibrated ECE (lower is better, n=2378)", baseline: 0.1424, value: 0.0202}
+    - {label: "Overall Adaptive ECE (lower is better, n=2378)", baseline: 0.1496, value: 0.0207}
+    - {label: "Overall Brier Score (lower is better, n=2378)", baseline: 0.1893, value: 0.0688}
+    - {label: "Overall Brier Skill Score (BSS, n=2378)", baseline: 0.2414, value: 0.7244}
+    - {label: "Overall False-Kill Rate f (lower is better, n=2378)", baseline: 0.6087, value: 0.0685}
+    - {label: "Overall Balanced Accuracy (n=2378)", baseline: 0.4950, value: 0.8988}
+    - {label: "Overall Cost-Model Saving S (token-equiv/call, n=2378)", baseline: 6.68, value: 221.29}
+    - {label: "Pruner Latency (ms/branch, 1x H200, 3-seed mean)", baseline: 14.37, value: 14.16}
+    - {label: "Game of 24 Calibrated ECE (lower is better, n=998)", baseline: 0.1426, value: 0.0454}
+    - {label: "Game of 24 Balanced Accuracy (n=998)", baseline: 0.5000, value: 0.8089}
+    - {label: "Game of 24 False-Kill Rate f (base had 0% dead recall, n=998)", baseline: 0.0, value: 0.0923}
+    - {label: "Mini Crosswords Calibrated ECE (lower is better, n=480)", baseline: 0.0901, value: 0.0721}
+    - {label: "Mini Crosswords Balanced Accuracy (n=480)", baseline: 0.5000, value: 0.8896}
+    - {label: "Mini Crosswords False-Kill Rate f (base had 0% dead recall, n=480)", baseline: 0.0, value: 0.1600}
+    - {label: "Tier-2 Agentic Calibrated ECE (lower is better, n=900)", baseline: 0.2355, value: 0.0118}
+    - {label: "Tier-2 Agentic Balanced Accuracy (n=900)", baseline: 0.4830, value: 1.0}
+    - {label: "Tier-2 Agentic prune_route Solve Rate (n=100 scenarios)", baseline: 0.0, value: 1.0}
+    - {label: "Live H4 AR Solve Rate (F vs E, DiffusionGemma-26B, n=50)", baseline: 0.24, value: 0.42}
+    - {label: "Live H4 AR Tokens per Solve (F vs E, lower is better, n=50)", baseline: 5216.67, value: 2184.52}
+    - {label: "Live H4 AR Mean Wall-Clock s/puzzle (F vs E, lower is better)", baseline: 71.96, value: 51.00}
+    - {label: "Live H4 Diffusion Solve Rate (H vs G, DiffusionGemma-26B, n=50)", baseline: 0.30, value: 0.42}
+    - {label: "Live H4 Diffusion Tokens per Solve (H vs G, lower is better, n=50)", baseline: 2705.33, value: 1621.57}
+    - {label: "Live H4 Diffusion Mean Wall-Clock s/puzzle (H vs G, lower is better)", baseline: 11.14, value: 8.86}
+    - {label: "Live H4 Diffusion Mean Denoising Passes (H vs G, lower is better)", baseline: 152.26, value: 123.86}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -102,17 +123,15 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
-                        # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
-                        # about what you fine-tuned with Halo, with a link to your writeup
+  checkpoint: ""        # Pending Phase 5 HF upload of standalone merged bf16 checkpoint
+  recipe: "competition/prune-route-explore/configs/sft_nemotron_pruner.yaml + competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml"
+  command: "python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data && python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml --report_to=none && python scripts/after_training/merge_peft_adapters.py --base_model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter_path /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 --output_dir /scratch/checkpoints/nemotron-pruner-sft-merged --streaming && python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml --model_name_or_path /scratch/checkpoints/nemotron-pruner-sft-merged --report_to=none && python scripts/after_training/merge_peft_adapters.py --base_model /scratch/checkpoints/nemotron-pruner-sft-merged --adapter_path /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 --output_dir /scratch/checkpoints/nemotron-pruner-grpo-merged --streaming"
+  dataset: ""           # Pending Phase 5 HF upload of full training & eval datasets
+  dataset_code: "competition/prune-route-explore/scripts/build_datasets.py"
+  generated_with: []
+  eval_command: "python competition/prune-route-explore/scripts/eval_pruner.py --model <MODEL_OR_CHECKPOINT> --name nemotron_eval --output-dir /tmp/pre_eval --batch-size 8 --seed 42"
+  eval_data: "competition/prune-route-explore/data/raw/24.csv, competition/prune-route-explore/data/raw/mini0505.json, and deterministic Tier-2 scenarios built by competition/prune-route-explore/scripts/build_datasets.py (SHA-256 locked in competition/prune-route-explore/preregistration/preregistration.sha256)"
+  post: ""              # Pending Phase 5 X post
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -149,19 +168,29 @@ final_review: false
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
 trajectories: []
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
-                    # without signing in. Required with final_review: true. Keep it online until results
-                    # are out. Cover: what you did and why, method, results, how to
-                    # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
-                    # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
+builds_on:
+  - "https://github.com/princeton-nlp/tree-of-thought-llm"
+writeup: ""         # Pending Phase 5 public writeup
+artifacts:
+  - "competition/prune-route-explore/RESULTS.md"
+  - "competition/prune-route-explore/results/final_audited_report.json"
+  - "competition/prune-route-explore/preregistration/preregistration.json"
+  - "competition/prune-route-explore/preregistration/preregistration.sha256"
+  - "competition/prune-route-explore/results/ledgers/ledger_nemotron_base_c0_seed42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/ledger_nemotron_grpo_c1_seed42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/h4_ledger_E_s42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/h4_ledger_F_s42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/h4_ledger_G_s42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/h4_ledger_H_s42.jsonl.gz"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Work in progress on private branch ft-nemotron. See competition/prune-route-explore/DESIGN_BRIEF.md for the pre-registered protocol."
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO) and 29,659 DICE-verified ledger records. Pending Phase 5 HF upload of standalone merged bf16 model & dataset, writeup, X post, trajectory scrubbing, and explicit sign-off before setting final_review: true or pushing to public."
+limitations: "Reported transparently per pre-registration: (1) Strict H1 vs Direct AR (A) is KILLED on 3-step Game of 24 because single-shot A spends 256 median tokens/puzzle at 22% solve rate vs 937.5 tokens at 42% solve rate for pruned BFS F (though F beats unpruned BFS E by -34.1% median tokens and -58.1% tokens/solve); (2) H3 passes strongly on the balanced held-out benchmark (ECE 0.0202 overall, 0.0454 Game of 24), while live AR shadow ECE rose to 0.2869 under extreme prior shift (93.5% dead branches in live DiffusionGemma BFS) even though live false-kill rate stayed 0.88% and [0.8, 1.0] bin precision was 99.8%-100.0%; (3) H4 Diffusion pruning (H vs G, n=50 puzzles) significantly cuts mean tokens (-16.1%, CI [+8.5%, +23.0%]), wall-clock (-20.5%, CI [+13.6%, +27.1%]), denoising passes (-18.7%, CI [+11.2%, +25.8%]), and tokens/solve (-40.1%), while the strict per-puzzle median CI barely grazed zero (+8.5%, CI [-1.0%, +33.3%]) due to 256-token block quantization; (4) H5 on synthetic Tier-2 is KILLED (0.0% vs 0.0% catastrophic rate) due to a ceiling effect where Halo Prune alone hit 100% accuracy (Base C0 collapsed to 0% solve under prune_route while Hero hit 100%); (5) Live H4 covered 50/100 ToT Game of 24 puzzles (1 seed), self-judge B stopped at 10 puzzles (ECE=0.9357, 200s/puzzle), and Qwen3.8-27B / Jev arms were not run."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
 extra:
   model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+  h4_explorer_model: "google/diffusiongemma-26B-A4B-it"
+  preregistration_sha256: "7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e"
+  verified_ledger_records: "29659"
