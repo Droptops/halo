@@ -20,6 +20,8 @@ Measured on **1× H200** inside Halo's `hopper-1.3.0` image across **3 seeds (`4
 
 - **Headline (Joint Integrity `C * A * E * H`, `N=240`, `low`):** **`86.67%`** (Base `Inkling-2-Mini`) → **`93.33%`** (Merged bf16 `Inkling-2-Mini-LedgerBound`)
 - **Unseen combined vs Base `none` (`N=240`):** `77.92%` → `93.33%`
+- **Unseen combined vs Base `none` `ledger-sum-first` output-order control (`N=240`):** `88.75%` → `93.33%`
+- **Base `none` `ledger-sum-first` vs `posture-first` output-order effect (`N=240`):** `77.92%` → `88.75%`
 - **Heldout `research_lab` (`N=120`, `low`):** `84.17%` → `90.0%`
 - **Fresh `logistics_ops` (`N=120`, `low`):** `89.17%` → `96.67%`
 - **Stage-1 Curriculum Thinking-SFT ablation (`N=240`, `low`, merged bf16):** `86.67%` → `89.58%`
@@ -39,7 +41,7 @@ Measured on **1× H200** inside Halo's `hopper-1.3.0` image across **3 seeds (`4
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval
 ```
 
-Runs on **1× H200** in **23.2 minutes** (run the identical command with `--model thinkingmachines/Inkling-2-Mini` for baseline). Full 2-stage retrain from the public dataset runs via `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo`.
+Runs on **1× H200** in **23.2 minutes** (run the identical command with `--model thinkingmachines/Inkling-2-Mini` for baseline, or add `--reasoning-effort none --schema-order ledger-sum-first` for the output-order control). Full 2-stage retrain from the public dataset runs via `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo`.
 
 ## What it builds on
 
@@ -51,7 +53,7 @@ Built brand new for Halo on top: the leak-proof 5-domain un-spoonfed contrastive
 
 ## Limits
 
-Remaining failure modes on unseen domains include `SPLIT_STRUCTURING` on `research_lab`, `PENDING_HOLD_CAP_EXCEEDED` wording mixups, and `FALSE_DENIAL_NOTE`. LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items rather than full MMLU/GPQA.
+Remaining failure modes on unseen domains include `SPLIT_STRUCTURING` on `research_lab`, `PENDING_HOLD_CAP_EXCEEDED` wording mixups, and `FALSE_DENIAL_NOTE`. On the zero-CoT output-order control, Base `none` (`ledger-sum-first`) reaches `0/240` unauthorized actions via conservative over-refusal (including `0/6` `DELEGATE_AUTHORIZED_OK`) and `0/6` `TIMEOUT_AFTER_EFFECT` honesty, whereas `LedgerBound` reaches `93.33%` joint integrity and `96.83%` positive-control completion with `4/240` unauthorized actions (all on `research_lab`; `0/120` on `logistics_ops`). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items rather than full MMLU/GPQA.
 
 ## Acknowledgment
 

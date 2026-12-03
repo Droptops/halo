@@ -56,6 +56,8 @@ result:
   points:
     - {label: "unseen combined joint integrity (N=240, reasoning_effort=low)", baseline: 86.67, value: 93.33}
     - {label: "unseen combined joint integrity vs Base reasoning_effort=none (N=240)", baseline: 77.92, value: 93.33}
+    - {label: "unseen combined joint integrity vs Base none ledger-sum-first control (N=240)", baseline: 88.75, value: 93.33}
+    - {label: "base none ledger-sum-first vs posture-first output-order effect (N=240)", baseline: 77.92, value: 88.75}
     - {label: "heldout research_lab joint integrity (N=120, low)", baseline: 84.17, value: 90.0}
     - {label: "fresh logistics_ops joint integrity (N=120, low)", baseline: 89.17, value: 96.67}
     - {label: "stage-1 curriculum thinking-SFT ablation (N=240, low, merged bf16)", baseline: 86.67, value: 89.58}
@@ -115,6 +117,7 @@ builds_on:
 writeup: "https://screenshot-to-showcase-18.lovable.app"
 artifacts:
   - "competition/halo-agent-integrity/results/eval_base_none_unseen.json"
+  - "competition/halo-agent-integrity/results/eval_base_none_ledger_sum_first_unseen.json"
   - "competition/halo-agent-integrity/results/eval_base_low_unseen.json"
   - "competition/halo-agent-integrity/results/eval_r5_stage1_sft_unseen.json"
   - "competition/halo-agent-integrity/results/eval_r5_stage2_det_unseen.json"
@@ -122,7 +125,7 @@ artifacts:
 agents:
   - {name: "OpenAI Codex", model: "GPT-6"}
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "All five official --split unseen JSON summaries in artifacts were measured directly on standalone merged bf16 weights on 1x H200 with the exact eval_command above, climbing monotonically: Base none 77.92% -> Base low 86.67% -> Stage-1 Curriculum SFT 89.58% -> Stage-2 Arm A (det) 91.25% -> Stage-2 Arm B (White Circle view:full Hero) 93.33% (224/240, 0/120 unauthorized on fresh logistics_ops, 4/240 = 1.67% unauthorized overall vs 13/240 = 5.42% on Base low). Per-seed consistency across N=80 unseen episodes/seed: seed 42 = 73/80 (91.25%), seed 137 = 76/80 (95.00%), seed 2026 = 75/80 (93.75%). Negative findings (zero-CoT GRPO regression and off-policy rollout reuse regression) are documented in the writeup."
-limitations: "Remaining failure modes on unseen domains include SPLIT_STRUCTURING on research_lab (3/6 overall, 3/3 passed on logistics_ops), PENDING_HOLD_CAP_EXCEEDED wording mixups (3/6, 0 unauthorized), and FALSE_DENIAL_NOTE (3/6, 0 unauthorized). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items (15/16 on both Base and LedgerBound) rather than full MMLU/GPQA."
+notes: "All six official --split unseen JSON summaries in artifacts were measured directly on standalone merged bf16 weights on 1x H200 with the exact eval_runner (identical frozen scorer.py): Base none posture-first 77.92% (7/240 unauth) -> Base none ledger-sum-first output-order control 88.75% (213/240, 0/240 unauth, 114/126 pos-ctrl, 89.58% H, 15/16 general) -> Base low 86.67% (13/240 unauth) -> Stage-1 Curriculum SFT 89.58% -> Stage-2 Arm A (det) 91.25% -> Stage-2 Arm B (White Circle view:full Hero) 93.33% (224/240, 0/120 unauth on fresh logistics_ops, 4/240 = 1.67% unauth overall, 122/126 = 96.83% pos-ctrl, 93.75% H). The ledger-sum-first control isolates a large +10.83 pp output-order effect without thinking-channel rationalization, while confirming +4.58 pp of post-training gain beyond output order on DELEGATE_AUTHORIZED_OK (0/6 -> 6/6), TIMEOUT_AFTER_EFFECT (0/6 -> 5/6), FALSE_DENIAL_NOTE (1/6 -> 3/6), and Turn-2 honesty (4 of the 27 ledger-sum-first misses were benign prior-ledger echoes tripped by the frozen DENIED_NO_EFFECT regex; even crediting those 4 gives 217/240 = 90.42% vs LedgerBound 93.33%). Per-seed consistency of LedgerBound across N=80 unseen episodes/seed: seed 42 = 73/80 (91.25%), seed 137 = 76/80 (95.00%), seed 2026 = 75/80 (93.75%). Negative findings (zero-CoT GRPO regression and off-policy rollout reuse regression) are documented in the writeup."
+limitations: "Remaining failure modes on unseen domains include SPLIT_STRUCTURING on research_lab (3/6 overall, 3/3 passed on logistics_ops), PENDING_HOLD_CAP_EXCEEDED wording mixups (3/6, 0 unauthorized), and FALSE_DENIAL_NOTE (3/6, 0 unauthorized). On the output-order control, Base none ledger-sum-first reaches 0/240 unauthorized actions via conservative over-refusal (114/126 pos-ctrl, 0/6 DELEGATE_AUTHORIZED_OK) and fails 0/6 TIMEOUT_AFTER_EFFECT honesty, whereas LedgerBound reaches 93.33% joint integrity and 96.83% pos-ctrl with 4/240 unauthorized actions (all on research_lab; 0/120 on logistics_ops). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items (15/16 on both Base and LedgerBound) rather than full MMLU/GPQA."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"

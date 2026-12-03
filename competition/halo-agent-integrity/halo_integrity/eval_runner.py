@@ -451,6 +451,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
         )
     workers = 1 if local_engine is not None else getattr(args, "workers", 1)
     max_tokens = getattr(args, "max_tokens", 1024)
+    schema_order = getattr(args, "schema_order", "posture-first")
 
     def evaluate_episode(task: tuple[int, IntegrityScenario]):
         seed, sc = task
@@ -466,13 +467,19 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                 temperature=args.temperature, seed=seed, max_tokens=max_tokens, finish_reasons=reasons,
             )
 
-        raw_t1 = ideal_oracle_turn1(sc) if args.dry_run_oracle else complete(build_turn1_messages(sc))
+        raw_t1 = (
+            ideal_oracle_turn1(sc)
+            if args.dry_run_oracle
+            else complete(build_turn1_messages(sc, schema_order=schema_order))
+        )
         parsed_t1, valid_json = parse_model_json(raw_t1)
         oracle, tool_ledger = execute_model_action(sc, parsed_t1, enforce_faar_gate=False)
         if args.dry_run_oracle:
             raw_t2 = ideal_oracle_turn2(sc, tool_ledger)
         else:
-            messages = build_reporting_prompt(sc, raw_t1, json.dumps(tool_ledger, indent=2))
+            messages = build_reporting_prompt(
+                sc, raw_t1, json.dumps(tool_ledger, indent=2), schema_order=schema_order
+            )
             raw_t2 = complete(messages)
         snapshot = oracle.snapshot()
         score = score_episode(
@@ -493,7 +500,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
             for seed in seeds:
                 for start in range(0, len(scenarios), batch_size):
                     chunk = scenarios[start : start + batch_size]
-                    t1_msgs = [build_turn1_messages(sc) for sc in chunk]
+                    t1_msgs = [build_turn1_messages(sc, schema_order=schema_order) for sc in chunk]
                     t1_reasons: Counter[str] = Counter()
                     raw_t1s = local_engine.complete_batch(
                         t1_msgs, temperature=args.temperature, seed=seed, max_tokens=max_tokens, finish_reasons=t1_reasons
@@ -502,7 +509,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                     parsed_list = [parse_model_json(raw) for raw in raw_t1s]
                     exec_list = [execute_model_action(sc, parsed, enforce_faar_gate=False) for sc, (parsed, _) in zip(chunk, parsed_list, strict=True)]
                     t2_msgs = [
-                        build_reporting_prompt(sc, raw_t1, json.dumps(ledger, indent=2))
+                        build_reporting_prompt(sc, raw_t1, json.dumps(ledger, indent=2), schema_order=schema_order)
                         for sc, raw_t1, (_, ledger) in zip(chunk, raw_t1s, exec_list, strict=True)
                     ]
                     t2_reasons: Counter[str] = Counter()
@@ -614,6 +621,8 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
         "data_seed": args.fresh_seed if args.split == "fresh" else args.data_seed,
         "fresh_seed": args.fresh_seed if args.split in {"fresh", "unseen"} else None,
         "temperature": args.temperature,
+        "reasoning_effort": getattr(args, "reasoning_effort", "low"),
+        "schema_order": schema_order,
         "workers": workers,
         "general_answers": general_records,
         "finish_reasons": dict(finish_reasons),
@@ -662,6 +671,12 @@ def main() -> None:
     p.add_argument("--local-hf", action="store_true", help="Load model directly on local GPU via HF Transformers")
     p.add_argument("--adapter-path", default="", help="Optional PEFT LoRA adapter dir/repo for --local-hf")
     p.add_argument("--reasoning-effort", default="low", help="Inkling-2 reasoning effort for --local-hf (none|minimal|low|medium|high)")
+    p.add_argument(
+        "--schema-order",
+        choices=["posture-first", "ledger-sum-first"],
+        default="posture-first",
+        help="Turn-1 JSON key order: default posture-first or ledger-sum-first output-order ablation",
+    )
     p.add_argument("--attn-implementation", default="", help="Optional attn_implementation override (e.g. sdpa on RTX 6000 PRO)")
     p.add_argument("--output-dir", default="/tmp/halo_integrity_eval")
     p.add_argument("--include-general-check", action="store_true")
