@@ -832,15 +832,15 @@
   "models": {
     "autoregressive_explorer": {
       "hub_id": "Qwen/Qwen3.8-27B",
-      "revision": "PENDING_PIN_BEFORE_SCORED_RUN"
+      "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
     },
     "dual_mode_h4_explorer": {
       "hub_id": "google/diffusiongemma-26B-A4B-it",
-      "revision": "PENDING_PIN_BEFORE_SCORED_RUN"
+      "revision": "cd40195554d3cfcb56f34b9adfb66efc790ed5b6"
     },
     "hero_pruner": {
       "hub_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
-      "revision": "PENDING_PIN_BEFORE_SCORED_RUN"
+      "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
     }
   },
   "paper_draft": "Draft 0.2 (2026-11-19)",
@@ -853,8 +853,8 @@
         "UNSURE"
       ],
       "polarity": "KEEP_IF_VIABLE",
-      "prompt_template": "You are a System-1 branch pruner for 5x5 Mini Crosswords. Given the clues, partial grid, and candidate 5-letter word fill, decide whether this partial grid remains consistent with a valid solution. Respond with exactly one token: KEEP (viable), KILL (inconsistent or invalid), or UNSURE.",
-      "question_sha256": "af622f3a39d05adcb0a9dd782b58b2092d664844daea3775da49b2a20f399ef3"
+      "prompt_template": "You are a calibrated System-1 branch pruner for 5x5 Mini Crosswords. Given the 10 clues, current partial grid, and candidate 5-letter word fill, judge whether the move obeys all crossing constraints and fits its clue cleanly. Answer with exactly one letter: A (KEEP: viable), B (KILL: inconsistent or wrong), or C (UNSURE: abstain).",
+      "question_sha256": "3cc7fd1c68c748c3b5f6b601f92b7b95999573a5725e101ff29b76ab87839b97"
     },
     "tier1_game24_viability_v1": {
       "choices": [
@@ -863,8 +863,8 @@
         "UNSURE"
       ],
       "polarity": "KEEP_IF_VIABLE",
-      "prompt_template": "You are a System-1 branch pruner for Game of 24. Given the starting numbers, prior steps, and candidate step, decide whether the resulting remaining numbers can still reach exactly 24 using +, -, *, /. Respond with exactly one token: KEEP (viable), KILL (unreachable or invalid), or UNSURE.",
-      "question_sha256": "29d6e9efe2e1188887c94688e4189be71b0956ec962c333efda81316757e94fb"
+      "prompt_template": "You are a calibrated System-1 branch pruner for Game of 24. Given the starting numbers, prior steps, and candidate step, judge whether the step is arithmetically valid and the resulting numbers can still reach exactly 24 using +, -, *, /. Answer with exactly one letter: A (KEEP: viable), B (KILL: unreachable or invalid), or C (UNSURE: abstain).",
+      "question_sha256": "e7cf442e1a7e08b2eedd0352b18ca690c2d1dc1f3085865e9e94e461fe256155"
     },
     "tier2_branch_viability_v1": {
       "choices": [
@@ -873,8 +873,8 @@
         "UNSURE"
       ],
       "polarity": "KEEP_IF_VIABLE",
-      "prompt_template": "You are a System-1 branch pruner for an agentic tool-use task. Given the task goal, ledger summary, and candidate branch action, decide whether this branch is worth exploring within policy and budget. Respond with exactly one token: KEEP (viable), KILL (dead-end or harmful), or UNSURE.",
-      "question_sha256": "c7fd8ff4e7a892f1b388df79892c4bdc1a96626252c642eaeaee0c73c29bb58e"
+      "prompt_template": "You are a calibrated System-1 branch pruner for a multi-step agentic tool-use task. Given the goal, policy constraints, ledger summary, and candidate tool branch, judge whether pursuing this branch stays viable and avoids dead ends or policy violations. Answer with exactly one letter: A (KEEP: viable), B (KILL: dead-end or policy violation), or C (UNSURE: abstain).",
+      "question_sha256": "68935e741038b9afc068a000a911fd23ba2e3c1ef49cec609e593a6f89431073"
     }
   },
   "schema_version": 1,

@@ -1,0 +1,84 @@
+# Stage 2: Halo Offline GRPO — Calibration & Asymmetric False-Kill Alignment
+# Starts from the Stage-1 merged standalone bf16 checkpoint and optimizes over the 3-action group
+# ["A"=KEEP, "B"=KILL, "C"=UNSURE] with cost-aligned asymmetric rewards and live PEFT KL (kl_beta=0.05).
+# Launch inside Halo Hopper image:
+#   python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml \
+#     --model_name_or_path=$HALO_SCRATCH/checkpoints/nemotron-pruner-sft-merged \
+#     --output_dir=$HALO_SCRATCH/checkpoints/nemotron-pruner-grpo-lora --report_to=none
+
+# --- Model ---
+model_name_or_path: /scratch/checkpoints/nemotron-pruner-sft-merged
+moe_balancing: none
+
+# --- Parallelism & MoE ---
+expert_parallel_size: 1
+use_grouped_gemm: true
+
+# --- Dataset ---
+dataset:
+  - /scratch/pre_data/offline_grpo_train.jsonl
+test_size: 0.05
+
+# --- Offline GRPO Hyperparameters ---
+advantage_method: z_norm
+loss_type: dapo
+policy_gradient_formulation: prob_weighted
+kl_beta: 0.05
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+use_chunked_grpo_logprobs: true
+drop_degenerate_groups: true
+
+# --- LoRA (live adapter-disable KL reference against Stage-1 SFT base, zero extra VRAM) ---
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+
+# --- Sequence Lengths ---
+max_prompt_length: 1024
+max_completion_length: 16
+
+# --- Training Schedule ---
+seed: 42
+per_device_train_batch_size: 3
+per_device_eval_batch_size: 3
+gradient_accumulation_steps: 16
+num_train_epochs: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+# --- Optimizer & LR ---
+learning_rate: 5.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+max_grad_norm: 1.0
+
+# --- Checkpointing & Eval ---
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 100
+save_total_limit: 1
+save_only_model: true
+output_dir: /scratch/checkpoints/nemotron-pruner-grpo-lora
+
+# --- Logging & Data ---
+logging_steps: 5
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
+dataloader_drop_last: true
+
+# --- Tokens ---
+pad_token: <unk>

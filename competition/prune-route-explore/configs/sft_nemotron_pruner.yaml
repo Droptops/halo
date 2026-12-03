@@ -1,0 +1,76 @@
+# Stage 1: Halo SFT — NVIDIA Nemotron 3.5 Lightning (30B-A3B BF16) System-1 Branch Pruner
+# Single-node 1x H200 SXM (141 GB VRAM), EP=1 with grouped GEMM, Attention + Mamba-2 LoRA.
+# Launch inside Halo Hopper image:
+#   python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml \
+#     --output_dir=$HALO_SCRATCH/checkpoints/nemotron-pruner-sft-lora --report_to=none
+
+# --- Model ---
+model_name_or_path: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+model_revision: a9904d24bcc1d289a1950fa9d2b978c47cf903b9
+moe_balancing: bias_update
+
+# --- Dataset ---
+# Generated strictly from train-split puzzles (Game of 24 + clean Mini Crosswords + Tier-2 train).
+# Override path or populate /scratch/pre_data/sft_train.jsonl via scripts/build_datasets.py.
+dataset:
+  - /scratch/pre_data/sft_train.jsonl
+conversation_field: messages
+test_size: 0.05
+
+# --- Parallelism & MoE ---
+expert_parallel_size: 1
+use_grouped_gemm: true
+
+# --- LoRA (Attention + Mamba-2 only; cleanly mergeable via scripts/after_training/merge_peft_adapters.py) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+
+# --- Sequence & Packing ---
+packing: true
+max_length: 4096
+
+# --- Training Schedule ---
+seed: 42
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+# --- Optimizer & LR ---
+learning_rate: 1.0e-04
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 15
+max_grad_norm: 1.0
+
+# --- Checkpointing & Eval ---
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 100
+save_total_limit: 1
+save_only_model: true
+output_dir: /scratch/checkpoints/nemotron-pruner-sft-lora
+
+# --- Logging & Data ---
+logging_steps: 5
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
+
+# --- Tokens & Chat Template ---
+pad_token: <unk>
+assistant_message_template: "<|im_start|>assistant\n"

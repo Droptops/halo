@@ -81,6 +81,13 @@ def serialize_manifest(manifest: Mapping[str, Any]) -> str:
     return json.dumps(manifest, sort_keys=True, indent=2, ensure_ascii=True) + "\n"
 
 
+PINNED_MODEL_REVISIONS: Mapping[str, str] = {
+    "hero_pruner": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+    "dual_mode_h4_explorer": "cd40195554d3cfcb56f34b9adfb66efc790ed5b6",
+    "autoregressive_explorer": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+}
+
+
 def build_preregistration_manifest(
     *,
     game24_csv: Path | None = None,
@@ -101,7 +108,9 @@ def build_preregistration_manifest(
     cw_puzzles = load_crossword_puzzles(cw_path)
     cw_splits = build_crossword_splits(cw_puzzles, seed=split_seed, train_fraction=train_fraction)
 
-    revisions = dict(model_revisions) if model_revisions is not None else {}
+    revisions = dict(PINNED_MODEL_REVISIONS)
+    if model_revisions is not None:
+        revisions.update(model_revisions)
     questions_block = {
         qid: {
             "polarity": spec.polarity,

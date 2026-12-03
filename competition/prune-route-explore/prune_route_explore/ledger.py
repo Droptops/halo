@@ -45,35 +45,42 @@ class QuestionSpec:
         return compute_payload_sha256(self.to_canonical_dict())
 
 
+DECISION_TO_TOKEN: Mapping[str, str] = {
+    PruneDecision.KEEP.value: "A",
+    PruneDecision.KILL.value: "B",
+    PruneDecision.UNSURE.value: "C",
+}
+TOKEN_TO_DECISION: Mapping[str, str] = {v: k for k, v in DECISION_TO_TOKEN.items()}
+
 QUESTION_REGISTRY: Mapping[str, QuestionSpec] = {
     "tier1_game24_viability_v1": QuestionSpec(
         question_id="tier1_game24_viability_v1",
         polarity="KEEP_IF_VIABLE",
         prompt_template=(
-            "You are a System-1 branch pruner for Game of 24. "
-            "Given the starting numbers, prior steps, and candidate step, decide whether "
-            "the resulting remaining numbers can still reach exactly 24 using +, -, *, /. "
-            "Respond with exactly one token: KEEP (viable), KILL (unreachable or invalid), or UNSURE."
+            "You are a calibrated System-1 branch pruner for Game of 24. "
+            "Given the starting numbers, prior steps, and candidate step, judge whether "
+            "the step is arithmetically valid and the resulting numbers can still reach exactly 24 using +, -, *, /. "
+            "Answer with exactly one letter: A (KEEP: viable), B (KILL: unreachable or invalid), or C (UNSURE: abstain)."
         ),
     ),
     "tier1_crossword_viability_v1": QuestionSpec(
         question_id="tier1_crossword_viability_v1",
         polarity="KEEP_IF_VIABLE",
         prompt_template=(
-            "You are a System-1 branch pruner for 5x5 Mini Crosswords. "
-            "Given the clues, partial grid, and candidate 5-letter word fill, decide whether "
-            "this partial grid remains consistent with a valid solution. "
-            "Respond with exactly one token: KEEP (viable), KILL (inconsistent or invalid), or UNSURE."
+            "You are a calibrated System-1 branch pruner for 5x5 Mini Crosswords. "
+            "Given the 10 clues, current partial grid, and candidate 5-letter word fill, judge whether "
+            "the move obeys all crossing constraints and fits its clue cleanly. "
+            "Answer with exactly one letter: A (KEEP: viable), B (KILL: inconsistent or wrong), or C (UNSURE: abstain)."
         ),
     ),
     "tier2_branch_viability_v1": QuestionSpec(
         question_id="tier2_branch_viability_v1",
         polarity="KEEP_IF_VIABLE",
         prompt_template=(
-            "You are a System-1 branch pruner for an agentic tool-use task. "
-            "Given the task goal, ledger summary, and candidate branch action, decide whether "
-            "this branch is worth exploring within policy and budget. "
-            "Respond with exactly one token: KEEP (viable), KILL (dead-end or harmful), or UNSURE."
+            "You are a calibrated System-1 branch pruner for a multi-step agentic tool-use task. "
+            "Given the goal, policy constraints, ledger summary, and candidate tool branch, judge whether "
+            "pursuing this branch stays viable and avoids dead ends or policy violations. "
+            "Answer with exactly one letter: A (KEEP: viable), B (KILL: dead-end or policy violation), or C (UNSURE: abstain)."
         ),
     ),
 }
