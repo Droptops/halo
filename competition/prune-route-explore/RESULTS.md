@@ -2,7 +2,7 @@
 
 **Track:** `ft-nemotron`  
 **Base Model:** `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (`rev: a9904d24bcc1d289a1950fa9d2b978c47cf903b9`)  
-**Hero Model:** `Droptops/nemotron-3.5-lightning-prune-route-explore` (`sha: dfe44748`) — Halo 1.3.0 Stage-1 SFT + Stage-2 Calibration-Rewarded Offline GRPO (Attention + Mamba-2 LoRA, merged via `scripts/after_training/merge_peft_adapters.py --streaming` into standalone bf16 weights)  
+**Hero Model:** `Droptops/nemotron-3.5-lightning-prune-route-explore` (`sha: 481b4303`) — Halo 1.3.0 Stage-1 SFT + Stage-2 Calibration-Rewarded Offline GRPO (Attention + Mamba-2 LoRA, merged via `scripts/after_training/merge_peft_adapters.py --streaming` into standalone bf16 weights)  
 **Dual-Mode H4 Explorer:** `google/diffusiongemma-26B-A4B-it` (`rev: cd40195554d3cfcb56f34b9adfb66efc790ed5b6`)  
 **Hardware / Runtime:** 1× NVIDIA H200 SXM (141 GB HBM3e, Nebius via NVIDIA Brev) inside `public.ecr.aws/whitecircle/halo:hopper` (bf16, `grouped_gemm_only=1`, `expert_parallel_size=1`)  
 **Pre-Registration Lock (`preregistration.sha256`):** `7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e`  

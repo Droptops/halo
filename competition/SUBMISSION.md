@@ -80,7 +80,7 @@ python competition/prune-route-explore/scripts/eval_pruner.py \
   --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --seed 42
 ```
 
-Target hardware: 1× H200 SXM (141 GB VRAM). Standalone bf16 checkpoint (`Droptops/nemotron-3.5-lightning-prune-route-explore`, SHA `dfe44748`), dataset (`Droptops/prune-route-explore-nemotron-data`, SHA `2edc452c`), and writeup Space (`Droptops/prune-route-explore-nemotron`) are public on Hugging Face and verified round-trip (`0.8841` / `ECE 0.0192` at `batch_size=8`, `98.82%` decision agreement vs. `batch_size=16`).
+Target hardware: 1× H200 SXM (141 GB VRAM). Standalone bf16 checkpoint (`Droptops/nemotron-3.5-lightning-prune-route-explore`, SHA `481b4303`), dataset (`Droptops/prune-route-explore-nemotron-data`, SHA `2edc452c`), and writeup Space (`Droptops/prune-route-explore-nemotron`) are public on Hugging Face and verified round-trip (`0.8841` / `ECE 0.0192` at `batch_size=8`, `98.82%` decision agreement vs. `batch_size=16`).
 
 ## What it builds on
 

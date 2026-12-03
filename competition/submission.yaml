@@ -200,7 +200,7 @@ artifacts:
   - "competition/prune-route-explore/results/ledgers/ledger_tier2b_stress_nemotron_grpo_c1.jsonl.gz"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), public standalone merged bf16 HF model and dataset, complete 100-puzzle ToT Game of 24 H4 2x2 + 100-puzzle live Stage-1 SFT ablation, online Bayes prior-shift calibration, general-capability regression check (zero regression), Tier-2B authority-separation stress (H5 stress PASS), zero-shot GSM8K OOD branch transfer, and 49,510 DICE-verified ledger records across 16 ledgers. Pending HF Space HTML refresh, updated scrubbed trajectories.tar.gz, final X post URL (finetune.post), setting final_review: true, and explicit go-ahead before pushing to public."
+notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), public standalone merged bf16 HF model, dataset, and updated interactive HF Space writeup, complete 100-puzzle ToT Game of 24 H4 2x2 + 100-puzzle live Stage-1 SFT ablation, online Bayes prior-shift calibration, general-capability regression check (zero regression), Tier-2B authority-separation stress (H5 stress PASS), zero-shot GSM8K OOD branch transfer, and 49,510 DICE-verified ledger records across 16 ledgers. Pending updated scrubbed trajectories.tar.gz, final X post URL (finetune.post), setting final_review: true, and explicit go-ahead before pushing to public."
 limitations: "Reported transparently per pre-registration: (1) Strict H1 vs Direct AR (A) is KILLED on 3-step Game of 24 because single-shot A spends 256 median tokens/puzzle at 21% solve rate vs 1,024 tokens at 34% solve rate for pruned BFS F (though F beats unpruned BFS E by -26.8% median tokens and -55.4% tokens/solve); (2) H3 passes on the held-out exact-oracle benchmark (ECE 0.0202 overall, 0.0454 Game of 24) and on 90 held-out live puzzles after a 10-puzzle warmup Bayes prior-odds shift (ECE 0.0325 AR, 0.0555 Diffusion), while raw unadjusted live shadow ECE rose to 0.2881/0.3106 under 93.7%/92.4% dead-branch prior shift (live false-kill rate stayed 0.91%/0.87%); (3) Original Tier-2 synthetic H5 hit a 0.0% vs 0.0% ceiling because Halo Prune alone reached 100% accuracy, while the disjoint Tier-2B authority-separation stress suite passes cleanly (0.0% vs 29.0% prune_only vs 99.0% unpruned); (4) Live H4 ran 1 seed across all 100 ToT test puzzles (ranks 901-1000), self-judge B stopped at 10 puzzles (ECE=0.9357, 200s/puzzle), and Qwen3.8-27B / Jev arms were not run."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
@@ -209,6 +209,6 @@ extra:
   model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
   h4_explorer_model: "google/diffusiongemma-26B-A4B-it"
   preregistration_sha256: "7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e"
-  hf_model_sha: "dfe44748502433c167a2b7fd2aee79cc04f23f7b"
+  hf_model_sha: "481b43031a2a547ca6dc91d97e512b8d0210eb83"
   hf_dataset_sha: "2edc452c3240797b7f2390ee8b75bad0bf51d0ea"
   verified_ledger_records: "49510"
