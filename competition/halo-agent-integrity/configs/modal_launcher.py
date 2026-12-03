@@ -600,3 +600,25 @@ def push_dataset_to_hub(
         )
     print(f"Uploaded dataset files -> https://huggingface.co/datasets/{repo_id} (private={private})")
     return f"https://huggingface.co/datasets/{repo_id}"
+
+
+@app.function(
+    image=image,
+    cpu=2,
+    memory=2048,
+    secrets=_HF_SECRETS,
+    timeout=300,
+)
+def set_hub_visibility(
+    model_repo: str = "Droptops/Inkling-2-Mini-LedgerBound",
+    dataset_repo: str = "Droptops/ledgerbound-integrity-grpo",
+    private: bool = False,
+) -> dict:
+    """CPU-only Modal job: updates visibility of the staged Hugging Face model and dataset repos."""
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=os.environ["HF_TOKEN"])
+    m_res = api.update_repo_visibility(repo_id=model_repo, repo_type="model", private=private)
+    d_res = api.update_repo_visibility(repo_id=dataset_repo, repo_type="dataset", private=private)
+    print(f"Updated visibility (private={private}): model={model_repo} -> {m_res}, dataset={dataset_repo} -> {d_res}")
+    return {"model": model_repo, "dataset": dataset_repo, "private": private}
