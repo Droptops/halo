@@ -156,7 +156,8 @@ Evaluated via `simulate_tier2_episode()` across 100 disjoint multi-step DevOps r
 | **Stage-1 Merge** | `scripts/after_training/merge_peft_adapters.py --streaming` | Standalone bf16 export (70 LoRA tensors) | `0.6 min` (`36 s`) | `59 GB` bf16 | Folded Attention + Mamba-2 LoRA cleanly into standard `NemotronHForCausalLM` |
 | **Stage-2 Offline GRPO** | `scripts/training/grpo/offline.py` + `configs/offline_grpo_nemotron_pruner.yaml` | `297` steps (1 epoch, `5,000` 3-action groups) | `100.8 min` (`6,049 s`)* | `34 MB` | `lora_r=16`, `kl_beta=0.05`, `advantage_method=z_norm`, `loss_type=dapo`, final `eval_loss -0.05743` (*`31.4 min` train + 6 default `generate_eval_examples` passes) |
 | **Stage-2 Merge** | `scripts/after_training/merge_peft_adapters.py --streaming` | Standalone bf16 export (70 LoRA tensors) | `0.6 min` (`36.5 s`) | `59 GB` bf16 | Hero standalone bf16 checkpoint |
-| **Judge Eval (`eval_pruner.py`)** | `scripts/eval_pruner.py` (`cal=2,274 + test=2,378`, batch 8) | 1 forward pass/branch | `1.6 min` / model / seed | — | Bit-deterministic across seeds `42, 43, 44`; 14.16 ms/branch |
+| **Judge Eval (`eval_pruner.py`)** | `scripts/eval_pruner.py` (`cal=2,274 + test=2,378`, batch 16) | 1 forward pass/branch | `1.6 min` / model / seed | — | Bit-deterministic across seeds `42, 43, 44`; 14.16 ms/branch |
+| **Merge Parity & HF Round-Trip** | `merge_parity.json` + `eval_pruner.py` from private HF repo (batch 8) | 32 cal branches + full 2,378 test | `0.4 min` parity + `2.1 min` HF eval | `31` HF files | Adapter-vs-merged agreement `96.88%` (`mean_abs_prob_diff 0.0170`); direct HF eval scored **`0.8841`** (`ECE 0.0192`, `98.82%` decision agreement vs. `bs=16`, DICE `ok=True`) |
 
 ### 6.2 Disclosed Handicaps & Scope Limitations
 

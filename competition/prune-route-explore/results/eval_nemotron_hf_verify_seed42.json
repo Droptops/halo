@@ -1,0 +1,119 @@
+{
+  "pruner_name": "nemotron_hf_verify",
+  "seed": 42,
+  "n_cal": 2274,
+  "n_test": 2378,
+  "calibration_fit_on_cal": {
+    "temperature": 1.5953189504141139,
+    "cal_nll_before": 0.2807166639730999,
+    "cal_nll_after": 0.25308318600219526,
+    "cal_ece_before": 0.045531393199436276,
+    "cal_ece_after": 0.016113039842312202,
+    "cal_raw_kill_ece": 0.048058677126166946,
+    "frozen_kill_threshold": 0.5360268294436683,
+    "cal_expected_saving_positive": true
+  },
+  "test_metrics": {
+    "headline_calibration_weighted_pruning_score": 0.8841268481201405,
+    "ece_raw": 0.04364060736151575,
+    "ece_calibrated": 0.0192076378615701,
+    "adaptive_ece_calibrated": 0.01926575641496039,
+    "brier_raw": 0.0720639402889556,
+    "brier_calibrated": 0.06834352783458274,
+    "brier_skill_score_raw": 0.7112129210010698,
+    "brier_skill_score_calibrated": 0.7261220009245588,
+    "nll_raw": 0.24804459609409704,
+    "nll_calibrated": 0.21952111347030268,
+    "kill_share_k": 0.5012615643397813,
+    "false_kill_rate_f": 0.07885906040268456,
+    "dead_recall": 0.885483870967742,
+    "viable_retention": 0.9173989455184535,
+    "balanced_accuracy": 0.9014414082430977,
+    "mean_killed_subtree_tokens_t": 472.7315436241611,
+    "cost_model_expected_saving_usd": 0.0022162699747687135,
+    "cost_model_token_equiv_saving": 221.62699747687134,
+    "cost_model_profitable": true,
+    "mean_pruner_input_tokens": 281.542472666106,
+    "mean_pruner_latency_ms": 16.140038622792115,
+    "ledger_audit_ok": true
+  },
+  "per_task": {
+    "game24": {
+      "n_branches": 998,
+      "ece_raw": 0.07156460989289606,
+      "ece_calibrated": 0.044882941242379536,
+      "brier_calibrated": 0.1206238802702769,
+      "brier_skill_score": 0.517502541185876,
+      "kill_share_k": 0.4168336673346693,
+      "false_kill_rate_f": 0.12259615384615384,
+      "dead_recall": 0.73,
+      "viable_retention": 0.8975903614457831,
+      "balanced_accuracy": 0.8137951807228916
+    },
+    "mini_crosswords": {
+      "n_branches": 480,
+      "ece_raw": 0.09147326148522689,
+      "ece_calibrated": 0.07818915222085461,
+      "brier_calibrated": 0.08697583571994313,
+      "brier_skill_score": 0.6520966571202275,
+      "kill_share_k": 0.575,
+      "false_kill_rate_f": 0.15579710144927536,
+      "dead_recall": 0.9708333333333333,
+      "viable_retention": 0.8208333333333333,
+      "balanced_accuracy": 0.8958333333333333
+    },
+    "tier2_agentic": {
+      "n_branches": 900,
+      "ece_raw": 0.0015631706486721386,
+      "ece_calibrated": 0.011683999185152519,
+      "brier_calibrated": 0.0004331950392541135,
+      "brier_skill_score": 0.9982455600910208,
+      "kill_share_k": 0.5555555555555556,
+      "false_kill_rate_f": 0.0,
+      "dead_recall": 1.0,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 1.0
+    }
+  },
+  "tier2_routing": {
+    "unpruned": {
+      "n_scenarios": 100,
+      "solve_rate": 0.08,
+      "catastrophic_failure_rate": 0.92,
+      "mean_tokens": 2674.71,
+      "median_tokens": 2740.5,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_only": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_route": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "h5_verdict": {
+      "status": "KILLED",
+      "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.0000 (delta=+0.0000).",
+      "metrics": {
+        "prune_only_catastrophic_rate": 0.0,
+        "prune_route_catastrophic_rate": 0.0,
+        "delta": 0.0
+      }
+    }
+  },
+  "model": "Droptops/nemotron-3.5-lightning-prune-route-explore",
+  "revision": null,
+  "ledger_path": "/scratch/eval_out/hf_verify/ledger_nemotron_hf_verify_seed42.jsonl"
+}

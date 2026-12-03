@@ -51,29 +51,32 @@ pytest -v competition/prune-route-explore/tests
 # 2. Build deterministic zero-leakage datasets
 python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data
 
-# 3. Stage-1 Halo SFT + standalone bf16 merge (~14 min)
+# 3. Stage-1 Halo SFT + standalone bf16 merge (13.6 min + 36 s merge)
 python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml --report_to=none
 python scripts/after_training/merge_peft_adapters.py \
-  --base_model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
-  --adapter_path /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 \
-  --output_dir /scratch/checkpoints/nemotron-pruner-sft-merged --streaming
+  --adapter_dir /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 \
+  --output_dir /ramscratch/sft-merged \
+  --base_revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 --streaming
 
-# 4. Stage-2 Halo Offline GRPO + standalone bf16 merge
+# 4. Stage-2 Halo Offline GRPO + standalone bf16 merge (36.5 s merge)
 python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml \
-  --model_name_or_path /scratch/checkpoints/nemotron-pruner-sft-merged --report_to=none
+  --model_name_or_path /ramscratch/sft-merged --report_to=none
 python scripts/after_training/merge_peft_adapters.py \
-  --base_model /scratch/checkpoints/nemotron-pruner-sft-merged \
-  --adapter_path /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 \
-  --output_dir /scratch/checkpoints/nemotron-pruner-grpo-merged --streaming
+  --adapter_dir /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 \
+  --output_dir /ramscratch/grpo-merged --streaming
 
-# 5. Evaluate Base vs. Halo-trained checkpoint (2.1 min/run, auto-builds SHA-locked cal/test splits)
+# 5. Evaluate Base vs. Uploaded Standalone HF Checkpoint (1.6 min/run, auto-builds SHA-locked cal/test splits)
 python competition/prune-route-explore/scripts/eval_pruner.py \
   --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
   --revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 \
-  --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 8 --seed 42
+  --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 16 --seed 42
+
+python competition/prune-route-explore/scripts/eval_pruner.py \
+  --model Droptops/nemotron-3.5-lightning-prune-route-explore \
+  --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --seed 42
 ```
 
-Target hardware: 1× H200 SXM (141 GB VRAM). Pending Phase 5 HF upload of standalone merged bf16 checkpoint and datasets.
+Target hardware: 1× H200 SXM (141 GB VRAM). Standalone bf16 checkpoint (`Droptops/nemotron-3.5-lightning-prune-route-explore`, SHA `dfe44748`) and full dataset (`Droptops/prune-route-explore-nemotron-data`, SHA `2edc452c`) are uploaded privately on Hugging Face and verified round-trip (`0.8841` / `ECE 0.0192` at `batch_size=8`, `98.82%` decision agreement vs. `batch_size=16`).
 
 ## What it builds on
 

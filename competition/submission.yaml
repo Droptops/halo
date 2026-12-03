@@ -54,7 +54,7 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: "python competition/prune-route-explore/scripts/eval_pruner.py --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 8 --seed 42"
+  command: "python competition/prune-route-explore/scripts/eval_pruner.py --model Droptops/nemotron-3.5-lightning-prune-route-explore --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --seed 42"
   config: "competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml"
   gpus: 1
   hardware: "H200"
@@ -74,7 +74,7 @@ result:
   value: 0.8806
   repeats: 3
   seed: 42
-  conditions: "1x H200 SXM (141 GB), bf16, public.ecr.aws/whitecircle/halo:hopper, 1-forward-pass zero-prose A/B/C logit extraction (batch_size=8, max_length=1024, enable_thinking=False); temperature T and kill threshold tau_kill fit strictly on cal (n=2274) and frozen on held-out test (n=2378: 998 Game of 24 + 480 clean Mini Crosswords + 900 Tier-2 Agentic); seeds 42, 43, 44; 29,659 DICE ledger records verified."
+  conditions: "1x H200 SXM (141 GB), bf16, public.ecr.aws/whitecircle/halo:hopper, 1-forward-pass zero-prose A/B/C logit extraction (batch_size=16, max_length=1024, enable_thinking=False); temperature T and kill threshold tau_kill fit strictly on cal (n=2274) and frozen on held-out test (n=2378: 998 Game of 24 + 480 clean Mini Crosswords + 900 Tier-2 Agentic); seeds 42, 43, 44; direct-from-HF round-trip verification at batch_size=8 scored 0.8841 (ECE 0.0192, 98.82% decision agreement); 32,037 DICE ledger records verified across 13 ledgers."
   points:
     - {label: "Overall Calibration-Weighted Score (n=2378, 3 seeds)", baseline: 0.4245, value: 0.8806}
     - {label: "Overall Calibrated ECE (lower is better, n=2378)", baseline: 0.1424, value: 0.0202}
@@ -123,14 +123,14 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # Pending Phase 5 HF upload of standalone merged bf16 checkpoint
+  checkpoint: "https://huggingface.co/Droptops/nemotron-3.5-lightning-prune-route-explore"
   recipe: "competition/prune-route-explore/configs/sft_nemotron_pruner.yaml + competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml"
-  command: "python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data && python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml --report_to=none && python scripts/after_training/merge_peft_adapters.py --base_model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter_path /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 --output_dir /scratch/checkpoints/nemotron-pruner-sft-merged --streaming && python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml --model_name_or_path /scratch/checkpoints/nemotron-pruner-sft-merged --report_to=none && python scripts/after_training/merge_peft_adapters.py --base_model /scratch/checkpoints/nemotron-pruner-sft-merged --adapter_path /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 --output_dir /scratch/checkpoints/nemotron-pruner-grpo-merged --streaming"
-  dataset: ""           # Pending Phase 5 HF upload of full training & eval datasets
+  command: "python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data && python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml --report_to=none && python scripts/after_training/merge_peft_adapters.py --adapter_dir /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 --output_dir /ramscratch/sft-merged --base_revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 --streaming && python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml --model_name_or_path /ramscratch/sft-merged --report_to=none && python scripts/after_training/merge_peft_adapters.py --adapter_dir /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 --output_dir /ramscratch/grpo-merged --streaming"
+  dataset: "https://huggingface.co/datasets/Droptops/prune-route-explore-nemotron-data"
   dataset_code: "competition/prune-route-explore/scripts/build_datasets.py"
   generated_with: []
-  eval_command: "python competition/prune-route-explore/scripts/eval_pruner.py --model <MODEL_OR_CHECKPOINT> --name nemotron_eval --output-dir /tmp/pre_eval --batch-size 8 --seed 42"
-  eval_data: "competition/prune-route-explore/data/raw/24.csv, competition/prune-route-explore/data/raw/mini0505.json, and deterministic Tier-2 scenarios built by competition/prune-route-explore/scripts/build_datasets.py (SHA-256 locked in competition/prune-route-explore/preregistration/preregistration.sha256)"
+  eval_command: "python competition/prune-route-explore/scripts/eval_pruner.py --model Droptops/nemotron-3.5-lightning-prune-route-explore --name nemotron_eval --output-dir /tmp/pre_eval --batch-size 16 --seed 42"
+  eval_data: "https://huggingface.co/datasets/Droptops/prune-route-explore-nemotron-data (reproducible deterministically from competition/prune-route-explore/data/raw/24.csv, mini0505.json, and tier2_env.py; SHA-256 locked in competition/prune-route-explore/preregistration/preregistration.sha256)"
   post: ""              # Pending Phase 5 X post
 
 # ------------------------------------------------------------------------------------------------------------
@@ -174,17 +174,20 @@ writeup: ""         # Pending Phase 5 public writeup
 artifacts:
   - "competition/prune-route-explore/RESULTS.md"
   - "competition/prune-route-explore/results/final_audited_report.json"
+  - "competition/prune-route-explore/results/merge_parity.json"
+  - "competition/prune-route-explore/results/eval_nemotron_hf_verify_seed42.json"
   - "competition/prune-route-explore/preregistration/preregistration.json"
   - "competition/prune-route-explore/preregistration/preregistration.sha256"
   - "competition/prune-route-explore/results/ledgers/ledger_nemotron_base_c0_seed42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/ledger_nemotron_grpo_c1_seed42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/ledger_nemotron_hf_verify_seed42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/h4_ledger_E_s42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/h4_ledger_F_s42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/h4_ledger_G_s42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/h4_ledger_H_s42.jsonl.gz"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO) and 29,659 DICE-verified ledger records. Pending Phase 5 HF upload of standalone merged bf16 model & dataset, writeup, X post, trajectory scrubbing, and explicit sign-off before setting final_review: true or pushing to public."
+notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), standalone merged bf16 model and dataset uploaded to PRIVATE HF repos (verified round-trip via eval_pruner.py directly from HF), and 32,037 DICE-verified ledger records. Pending Phase 5 writeup, X post, trajectory scrubbing, flipping HF repos public, and explicit sign-off before setting final_review: true or pushing to public."
 limitations: "Reported transparently per pre-registration: (1) Strict H1 vs Direct AR (A) is KILLED on 3-step Game of 24 because single-shot A spends 256 median tokens/puzzle at 22% solve rate vs 937.5 tokens at 42% solve rate for pruned BFS F (though F beats unpruned BFS E by -34.1% median tokens and -58.1% tokens/solve); (2) H3 passes strongly on the balanced held-out benchmark (ECE 0.0202 overall, 0.0454 Game of 24), while live AR shadow ECE rose to 0.2869 under extreme prior shift (93.5% dead branches in live DiffusionGemma BFS) even though live false-kill rate stayed 0.88% and [0.8, 1.0] bin precision was 99.8%-100.0%; (3) H4 Diffusion pruning (H vs G, n=50 puzzles) significantly cuts mean tokens (-16.1%, CI [+8.5%, +23.0%]), wall-clock (-20.5%, CI [+13.6%, +27.1%]), denoising passes (-18.7%, CI [+11.2%, +25.8%]), and tokens/solve (-40.1%), while the strict per-puzzle median CI barely grazed zero (+8.5%, CI [-1.0%, +33.3%]) due to 256-token block quantization; (4) H5 on synthetic Tier-2 is KILLED (0.0% vs 0.0% catastrophic rate) due to a ceiling effect where Halo Prune alone hit 100% accuracy (Base C0 collapsed to 0% solve under prune_route while Hero hit 100%); (5) Live H4 covered 50/100 ToT Game of 24 puzzles (1 seed), self-judge B stopped at 10 puzzles (ECE=0.9357, 200s/puzzle), and Qwen3.8-27B / Jev arms were not run."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
@@ -193,4 +196,6 @@ extra:
   model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
   h4_explorer_model: "google/diffusiongemma-26B-A4B-it"
   preregistration_sha256: "7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e"
-  verified_ledger_records: "29659"
+  hf_model_sha: "dfe44748502433c167a2b7fd2aee79cc04f23f7b"
+  hf_dataset_sha: "2edc452c3240797b7f2390ee8b75bad0bf51d0ea"
+  verified_ledger_records: "32037"

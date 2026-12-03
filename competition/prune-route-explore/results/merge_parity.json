@@ -1,0 +1,9 @@
+{
+  "n_branches": 32,
+  "max_abs_logit_diff": 3.0625,
+  "mean_abs_logit_diff": 0.7434895634651184,
+  "max_abs_prob_diff": 0.24488797783851624,
+  "mean_abs_prob_diff": 0.01695280708372593,
+  "decision_agreement_rate": 0.96875,
+  "elapsed_seconds": 25.03
+}
