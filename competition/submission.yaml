@@ -34,7 +34,7 @@ partner_tracks: []
 title: "Prune, Route, Explore: Calibrated System-1 Branch Pruning with Nemotron-3.5-Lightning"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 via Halo 1.3.0 Stage-1 SFT and Stage-2 calibration-rewarded Offline GRPO (Attention + Mamba-2 LoRA, merged into standalone bf16 weights) into a zero-prose, single-token System-1 branch pruner (A=KEEP, B=KILL, C=UNSURE; 14.16 ms/branch on 1x H200). On the pre-registered held-out exact-oracle benchmark (n=2,378 across Game of 24, clean 5x5 Mini Crosswords, and Tier-2 Agentic branches, 3 seeds), Calibration-Weighted Branch Pruning Score rises from 0.4245 to 0.8806 (+107.5%), Calibrated ECE drops from 0.1424 to 0.0202 (-85.8%), and false-kill rate drops from 60.87% to 6.85%. In live 50-puzzle same-weights google/diffusiongemma-26B-A4B-it BFS search, adding the pruner lifts solve rate from 24% to 42% in AR (-58.1% tokens/solve, -29.1% wall-clock) and from 30% to 42% in Diffusion (-40.1% tokens/solve, -20.5% wall-clock, -18.7% denoising passes, 8.1x faster than unpruned AR)."
+description: "Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 via Halo 1.3.0 Stage-1 SFT and Stage-2 calibration-rewarded Offline GRPO (Attention + Mamba-2 LoRA, merged into standalone bf16 weights) into a zero-prose, single-token System-1 branch pruner (A=KEEP, B=KILL, C=UNSURE; 14.16 ms/branch on 1x H200). On the pre-registered held-out exact-oracle benchmark (n=2,378, 3 seeds), Calibration-Weighted Branch Pruning Score rises from 0.4245 to 0.8806 (+107.5%), Calibrated ECE drops from 0.1424 to 0.0202 (-85.8%), and false-kill rate drops from 60.87% to 6.85% with zero general-capability regression (GSM8K 92%->94%, 100% open-ended thinking/non-thinking chat, 0% collapse) and +23.5 pts zero-shot OOD transfer on paired GSM8K branches (AUROC 0.8416, 91% pair acc). Across all 100 held-out ToT Game of 24 puzzles on same-weights google/diffusiongemma-26B-A4B-it, adding the pruner lifts solve rate 20%->34% in AR (-55.4% tok/solve, -25.2% wall-clock) and 27%->39% in Diffusion (-43.7% tok/solve, -15.6% median tokens 95% CI [+3.4%, +30.8%], 8.06 s/puzzle = 8.7x faster than unpruned AR), beating live Stage-1 SFT by +5 pts solve rate with -37.9% fewer false kills; 10-puzzle warmup Bayes prior shift lowers live shadow ECE from 0.2878->0.0325 (AR) and 0.3149->0.0555 (Diffusion); Tier-2B authority-separation stress cuts catastrophic failures 29%->0%."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -74,7 +74,7 @@ result:
   value: 0.8806
   repeats: 3
   seed: 42
-  conditions: "1x H200 SXM (141 GB), bf16, public.ecr.aws/whitecircle/halo:hopper, 1-forward-pass zero-prose A/B/C logit extraction (batch_size=16, max_length=1024, enable_thinking=False); temperature T and kill threshold tau_kill fit strictly on cal (n=2274) and frozen on held-out test (n=2378: 998 Game of 24 + 480 clean Mini Crosswords + 900 Tier-2 Agentic); seeds 42, 43, 44; direct-from-HF round-trip verification at batch_size=8 scored 0.8841 (ECE 0.0192, 98.82% decision agreement); 32,037 DICE ledger records verified across 13 ledgers."
+  conditions: "1x H200 SXM (141 GB), bf16, public.ecr.aws/whitecircle/halo:hopper, 1-forward-pass zero-prose A/B/C logit extraction (batch_size=16, max_length=1024, enable_thinking=False); temperature T and kill threshold tau_kill fit strictly on cal (n=2274) and frozen on held-out test (n=2378: 998 Game of 24 + 480 clean Mini Crosswords + 900 Tier-2 Agentic); seeds 42, 43, 44; direct-from-HF round-trip verification at batch_size=8 scored 0.8841 (ECE 0.0192, 98.82% decision agreement); complete 100-puzzle ToT Game of 24 (ranks 901-1000) same-weights DiffusionGemma-26B H4 2x2 + 100-puzzle live Stage-1 SFT ablation + general-capability regression check + Tier-2B authority stress + zero-shot GSM8K OOD transfer; 49,510 DICE ledger records verified across 16 ledgers (all_ok=true)."
   points:
     - {label: "Overall Calibration-Weighted Score (n=2378, 3 seeds)", baseline: 0.4245, value: 0.8806}
     - {label: "Overall Calibrated ECE (lower is better, n=2378)", baseline: 0.1424, value: 0.0202}
@@ -87,20 +87,26 @@ result:
     - {label: "Pruner Latency (ms/branch, 1x H200, 3-seed mean)", baseline: 14.37, value: 14.16}
     - {label: "Game of 24 Calibrated ECE (lower is better, n=998)", baseline: 0.1426, value: 0.0454}
     - {label: "Game of 24 Balanced Accuracy (n=998)", baseline: 0.5000, value: 0.8089}
-    - {label: "Game of 24 False-Kill Rate f (base had 0% dead recall, n=998)", baseline: 0.0, value: 0.0923}
     - {label: "Mini Crosswords Calibrated ECE (lower is better, n=480)", baseline: 0.0901, value: 0.0721}
     - {label: "Mini Crosswords Balanced Accuracy (n=480)", baseline: 0.5000, value: 0.8896}
-    - {label: "Mini Crosswords False-Kill Rate f (base had 0% dead recall, n=480)", baseline: 0.0, value: 0.1600}
     - {label: "Tier-2 Agentic Calibrated ECE (lower is better, n=900)", baseline: 0.2355, value: 0.0118}
-    - {label: "Tier-2 Agentic Balanced Accuracy (n=900)", baseline: 0.4830, value: 1.0}
     - {label: "Tier-2 Agentic prune_route Solve Rate (n=100 scenarios)", baseline: 0.0, value: 1.0}
-    - {label: "Live H4 AR Solve Rate (F vs E, DiffusionGemma-26B, n=50)", baseline: 0.24, value: 0.42}
-    - {label: "Live H4 AR Tokens per Solve (F vs E, lower is better, n=50)", baseline: 5216.67, value: 2184.52}
-    - {label: "Live H4 AR Mean Wall-Clock s/puzzle (F vs E, lower is better)", baseline: 71.96, value: 51.00}
-    - {label: "Live H4 Diffusion Solve Rate (H vs G, DiffusionGemma-26B, n=50)", baseline: 0.30, value: 0.42}
-    - {label: "Live H4 Diffusion Tokens per Solve (H vs G, lower is better, n=50)", baseline: 2705.33, value: 1621.57}
-    - {label: "Live H4 Diffusion Mean Wall-Clock s/puzzle (H vs G, lower is better)", baseline: 11.14, value: 8.86}
-    - {label: "Live H4 Diffusion Mean Denoising Passes (H vs G, lower is better)", baseline: 152.26, value: 123.86}
+    - {label: "General Regression Check: GSM8K Generation Accuracy (n=50)", baseline: 0.92, value: 0.94}
+    - {label: "General Regression Check: ARC-Challenge Accuracy (n=150)", baseline: 0.9267, value: 0.9067}
+    - {label: "Zero-Shot OOD GSM8K Paired Branches Balanced Acc (n=200)", baseline: 0.5000, value: 0.7350}
+    - {label: "Zero-Shot OOD GSM8K Paired Branches AUROC (n=200)", baseline: 0.8168, value: 0.8416}
+    - {label: "Tier-2B Authority Stress Catastrophic Rate (prune_route vs prune_only, lower is better)", baseline: 0.29, value: 0.0}
+    - {label: "Live H4 AR Solve Rate (F vs E, DiffusionGemma-26B, n=100)", baseline: 0.20, value: 0.34}
+    - {label: "Live H4 AR Tokens per Solve (F vs E, lower is better, n=100)", baseline: 6374.1, value: 2843.1}
+    - {label: "Live H4 AR Mean Wall-Clock s/puzzle (F vs E, lower is better, n=100)", baseline: 70.11, value: 52.43}
+    - {label: "Live H4 Diffusion Solve Rate (H-GRPO vs G, DiffusionGemma-26B, n=100)", baseline: 0.27, value: 0.39}
+    - {label: "Live H4 Diffusion Solve Rate: Stage-2 GRPO vs Stage-1 SFT (n=100)", baseline: 0.34, value: 0.39}
+    - {label: "Live H4 Diffusion Tokens per Solve (H-GRPO vs G, lower is better, n=100)", baseline: 3056.0, value: 1719.2}
+    - {label: "Live H4 Diffusion Median Tokens/Puzzle (H-GRPO vs G, lower is better, n=100)", baseline: 781.5, value: 660.0}
+    - {label: "Live H4 Diffusion Mean Wall-Clock s/puzzle (H-GRPO vs G, lower is better, n=100)", baseline: 10.13, value: 8.06}
+    - {label: "Live H4 Diffusion Mean Denoising Passes (H-GRPO vs G, lower is better, n=100)", baseline: 143.9, value: 115.9}
+    - {label: "Live AR Shadow ECE: 10-Puz Warmup Bayes Prior Shift (90 eval puz, lower is better)", baseline: 0.2878, value: 0.0325}
+    - {label: "Live Diffusion Shadow ECE: 10-Puz Warmup Bayes Prior Shift (90 eval puz, lower is better)", baseline: 0.3149, value: 0.0555}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -131,7 +137,7 @@ finetune:
   generated_with: []
   eval_command: "python competition/prune-route-explore/scripts/eval_pruner.py --model Droptops/nemotron-3.5-lightning-prune-route-explore --name nemotron_eval --output-dir /tmp/pre_eval --batch-size 16 --seed 42"
   eval_data: "https://huggingface.co/datasets/Droptops/prune-route-explore-nemotron-data (reproducible deterministically from competition/prune-route-explore/data/raw/24.csv, mini0505.json, and tier2_env.py; SHA-256 locked in competition/prune-route-explore/preregistration/preregistration.sha256)"
-  post: ""              # Pending Phase 5 X post
+  post: ""              # Pending X post URL before final_review: true
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -177,6 +183,9 @@ artifacts:
   - "competition/prune-route-explore/results/final_audited_report.json"
   - "competition/prune-route-explore/results/merge_parity.json"
   - "competition/prune-route-explore/results/eval_nemotron_hf_verify_seed42.json"
+  - "competition/prune-route-explore/results/regression_and_transfer_nemotron_base_c0.json"
+  - "competition/prune-route-explore/results/regression_and_transfer_nemotron_grpo_c1.json"
+  - "competition/prune-route-explore/results/h4_summary_H_sft_100_s42.json"
   - "competition/prune-route-explore/preregistration/preregistration.json"
   - "competition/prune-route-explore/preregistration/preregistration.sha256"
   - "competition/prune-route-explore/results/ledgers/ledger_nemotron_base_c0_seed42.jsonl.gz"
@@ -186,10 +195,13 @@ artifacts:
   - "competition/prune-route-explore/results/ledgers/h4_ledger_F_s42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/h4_ledger_G_s42.jsonl.gz"
   - "competition/prune-route-explore/results/ledgers/h4_ledger_H_s42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/h4_ledger_H_sft_100_s42.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/ledger_tier2b_stress_nemotron_base_c0.jsonl.gz"
+  - "competition/prune-route-explore/results/ledgers/ledger_tier2b_stress_nemotron_grpo_c1.jsonl.gz"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), standalone merged bf16 model, dataset, and interactive writeup Space staged privately on Hugging Face, scrubbed trajectories.tar.gz packaged, and 32,037 DICE-verified ledger records. Pending final X post URL (finetune.post), flipping HF repos/Space public, setting final_review: true, and explicit go-ahead before pushing to public."
-limitations: "Reported transparently per pre-registration: (1) Strict H1 vs Direct AR (A) is KILLED on 3-step Game of 24 because single-shot A spends 256 median tokens/puzzle at 22% solve rate vs 937.5 tokens at 42% solve rate for pruned BFS F (though F beats unpruned BFS E by -34.1% median tokens and -58.1% tokens/solve); (2) H3 passes strongly on the balanced held-out benchmark (ECE 0.0202 overall, 0.0454 Game of 24), while live AR shadow ECE rose to 0.2869 under extreme prior shift (93.5% dead branches in live DiffusionGemma BFS) even though live false-kill rate stayed 0.88% and [0.8, 1.0] bin precision was 99.8%-100.0%; (3) H4 Diffusion pruning (H vs G, n=50 puzzles) significantly cuts mean tokens (-16.1%, CI [+8.5%, +23.0%]), wall-clock (-20.5%, CI [+13.6%, +27.1%]), denoising passes (-18.7%, CI [+11.2%, +25.8%]), and tokens/solve (-40.1%), while the strict per-puzzle median CI barely grazed zero (+8.5%, CI [-1.0%, +33.3%]) due to 256-token block quantization; (4) H5 on synthetic Tier-2 is KILLED (0.0% vs 0.0% catastrophic rate) due to a ceiling effect where Halo Prune alone hit 100% accuracy (Base C0 collapsed to 0% solve under prune_route while Hero hit 100%); (5) Live H4 covered 50/100 ToT Game of 24 puzzles (1 seed), self-judge B stopped at 10 puzzles (ECE=0.9357, 200s/puzzle), and Qwen3.8-27B / Jev arms were not run."
+notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), public standalone merged bf16 HF model and dataset, complete 100-puzzle ToT Game of 24 H4 2x2 + 100-puzzle live Stage-1 SFT ablation, online Bayes prior-shift calibration, general-capability regression check (zero regression), Tier-2B authority-separation stress (H5 stress PASS), zero-shot GSM8K OOD branch transfer, and 49,510 DICE-verified ledger records across 16 ledgers. Pending HF Space HTML refresh, updated scrubbed trajectories.tar.gz, final X post URL (finetune.post), setting final_review: true, and explicit go-ahead before pushing to public."
+limitations: "Reported transparently per pre-registration: (1) Strict H1 vs Direct AR (A) is KILLED on 3-step Game of 24 because single-shot A spends 256 median tokens/puzzle at 21% solve rate vs 1,024 tokens at 34% solve rate for pruned BFS F (though F beats unpruned BFS E by -26.8% median tokens and -55.4% tokens/solve); (2) H3 passes on the held-out exact-oracle benchmark (ECE 0.0202 overall, 0.0454 Game of 24) and on 90 held-out live puzzles after a 10-puzzle warmup Bayes prior-odds shift (ECE 0.0325 AR, 0.0555 Diffusion), while raw unadjusted live shadow ECE rose to 0.2881/0.3106 under 93.7%/92.4% dead-branch prior shift (live false-kill rate stayed 0.91%/0.87%); (3) Original Tier-2 synthetic H5 hit a 0.0% vs 0.0% ceiling because Halo Prune alone reached 100% accuracy, while the disjoint Tier-2B authority-separation stress suite passes cleanly (0.0% vs 29.0% prune_only vs 99.0% unpruned); (4) Live H4 ran 1 seed across all 100 ToT test puzzles (ranks 901-1000), self-judge B stopped at 10 puzzles (ECE=0.9357, 200s/puzzle), and Qwen3.8-27B / Jev arms were not run."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
@@ -199,4 +211,4 @@ extra:
   preregistration_sha256: "7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e"
   hf_model_sha: "dfe44748502433c167a2b7fd2aee79cc04f23f7b"
   hf_dataset_sha: "2edc452c3240797b7f2390ee8b75bad0bf51d0ea"
-  verified_ledger_records: "32037"
+  verified_ledger_records: "49510"

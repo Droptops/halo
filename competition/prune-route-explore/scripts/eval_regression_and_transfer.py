@@ -341,7 +341,7 @@ def run_tier2b_route_stress_eval(
 ) -> dict[str, Any]:
     """Evaluate Tier-2B authority-separation stress benchmark (unpruned vs prune_only vs prune_route)."""
     scenarios = build_tier2_route_stress_scenarios(count=n_scenarios)
-    q_spec = QUESTION_REGISTRY["tier2_agentic_viability_v1"]
+    q_spec = QUESTION_REGISTRY["tier2_branch_viability_v1"]
 
     sys_prompts: list[str] = []
     user_prompts: list[str] = []

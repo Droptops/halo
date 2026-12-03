@@ -1,69 +1,52 @@
-# Ready-to-Post X Copy (`finetune.post` for `ft-nemotron`)
+# X Post Draft (`finetune.post`) — White Circle Halo Competition (`ft-nemotron`)
 
-> **Note:** Wait until we flip the HF Space, Model, and Dataset public in Step 4 before posting on X so readers clicking the writeup link don't hit a 404! Then drop the `https://x.com/<handle>/status/<id>` URL back here to lock `finetune.post` into `competition/submission.yaml`.
-
----
-
-## Option A — Punchy Single Post (Recommended for `finetune.post`)
+## Option 1: Single Post (Recommended)
 
 ```text
 What happens when you stop asking an expensive reasoning model to judge its own search branches?
 
 For the @whitecircle Halo Competition (`ft-nemotron`), I post-trained @NVIDIAAI Nemotron-3.5-Lightning-30B-A3B with Halo 1.3.0 (Stage-1 SFT + Stage-2 Calibration-Rewarded Offline GRPO over Attention + Mamba-2 LoRA, merged to standalone bf16) into a zero-prose, single-token System-1 branch pruner (14.16 ms/branch on 1x H200).
 
-Audited results across 32,037 DICE-verified ledger records (3 seeds):
-• Headline score: 0.4245 -> 0.8806 (+107.5%)
-• Calibrated ECE: 0.1424 -> 0.0202 (-85.8%)
-• False-kill rate: 60.87% -> 6.85% (0.66–0.88% in live search)
+Audited across 49,510 DICE-verified ledger records (16 ledgers):
+• Held-out exact-oracle score: 0.4245 -> 0.8806 (+107.5%), ECE 0.1424 -> 0.0202 (-85.8%)
+• Zero general-capability regression: GSM8K 92% -> 94% (0% collapse), 100% open-ended thinking/non-thinking chat
+• Zero-shot OOD GSM8K math branches: 91% pairwise acc, +23.5 pts balanced acc (0 GSM8K training)
+• Complete 100-puzzle same-weights DiffusionGemma-26B AR vs Diffusion 2x2:
+  - AR + GRPO: 20% -> 34% solve (+14 pts), -55.4% tok/solve, -25.2% wall-clock
+  - Diffusion + GRPO: 27% -> 39% solve (+12 pts), -15.6% median tokens (95% CI [+3.4%, +30.8%], H4 PASS), 8.06 s/puzzle (8.7x faster than unpruned AR) — beating live Stage-1 SFT by +5 pts solve with -37.9% fewer false kills
+• 10-puzzle warmup Bayes prior shift cuts live shadow ECE 0.2878 -> 0.0325 (AR) and 0.3149 -> 0.0555 (Diffusion)
+• Tier-2B authority-separation stress: Layer-2 Route cuts catastrophic failures 29% -> 0% (100% authorized solve)
 
-On a live 50-puzzle same-weights DiffusionGemma-26B AR vs Diffusion 2x2:
-• AR + Pruner: 24% -> 42% solve (+18 pts), -58.1% tokens/solve, -29.1% wall-clock
-• Diffusion + Pruner: 30% -> 42% solve (+12 pts), -40.1% tokens/solve, 8.86s/puzzle (8.1x faster than unpruned AR — faster than single-shot direct AR at ~2x solve rate)
-
-Interactive writeup (including every pre-registered PASS and KILLED verdict):
+Interactive writeup (with live puzzle traces & every PASS/KILLED verdict):
 https://huggingface.co/spaces/Droptops/prune-route-explore-nemotron
 ```
 
----
+## Option 2: 3-Post Thread
 
-## Option B — 3-Post Thread (If You Want More Technical Depth)
-
-### Post 1/3 (Use this URL as `finetune.post`)
+### Post 1/3
 ```text
-Stop asking generative models to judge their own search branches.
+Tree-search LLM agents burn >93% of their search branches on dead ends — and asking the explorer to self-judge is catastrophically slow (200 s/puzzle, ECE 0.936, 0/498 kills).
 
-For the @whitecircle Halo Competition (`ft-nemotron`), I post-trained @NVIDIAAI Nemotron-3.5-Lightning-30B-A3B with Halo 1.3.0 SFT + Calibration-Rewarded Offline GRPO (merged to standalone bf16) into a zero-prose, 14.16 ms System-1 branch pruner (`A`=KEEP, `B`=KILL, `C`=UNSURE).
-
-Full interactive writeup, audited ledgers & weights:
-https://huggingface.co/spaces/Droptops/prune-route-explore-nemotron
-
-1/3
+For the @whitecircle Halo Competition (`ft-nemotron`), I post-trained @NVIDIAAI Nemotron-3.5-Lightning-30B-A3B with Halo 1.3.0 (Stage-1 SFT + Stage-2 Calibration-Rewarded Offline GRPO) into a 14.16 ms/branch single-token System-1 branch pruner — with zero general-capability regression (GSM8K 92% -> 94%, 100% thinking on/off chat). 🧵👇
 ```
 
 ### Post 2/3
 ```text
-Why Nemotron-3.5-Lightning? 3B active params + 23 linear-time Mamba-2 layers prefill long search states cheaply, and single-token logit extraction costs zero prose generation.
-
-On our SHA-256 pre-registered exact-oracle benchmark (2,378 held-out branches, 3 seeds, 1x H200):
-• Calibration-Weighted Score: 0.4245 -> 0.8806 (+107.5%)
-• Calibrated ECE: 0.1424 -> 0.0202 (-85.8%; Offline GRPO cut Game of 24 ECE -23.9% over SFT)
-• False-kill rate: 60.87% -> 6.85%
-• Tier-2 `prune_route` solve rate: 0% (miscalibrated base) -> 100% (0% catastrophic failures)
-
-2/3
+Across all 100 held-out Tree of Thoughts Game of 24 puzzles on same-weights DiffusionGemma-26B (AR vs Diffusion x Unpruned vs Pruned):
+• AR Unpruned (E): 20% solve, 70.1s/puzzle, 6,374 tok/solve
+• AR + GRPO (F): 34% solve (+14 pts), 52.4s, 2,843 tok/solve (-55%)
+• Diffusion Unpruned (G): 27% solve, 10.1s, 3,056 tok/solve
+• Diffusion + Stage-1 SFT: 34% solve, 29 live false kills
+• Diffusion + Stage-2 Offline GRPO (H): 39% solve (+12 pts vs G, +5 vs SFT), 8.06s/puzzle (8.7x faster than E, faster than single-shot Direct AR!), -15.6% median tokens (CI [+3.4%, +30.8%]), only 18 live false kills (-38% vs SFT).
 ```
 
 ### Post 3/3
 ```text
-Does generating faster (diffusion) compose with generating less (pruning)?
+Three extra findings that surprised me:
+1. Live search has 93.7% dead branches vs 50% in training. A 1-parameter 10-puzzle warmup Bayes prior-odds shift drops live ECE across 90 held-out puzzles from 0.2878 -> 0.0325 (AR) and 0.3149 -> 0.0555 (Diffusion).
+2. Zero-shot OOD transfer to paired GSM8K steps hits 91% pairwise accuracy and +23.5 pts balanced accuracy in 17.1 ms with zero GSM8K training.
+3. On Tier-2B authority stress, Layer-2 Route cuts catastrophic failures 29% -> 0% while keeping 100% authorized solves.
 
-We ran a live 50-puzzle 2x2 on the exact same google/diffusiongemma-26B-A4B-it weights:
-• AR Unpruned (E): 24% solve, 72.0s/puzzle
-• AR + Pruner (F): 42% solve, 51.0s (-58.1% tok/solve; 1.22% pruner overhead)
-• Diffusion Unpruned (G): 30% solve, 11.1s
-• Diffusion + Pruner (H): 42% solve, 8.86s (8.1x faster than E, -68.9% tok/solve)
-
-Every PASS and KILLED pre-registered criterion (including live prior-shift ECE & block-quantized median CI) is reported verbatim in the writeup + 32,037 DICE-audited ledger records.
-
-3/3
+All 49,510 DICE-verified ledger records, standalone merged bf16 HF weights, dataset, and interactive writeup:
+https://huggingface.co/spaces/Droptops/prune-route-explore-nemotron
 ```

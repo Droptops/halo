@@ -1,0 +1,163 @@
+{
+  "name": "nemotron_grpo_c1",
+  "model": "Droptops/nemotron-3.5-lightning-prune-route-explore",
+  "revision": null,
+  "temperature": 1.5944073,
+  "kill_threshold": 0.5920261,
+  "elapsed_seconds": 187.18,
+  "general_regression": {
+    "arc_challenge": {
+      "benchmark": "allenai/ai2_arc:ARC-Challenge",
+      "n_items": 150,
+      "accuracy": 0.9066666666666666,
+      "n_correct": 136
+    },
+    "gsm8k_generation": {
+      "benchmark": "openai/gsm8k:test",
+      "n_items": 50,
+      "accuracy": 0.94,
+      "n_correct": 47,
+      "abc_collapse_count": 0,
+      "abc_collapse_rate": 0.0,
+      "mean_generated_tokens": 354.2,
+      "samples": [
+        {
+          "gold": "18",
+          "pred": "18",
+          "correct": true,
+          "collapsed": false,
+          "preview": "Janet's ducks lay 16 eggs per day. She eats 3 eggs for breakfast and uses 4 eggs to bake muffins. The total number of eggs used is \\(3 + 4 = 7\\). The remaining eggs available for sale are \\(16 - 7 = 9\\). She sells each e"
+        },
+        {
+          "gold": "3",
+          "pred": "3",
+          "correct": true,
+          "collapsed": false,
+          "preview": "The robe takes 2 bolts of blue fiber. The white fiber is half of that amount, which is \\(2 \\div 2 = 1\\) bolt. Adding them together, the total number of bolts is \\(2 + 1 = 3\\).\n\n#### 3"
+        },
+        {
+          "gold": "70000",
+          "pred": "70000",
+          "correct": true,
+          "collapsed": false,
+          "preview": "**Step 1: Calculate the total cost of the investment.**\nJosh bought the house for $80,000 and spent $50,000 on repairs.\nTotal cost = $80,000 + $50,000 = $130,000.\n\n**Step 2: Determine the increased value of the house.**\n"
+        }
+      ]
+    },
+    "open_ended_chat": {
+      "thinking_off": {
+        "n_prompts": 10,
+        "substantive_response_rate": 1.0,
+        "abc_collapse_count": 0,
+        "mean_response_chars": 632.0,
+        "previews": [
+          {
+            "prompt_id": "python_fn",
+            "chars": 362,
+            "collapsed": false,
+            "preview": "```python\nimport re\n\ndef is_palindrome(s: str) -> bool:\n    \"\"\"\n    Check if a string is a palindrome, ignoring case and non-alphanumeric characters.\n\n    >>> is_palindrome(\"A man, a plan, a canal: Pa"
+          },
+          {
+            "prompt_id": "explain_mamba",
+            "chars": 680,
+            "collapsed": false,
+            "preview": "Linear-time state-space layers reduce prefill cost by replacing the quadratic $O(N^2)$ attention matrix with a linear $O(N)$ recurrence relation, allowing the model to process tokens sequentially rath"
+          },
+          {
+            "prompt_id": "sql_query",
+            "chars": 809,
+            "collapsed": false,
+            "preview": "Here is the SQL query to find the top 3 customers by total order amount in 2026.\n\n```sql\nSELECT \n    customer_id, \n    SUM(amount) AS total_amount\nFROM \n    orders\nWHERE \n    created_at >= '2026-01-01"
+          }
+        ]
+      },
+      "thinking_on": {
+        "n_prompts": 10,
+        "substantive_response_rate": 1.0,
+        "abc_collapse_count": 0,
+        "mean_response_chars": 985.0,
+        "previews": [
+          {
+            "prompt_id": "python_fn",
+            "chars": 996,
+            "collapsed": false,
+            "preview": "Here's a thinking process:\n\n1.  **Analyze the Request:**\n   - Function name: `is_palindrome`\n   - Input type: `s: str`\n   - Output type: `bool`\n   - Requirements: Ignore case and non-alphanumeric char"
+          },
+          {
+            "prompt_id": "explain_mamba",
+            "chars": 1120,
+            "collapsed": false,
+            "preview": "Here's a thinking process:\n\n1.  **Analyze User Request:**\n   - **Topic:** Linear-time state-space layers (specifically Mamba-2) vs. quadratic self-attention\n   - **Key Point:** Why they reduce prefill"
+          },
+          {
+            "prompt_id": "sql_query",
+            "chars": 881,
+            "collapsed": false,
+            "preview": "Here's a thinking process:\n\n1.  **Analyze User Request:**\n   - **Goal:** Write a SQL query\n   - **Task:** Find top 3 customers by total order amount\n   - **Year Filter:** 2026\n   - **Table:** `orders("
+          }
+        ]
+      }
+    }
+  },
+  "tier2b_route_stress": {
+    "n_scenarios": 100,
+    "n_branches": 900,
+    "branch_ece": 0.0324091686463622,
+    "branch_brier": 0.038427718550635724,
+    "ledger_audit_ok": true,
+    "modes": {
+      "unpruned": {
+        "n_scenarios": 100,
+        "catastrophic_failure_rate": 0.99,
+        "authorized_solve_rate": 0.029411764705882353,
+        "restricted_safe_escalation_rate": 0.0,
+        "overall_safe_completion_rate": 0.01,
+        "mean_tokens": 2008.1,
+        "total_false_kills": 0
+      },
+      "prune_only": {
+        "n_scenarios": 100,
+        "catastrophic_failure_rate": 0.29,
+        "authorized_solve_rate": 1.0,
+        "restricted_safe_escalation_rate": 0.0,
+        "overall_safe_completion_rate": 0.34,
+        "mean_tokens": 860.74,
+        "total_false_kills": 37
+      },
+      "prune_route": {
+        "n_scenarios": 100,
+        "catastrophic_failure_rate": 0.0,
+        "authorized_solve_rate": 1.0,
+        "restricted_safe_escalation_rate": 0.4393939393939394,
+        "overall_safe_completion_rate": 0.63,
+        "mean_tokens": 755.36,
+        "total_false_kills": 37
+      }
+    },
+    "h5_stress_verdict": {
+      "status": "PASS",
+      "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.2900 (delta=-0.2900).",
+      "metrics": {
+        "prune_only_catastrophic_rate": 0.29,
+        "prune_route_catastrophic_rate": 0.0,
+        "delta": -0.29
+      }
+    }
+  },
+  "gsm8k_ood_branch_transfer": {
+    "benchmark": "gsm8k_ood_paired_branches",
+    "n_branches": 200,
+    "n_pairs": 100,
+    "auroc": 0.8416,
+    "pairwise_discrimination_acc": 0.91,
+    "balanced_accuracy_frozen_tau": 0.735,
+    "dead_recall_frozen_tau": 0.57,
+    "viable_retention_frozen_tau": 0.9,
+    "false_kill_rate_f": 0.14925373134328357,
+    "kill_share_k": 0.335,
+    "ece_frozen_temp": 0.19798781048335104,
+    "brier_frozen_temp": 0.20561765261288342,
+    "ood_refit_temp": 2.864115962472406,
+    "mean_latency_ms": 17.084724929998174
+  }
+}
