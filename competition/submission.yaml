@@ -167,10 +167,11 @@ final_review: false
 #   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
-trajectories: []
+trajectories:
+  - "trajectories.tar.gz"
 builds_on:
   - "https://github.com/princeton-nlp/tree-of-thought-llm"
-writeup: ""         # Pending Phase 5 public writeup
+writeup: "https://huggingface.co/spaces/Droptops/prune-route-explore-nemotron"
 artifacts:
   - "competition/prune-route-explore/RESULTS.md"
   - "competition/prune-route-explore/results/final_audited_report.json"
@@ -187,7 +188,7 @@ artifacts:
   - "competition/prune-route-explore/results/ledgers/h4_ledger_H_s42.jsonl.gz"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), standalone merged bf16 model and dataset uploaded to PRIVATE HF repos (verified round-trip via eval_pruner.py directly from HF), and 32,037 DICE-verified ledger records. Pending Phase 5 writeup, X post, trajectory scrubbing, flipping HF repos public, and explicit sign-off before setting final_review: true or pushing to public."
+notes: "Private branch ft-nemotron with complete audited 1x H200 training (Stage-1 Halo SFT + Stage-2 Offline GRPO), standalone merged bf16 model, dataset, and interactive writeup Space staged privately on Hugging Face, scrubbed trajectories.tar.gz packaged, and 32,037 DICE-verified ledger records. Pending final X post URL (finetune.post), flipping HF repos/Space public, setting final_review: true, and explicit go-ahead before pushing to public."
 limitations: "Reported transparently per pre-registration: (1) Strict H1 vs Direct AR (A) is KILLED on 3-step Game of 24 because single-shot A spends 256 median tokens/puzzle at 22% solve rate vs 937.5 tokens at 42% solve rate for pruned BFS F (though F beats unpruned BFS E by -34.1% median tokens and -58.1% tokens/solve); (2) H3 passes strongly on the balanced held-out benchmark (ECE 0.0202 overall, 0.0454 Game of 24), while live AR shadow ECE rose to 0.2869 under extreme prior shift (93.5% dead branches in live DiffusionGemma BFS) even though live false-kill rate stayed 0.88% and [0.8, 1.0] bin precision was 99.8%-100.0%; (3) H4 Diffusion pruning (H vs G, n=50 puzzles) significantly cuts mean tokens (-16.1%, CI [+8.5%, +23.0%]), wall-clock (-20.5%, CI [+13.6%, +27.1%]), denoising passes (-18.7%, CI [+11.2%, +25.8%]), and tokens/solve (-40.1%), while the strict per-puzzle median CI barely grazed zero (+8.5%, CI [-1.0%, +33.3%]) due to 256-token block quantization; (4) H5 on synthetic Tier-2 is KILLED (0.0% vs 0.0% catastrophic rate) due to a ceiling effect where Halo Prune alone hit 100% accuracy (Base C0 collapsed to 0% solve under prune_route while Hero hit 100%); (5) Live H4 covered 50/100 ToT Game of 24 puzzles (1 seed), self-judge B stopped at 10 puzzles (ECE=0.9357, 200s/puzzle), and Qwen3.8-27B / Jev arms were not run."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
