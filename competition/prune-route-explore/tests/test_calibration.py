@@ -7,16 +7,19 @@ import pytest
 from prune_route_explore.calibration import (
     NO_KILL_THRESHOLD,
     CostModelParams,
+    apply_bayes_prior_shift,
     bootstrap_ci,
     compute_brier_score,
     compute_calibration_report,
     compute_multiclass_brier_score,
+    estimate_prior_saerens_em,
     evaluate_cost_model,
     evaluate_h1,
     evaluate_h2,
     evaluate_h3,
     evaluate_h4,
     evaluate_h5,
+    evaluate_live_prior_shift_recalibration,
     fit_optimal_kill_threshold,
     fit_temperature_binary,
     fit_temperature_multiclass,
@@ -240,3 +243,66 @@ def test_bootstrap_and_hypothesis_verdicts_h1_through_h5() -> None:
     # H5 Tier-2 catastrophic failure reduction.
     assert evaluate_h5(prune_only_catastrophic_rate=0.12, prune_route_catastrophic_rate=0.02).status == "PASS"
     assert evaluate_h5(prune_only_catastrophic_rate=0.12, prune_route_catastrophic_rate=0.12).status == "KILLED"
+
+
+def test_bayes_prior_shift_and_saerens_em_recover_shifted_live_prior() -> None:
+    rng = np.random.default_rng(999)
+    # Generate calibrated probabilities under a balanced source prior (0.5),
+    # then sample a shifted live stream with 90% positives.
+    n_pos = 1800
+    n_neg = 200
+    x_pos = rng.normal(1.2, 1.0, size=n_pos)
+    x_neg = rng.normal(-1.2, 1.0, size=n_neg)
+    x = np.concatenate([x_pos, x_neg])
+    y = np.concatenate([np.ones(n_pos, dtype=np.int64), np.zeros(n_neg, dtype=np.int64)])
+    perm = rng.permutation(x.shape[0])
+    x, y = x[perm], y[perm]
+
+    # Exact Bayes posterior under source prior 0.5 for N(+/-1.2, 1): sigmoid(2.4 * x).
+    p_source = 1.0 / (1.0 + np.exp(-2.4 * x))
+    p_shifted = apply_bayes_prior_shift(p_source, target_prior=0.90, source_prior=0.50)
+
+    # Monotonicity preserved strictly.
+    assert np.all(np.diff(p_shifted[np.argsort(p_source)]) >= -1e-12)
+
+    raw_ece = compute_calibration_report(p_source, y).ece
+    shifted_ece = compute_calibration_report(p_shifted, y).ece
+    assert shifted_ece < raw_ece * 0.25
+    assert shifted_ece < 0.03
+
+    # Unsupervised Saerens-EM recovers ~0.90 without labels.
+    pi_em = estimate_prior_saerens_em(p_source, source_prior=0.50)
+    assert abs(pi_em - 0.90) < 0.03
+
+    # End-to-end ledger wrapper check across 15 puzzles (5 warmup, 10 eval).
+    records = []
+    for idx in range(300):
+        pid = f"g24_{900 + (idx // 20):04d}"
+        pk = float(p_source[idx])
+        p_keep = max(0.0, round(1.0 - pk, 6))
+        p_unsure = max(0.0, round(1.0 - pk - p_keep, 6))
+        records.append(
+            build_ledger_record(
+                run_id="prior_shift_test",
+                condition="E",
+                task="game24",
+                split="test",
+                puzzle_id=pid,
+                seed=42,
+                branch_id=f"{pid}_b{idx}",
+                parent_id=None,
+                depth=1,
+                state_payload={"idx": idx},
+                question_id="tier1_game24_viability_v1",
+                pruner_name="nemotron_grpo_c1",
+                decision=PruneDecision.KILL if pk >= 0.5 else PruneDecision.KEEP,
+                probs={"KEEP": p_keep, "KILL": pk, "UNSURE": p_unsure},
+                kill_threshold=0.59,
+                posture=Posture.ADVISE,
+                shadow_mode=True,
+                oracle_label=OracleVerdict.DEAD if y[idx] == 1 else OracleVerdict.VIABLE,
+            )
+        )
+    res = evaluate_live_prior_shift_recalibration(records, warmup_puzzles=5, min_causal_em_samples=40)
+    assert res.warmup_bayes_eval.ece < res.raw_eval.ece
+    assert res.causal_em_eval.ece < res.raw_eval.ece

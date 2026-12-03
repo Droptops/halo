@@ -666,7 +666,13 @@ def main() -> None:
     parser.add_argument("--pruner-name", default="nemotron_grpo_c1")
     parser.add_argument("--pruner-temperature", type=float, default=1.5944073)
     parser.add_argument("--kill-threshold", type=float, default=0.5920261)
+    parser.add_argument("--start-index", type=int, default=0, help="Start offset into ToT test puzzles (0..99).")
     parser.add_argument("--max-puzzles", type=int, default=20, help="Number of ToT test puzzles (up to 100).")
+    parser.add_argument(
+        "--conditions",
+        default=None,
+        help="Optional comma-separated subset of H4 suite conditions to run (e.g. 'A,E,F,G,H').",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--token-budget", type=int, default=4096)
     parser.add_argument("--output-dir", type=Path, required=True)
@@ -674,7 +680,7 @@ def main() -> None:
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     splits = build_game24_splits(load_game24_puzzles())
-    test_puzzles = list(splits.test[: args.max_puzzles])
+    test_puzzles = list(splits.test[args.start_index : args.start_index + args.max_puzzles])
 
     explorer = ExplorerClient(
         args.explorer_model,
@@ -731,6 +737,9 @@ def main() -> None:
         ("H", "diffusion", pruner, []),
         ("B", "autoregressive", None, []),
     ]
+    if args.conditions:
+        allowed_conds = {c.strip() for c in args.conditions.split(",") if c.strip()}
+        suite_plan = [item for item in suite_plan if item[0] in allowed_conds]
     results_by_cond: dict[str, dict[str, Any]] = {}
     shadow_summaries: dict[str, dict[str, Any]] = {}
 

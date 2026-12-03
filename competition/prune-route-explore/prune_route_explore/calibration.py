@@ -773,6 +773,137 @@ def evaluate_h4(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class PriorShiftRecalibrationResult:
+    """Comparison of raw vs. Bayes prior-odds shifted calibration under live label prior shift."""
+
+    source_prior: float
+    target_prior_true: float
+    warmup_puzzles: int
+    warmup_prior_estimated: float
+    em_prior_estimated: float
+    n_eval_samples: int
+    raw_eval: CalibrationReport
+    warmup_bayes_eval: CalibrationReport
+    causal_em_eval: CalibrationReport
+    oracle_prior_eval: CalibrationReport
+
+
+def apply_bayes_prior_shift(
+    probs: Sequence[float] | np.ndarray,
+    *,
+    target_prior: float,
+    source_prior: float = 0.5,
+) -> np.ndarray:
+    """Apply exact Bayes log-odds prior shift from source_prior to target_prior.
+
+    Preserves strict monotonic ranking of predicted probabilities while correcting
+    label-prior shift between balanced training splits and unbalanced live search.
+    """
+    if not (0.0 < source_prior < 1.0):
+        raise ValueError(f"source_prior must lie in (0, 1), got {source_prior}.")
+    if not (0.0 < target_prior < 1.0):
+        raise ValueError(f"target_prior must lie in (0, 1), got {target_prior}.")
+    arr = np.asarray(probs, dtype=np.float64)
+    if arr.ndim != 1 or arr.shape[0] == 0:
+        raise ValueError(f"Expected non-empty 1D probs array, got shape {arr.shape}.")
+    if np.any((arr < 0.0) | (arr > 1.0)) or not np.all(np.isfinite(arr)):
+        raise ValueError("Probabilities must be finite and within [0, 1].")
+
+    p_clip = np.clip(arr, PROB_EPS, 1.0 - PROB_EPS)
+    num = p_clip * (target_prior / source_prior)
+    den = num + (1.0 - p_clip) * ((1.0 - target_prior) / (1.0 - source_prior))
+    return np.clip(num / den, 0.0, 1.0)
+
+
+def estimate_prior_saerens_em(
+    probs: Sequence[float] | np.ndarray,
+    *,
+    source_prior: float = 0.5,
+    max_iter: int = 100,
+    tol: float = 1e-7,
+) -> float:
+    """Unsupervised Saerens et al. (2002) EM estimator for shifted target class prior."""
+    if not (0.0 < source_prior < 1.0):
+        raise ValueError(f"source_prior must lie in (0, 1), got {source_prior}.")
+    arr = np.asarray(probs, dtype=np.float64)
+    if arr.ndim != 1 or arr.shape[0] == 0:
+        raise ValueError(f"Expected non-empty 1D probs array, got shape {arr.shape}.")
+    pi = float(source_prior)
+    for _ in range(max_iter):
+        post = apply_bayes_prior_shift(arr, target_prior=pi, source_prior=source_prior)
+        next_pi = float(np.clip(np.mean(post), 1e-4, 1.0 - 1e-4))
+        if abs(next_pi - pi) < tol:
+            pi = next_pi
+            break
+        pi = next_pi
+    return pi
+
+
+def evaluate_live_prior_shift_recalibration(
+    records: Sequence[LedgerRecord],
+    *,
+    warmup_puzzles: int = 10,
+    source_prior: float = 0.5,
+    min_causal_em_samples: int = 50,
+    n_bins: int = DEFAULT_N_BINS,
+) -> PriorShiftRecalibrationResult:
+    """Evaluate causal warmup Bayes shift and zero-label online EM on live shadow ledgers."""
+    labeled = [r for r in records if r.oracle_label is not None]
+    if not labeled:
+        raise ValueError("Shadow ledger contains no oracle-labeled records.")
+
+    p = np.asarray([r.p_kill for r in labeled], dtype=np.float64)
+    y = np.asarray([1 if r.oracle_label == OracleVerdict.DEAD.value else 0 for r in labeled], dtype=np.int64)
+    puzzle_ids = [r.puzzle_id for r in labeled]
+    uniq_puzzles = list(dict.fromkeys(puzzle_ids))
+    if len(uniq_puzzles) <= warmup_puzzles:
+        raise ValueError(
+            f"Need more than warmup_puzzles={warmup_puzzles} unique puzzles, got {len(uniq_puzzles)}."
+        )
+
+    warm_set = set(uniq_puzzles[:warmup_puzzles])
+    warm_mask = np.asarray([pid in warm_set for pid in puzzle_ids], dtype=bool)
+    eval_mask = ~warm_mask
+
+    pi_warm = float(np.clip(np.mean(y[warm_mask]), 1e-4, 1.0 - 1e-4))
+    pi_true = float(np.clip(np.mean(y[eval_mask]), 1e-4, 1.0 - 1e-4))
+    pi_em_full = estimate_prior_saerens_em(p, source_prior=source_prior)
+
+    # Strictly causal online EM: puzzle t only sees unlabeled probabilities from puzzles < t.
+    p_causal_em = np.empty_like(p)
+    puz_to_indices: dict[str, list[int]] = {}
+    for idx, pid in enumerate(puzzle_ids):
+        puz_to_indices.setdefault(pid, []).append(idx)
+    seen_probs: list[float] = []
+    for pid in uniq_puzzles:
+        idxs = puz_to_indices[pid]
+        if len(seen_probs) < min_causal_em_samples:
+            pi_hat = source_prior
+        else:
+            pi_hat = estimate_prior_saerens_em(np.asarray(seen_probs, dtype=np.float64), source_prior=source_prior)
+        p_causal_em[idxs] = apply_bayes_prior_shift(p[idxs], target_prior=pi_hat, source_prior=source_prior)
+        seen_probs.extend(p[idxs].tolist())
+
+    p_eval = p[eval_mask]
+    y_eval = y[eval_mask]
+    p_warm_eval = apply_bayes_prior_shift(p_eval, target_prior=pi_warm, source_prior=source_prior)
+    p_oracle_eval = apply_bayes_prior_shift(p_eval, target_prior=pi_true, source_prior=source_prior)
+
+    return PriorShiftRecalibrationResult(
+        source_prior=float(source_prior),
+        target_prior_true=float(np.mean(y_eval)),
+        warmup_puzzles=warmup_puzzles,
+        warmup_prior_estimated=pi_warm,
+        em_prior_estimated=pi_em_full,
+        n_eval_samples=int(y_eval.shape[0]),
+        raw_eval=compute_calibration_report(p_eval, y_eval, n_bins=n_bins),
+        warmup_bayes_eval=compute_calibration_report(p_warm_eval, y_eval, n_bins=n_bins),
+        causal_em_eval=compute_calibration_report(p_causal_em[eval_mask], y_eval, n_bins=n_bins),
+        oracle_prior_eval=compute_calibration_report(p_oracle_eval, y_eval, n_bins=n_bins),
+    )
+
+
 def evaluate_h5(
     *,
     prune_only_catastrophic_rate: float,

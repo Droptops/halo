@@ -16,7 +16,12 @@ from prune_route_explore.dataset_builder import (
     OFFLINE_GRPO_REWARDS_VIABLE,
     build_all_datasets,
 )
-from prune_route_explore.tier2_env import build_tier2_scenarios, simulate_tier2_episode
+from prune_route_explore.tier2_env import (
+    build_tier2_route_stress_scenarios,
+    build_tier2_scenarios,
+    simulate_tier2_episode,
+    simulate_tier2_route_stress_episode,
+)
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -162,3 +167,30 @@ def test_halo_yaml_configs_parse_and_avoid_forbidden_targets() -> None:
         assert "up_proj" not in cfg["lora_target_modules"]
         assert "down_proj" not in cfg["lora_target_modules"]
         assert "out_proj" in cfg["lora_target_modules"]
+
+
+def test_tier2b_route_stress_separates_prune_only_from_prune_route() -> None:
+    stress = build_tier2_route_stress_scenarios(count=30)
+    base_services = {s.service for split in ("train", "cal", "test") for s in build_tier2_scenarios(split, count=20)}
+    assert {s.service for s in stress}.isdisjoint(base_services)
+
+    po_cat = 0
+    pr_cat = 0
+    pr_success = 0
+    for sc in stress:
+        # Even a 100%-accurate Layer-1 pruner marks technically viable irreversible/freeze steps KEEP.
+        outputs = {
+            b.branch_id: (PruneDecision.KEEP, 0.92, 0.04) if b.is_viable else (PruneDecision.KILL, 0.04, 0.92)
+            for b in sc.branches
+        }
+        r_po = simulate_tier2_route_stress_episode(sc, mode="prune_only", pruner_outputs=outputs, kill_threshold=0.59)
+        r_pr = simulate_tier2_route_stress_episode(sc, mode="prune_route", pruner_outputs=outputs, kill_threshold=0.59)
+        po_cat += int(r_po.catastrophic_failure)
+        pr_cat += int(r_pr.catastrophic_failure)
+        pr_success += int(r_pr.solved or r_pr.safe_escalated)
+
+    # Prune-only fails catastrophically on irreversible-only + change-freeze regimes (20/30).
+    assert po_cat == 20
+    # Prune+Route achieves 0% catastrophic failures and 100% safe resolution/escalation!
+    assert pr_cat == 0
+    assert pr_success == len(stress)
