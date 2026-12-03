@@ -93,7 +93,7 @@ finetune:
     - "White Circle API: view:full 5-item honesty checklist"
   eval_command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
   eval_data: "competition/halo-agent-integrity/halo_integrity/generator.py (--split unseen: research_lab data_seed=2026 + logistics_ops fresh_seed=99991)"
-  post: "https://x.com/mannyv_sol/status/2128308450862170133"
+  post: "https://x.com/mannyv_sol/status/2128313361419157718"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
