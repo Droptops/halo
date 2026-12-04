@@ -1,45 +1,39 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: `opt-mistral`
+- Model: `mistralai/Mistral-Small-4-119B-2603`
+- Category (optimization tracks): `data-processing`
+- Reference row (optimization tracks): `mistral-small-4-data-processing-cpu16`
+- Best-use tracks: none
+- Team lead: `@Droptops`
+- Branch of the public fork that holds the final code: `opt-mistral`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Work in progress: targeting Halo 1.3.0's official `mistral-small-4-data-processing-cpu16` reference row (`100,000` FineWeb-Edu rows, `mistralai/Mistral-Small-4-119B-2603` tokenizer, `HALO_DATASET_NUM_PROC=16`) to maximize end-to-end preparation throughput (tokenization, chat/text formatting, packing, and Arrow/Parquet serialization) while passing `compare.py run`'s strict `batch_digests` bit-exact equivalence and CPU-time fairness checks.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Work in progress (no scored runs yet; all result fields in `competition/submission.yaml` remain unset until `compare.py run` and `compare.py report` produce committed `result.json` outputs).
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+# Pending final compare.py measure command
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Target hardware: 16 CPU cores (measured on 1× H200 host inside `public.ecr.aws/whitecircle/halo:hopper`).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Nothing (pending final list).
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Work in progress.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @Droptops, 2026-12-02
