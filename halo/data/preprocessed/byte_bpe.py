@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import atexit
 import concurrent.futures
+import contextlib
 import ctypes
 import hashlib
 import json
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from datasets import Dataset
+from tokenizers import AddedToken
 from transformers import PreTrainedTokenizerBase
 
 from halo.data.pipeline.coordinated_map import resolve_map_num_proc, run_load_rank_first
@@ -36,10 +39,18 @@ from halo.model_loading.tokenizer_backend import GigatokenTokenizerProxy
 
 logger = logging.getLogger(__name__)
 
-_KERNEL_SOURCE_PATH = Path(__file__).with_name("byte_bpe_kernel.c")
+_NATIVE_DIR = Path(__file__).parent
+_KERNEL_HEADER = _NATIVE_DIR / "byte_bpe_common.h"
+_BPE_SOURCES = (
+    _NATIVE_DIR / "byte_bpe_json.c",
+    _NATIVE_DIR / "byte_bpe_encode.c",
+    _NATIVE_DIR / "byte_bpe_pack.c",
+)
+_PARQUET_SOURCE = _NATIVE_DIR / "byte_bpe_parquet.c"
 # Matches TRL pack_dataset's 1000-row batch boundary so fused packing yields bit-exact rows.
 _PACK_BATCH_ROWS = 1000
-_INT32_OFFSET_CAP = 2_000_000_000
+# Finer chunk size for unpacked tokenization improves dynamic load balancing and bounds the shared mask buffer.
+_UNPACKED_CHUNK_ROWS = 250
 _PROBE_STRINGS = (
     "The quick brown fox jumps over the lazy dog. 1234567890!",
     "Don't stop! We've seen I'm, you're, they'll, he'd, it's, aren't.",
@@ -51,7 +62,12 @@ _compile_lock = threading.Lock()
 _compile_future: concurrent.futures.Future[ctypes.CDLL | None] | None = None
 _compiled_library: ctypes.CDLL | None = None
 _compile_attempted = False
+_pq_compile_future: concurrent.futures.Future[ctypes.CDLL | None] | None = None
+_pq_compiled_library: ctypes.CDLL | None = None
+_pq_compile_attempted = False
 _prefetch_future: concurrent.futures.Future[tuple[str, int, dict[str, Any]] | None] | None = None
+_vocab_counts_by_path: dict[str, tuple[int, int, int]] = {}
+_parquet_thread_local = threading.local()
 
 
 class _TextChunkDesc(ctypes.Structure):
@@ -63,6 +79,27 @@ class _TextChunkDesc(ctypes.Structure):
         ("array_offset", ctypes.c_int64),
         ("row_start", ctypes.c_int64),
         ("row_end", ctypes.c_int64),
+    ]
+
+
+class _BpePackedChunkView(ctypes.Structure):
+    _fields_ = [
+        ("values", ctypes.c_void_p),
+        ("offsets", ctypes.c_void_p),
+        ("seq_len_values", ctypes.c_void_p),
+        ("seq_len_offsets", ctypes.c_void_p),
+        ("num_rows", ctypes.c_int32),
+        ("total_tokens", ctypes.c_int32),
+        ("total_seqs", ctypes.c_int32),
+    ]
+
+
+class _BpeUnpackedChunkView(ctypes.Structure):
+    _fields_ = [
+        ("values", ctypes.c_void_p),
+        ("offsets", ctypes.c_void_p),
+        ("num_rows", ctypes.c_int32),
+        ("total_tokens", ctypes.c_int32),
     ]
 
 
@@ -100,6 +137,20 @@ class _OwnedParquetCol:
             self._lib.pq_free_string_col(ptr)
 
 
+class _OwnedBpeJob:
+    """Releases a C-allocated ``BatchJobOut`` once every Arrow foreign buffer referencing it is freed."""
+
+    def __init__(self, lib: ctypes.CDLL, ptr: int):
+        self._lib = lib
+        self._ptr = ptr
+
+    def __del__(self) -> None:
+        ptr = getattr(self, "_ptr", 0)
+        if ptr:
+            self._ptr = 0
+            self._lib.bpe_free_job(ptr)
+
+
 def _configure_library_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
     lib.bpe_create_from_json.restype = ctypes.c_void_p
     lib.bpe_create_from_json.argtypes = [
@@ -117,6 +168,7 @@ def _configure_library_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
     ]
     lib.bpe_destroy.argtypes = [ctypes.c_void_p]
     lib.bpe_set_config.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    lib.bpe_get_vocab_counts.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
     lib.bpe_encode_probe.restype = ctypes.c_int32
     lib.bpe_encode_probe.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, ctypes.c_void_p, ctypes.c_int32]
     lib.bpe_has_empty_or_null.restype = ctypes.c_int32
@@ -147,24 +199,13 @@ def _configure_library_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
         ctypes.c_int32,
         ctypes.c_int,
     ]
+    lib.bpe_compact_unpacked_offsets.argtypes = [ctypes.c_void_p]
+    lib.bpe_get_num_chunks.restype = ctypes.c_int32
+    lib.bpe_get_num_chunks.argtypes = [ctypes.c_void_p]
     lib.bpe_get_unpacked_totals.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
-    lib.bpe_copy_unpacked32.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
-    lib.bpe_copy_unpacked64.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    lib.bpe_get_unpacked_chunk_views.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     lib.bpe_get_packed_totals.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
-    lib.bpe_copy_packed32.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-    ]
-    lib.bpe_copy_packed64.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-    ]
+    lib.bpe_get_packed_chunk_views.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     lib.bpe_pack_filtered_mt.restype = ctypes.c_void_p
     lib.bpe_pack_filtered_mt.argtypes = [
         ctypes.c_void_p,
@@ -176,6 +217,10 @@ def _configure_library_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
         ctypes.c_int32,
         ctypes.c_int,
     ]
+    return lib
+
+
+def _configure_parquet_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
     lib.pq_read_string_col_mt.restype = ctypes.c_void_p
     lib.pq_read_string_col_mt.argtypes = [
         ctypes.c_char_p,
@@ -191,26 +236,104 @@ def _configure_library_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
     return lib
 
 
+def _compile_objects_parallel(
+    compiler: str, sources: tuple[Path, ...], opt_flags: list[str], tmp_dir: str
+) -> tuple[list[str] | None, str]:
+    """Compile native C99 units in parallel into ``tmp_dir`` and return object paths or an error message."""
+    try:
+        usable = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    except OSError:
+        usable = os.cpu_count() or 1
+    workers = max(1, min(len(sources), usable))
+    pairs = [(src, os.path.join(tmp_dir, f"{src.stem}.o")) for src in sources]
+
+    def _compile_one(item: tuple[Path, str]) -> subprocess.CompletedProcess[str]:
+        src, obj = item
+        return subprocess.run(
+            [compiler, *opt_flags, "-fPIC", "-I", str(_NATIVE_DIR), "-c", str(src), "-o", obj],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    if workers == 1:
+        procs = [_compile_one(item) for item in pairs]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            procs = list(pool.map(_compile_one, pairs))
+
+    for proc in procs:
+        if proc.returncode != 0:
+            return None, proc.stderr
+    return [obj for _, obj in pairs], ""
+
+
 def _compile_kernel_sync() -> ctypes.CDLL | None:
-    """Compile the C99 kernel into an ephemeral ``TMPDIR`` file, load it, and unlink immediately."""
+    """Compile the modular BPE C99 units in parallel into an ephemeral ``TMPDIR`` library, load it, and unlink."""
     compiler = shutil.which("gcc") or shutil.which("cc")
-    if compiler is None or not _KERNEL_SOURCE_PATH.is_file():
+    if compiler is None or not _KERNEL_HEADER.is_file() or not all(p.is_file() for p in _BPE_SOURCES):
         return None
     try:
         with tempfile.TemporaryDirectory(prefix="halo-bpe-") as tmp_dir:
+            objs, stderr = _compile_objects_parallel(compiler, _BPE_SOURCES, ["-O2", "-march=native"], tmp_dir)
+            if objs is None:
+                objs, stderr = _compile_objects_parallel(compiler, _BPE_SOURCES, ["-O2"], tmp_dir)
+            if objs is None:
+                logger.warning("Native byte-BPE kernel compilation failed (%s); falling back to HF map.", stderr)
+                return None
             so_path = os.path.join(tmp_dir, "byte_bpe_kernel.so")
+            link = subprocess.run(
+                [compiler, "-shared", "-pthread", *objs, "-o", so_path],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if link.returncode != 0:
+                logger.warning("Native byte-BPE kernel link failed (%s); falling back to HF map.", link.stderr)
+                return None
+            return _configure_library_abi(ctypes.CDLL(so_path))
+    except OSError as exc:
+        logger.warning("Native byte-BPE kernel could not load (%s); falling back to HF map.", exc)
+        return None
+
+
+def _compile_parquet_sync() -> ctypes.CDLL | None:
+    """Compile the standalone Parquet string decoder into an ephemeral ``TMPDIR`` library so it finishes early."""
+    compiler = shutil.which("gcc") or shutil.which("cc")
+    if compiler is None or not _PARQUET_SOURCE.is_file():
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="halo-pq-") as tmp_dir:
+            so_path = os.path.join(tmp_dir, "byte_bpe_parquet.so")
             proc = subprocess.run(
-                [compiler, "-O1", "-shared", "-fPIC", "-pthread", str(_KERNEL_SOURCE_PATH), "-o", so_path],
+                [
+                    compiler,
+                    "-O2",
+                    "-march=native",
+                    "-shared",
+                    "-fPIC",
+                    "-pthread",
+                    str(_PARQUET_SOURCE),
+                    "-o",
+                    so_path,
+                ],
                 capture_output=True,
                 text=True,
                 check=False,
             )
             if proc.returncode != 0:
-                logger.warning("Native byte-BPE kernel compilation failed (%s); falling back to HF map.", proc.stderr)
+                proc = subprocess.run(
+                    [compiler, "-O2", "-shared", "-fPIC", "-pthread", str(_PARQUET_SOURCE), "-o", so_path],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+            if proc.returncode != 0:
+                logger.warning("Native Parquet decoder compilation failed (%s); falling back to PyArrow.", proc.stderr)
                 return None
-            return _configure_library_abi(ctypes.CDLL(so_path))
+            return _configure_parquet_abi(ctypes.CDLL(so_path))
     except OSError as exc:
-        logger.warning("Native byte-BPE kernel could not load (%s); falling back to HF map.", exc)
+        logger.warning("Native Parquet decoder could not load (%s); falling back to PyArrow.", exc)
         return None
 
 
@@ -224,6 +347,115 @@ def _decode_header_field(header_text: str, field: str) -> Any:
         return val
     except json.JSONDecodeError:
         return None
+
+
+def extract_local_added_tokens_decoder(model_dir: str) -> dict[int, AddedToken] | None:
+    """Pre-extract ``added_tokens_decoder`` from a local ``tokenizer.json`` header slice when ``tokenizer_config.json``
+    omits it, letting ``AutoTokenizer.from_pretrained`` skip parsing the full multi-megabyte ``tokenizer.json`` in
+    Python solely to pop ``added_tokens``."""
+    if not model_dir or not os.path.isdir(model_dir):
+        return None
+    cfg_path = os.path.join(model_dir, "tokenizer_config.json")
+    tok_path = os.path.join(model_dir, "tokenizer.json")
+    if not os.path.isfile(cfg_path) or not os.path.isfile(tok_path):
+        return None
+    # Preserve transformers' legacy merge paths if either sidecar file exists.
+    if os.path.isfile(os.path.join(model_dir, "added_tokens.json")) or os.path.isfile(
+        os.path.join(model_dir, "special_tokens_map.json")
+    ):
+        return None
+    try:
+        cfg_bytes = Path(cfg_path).read_bytes()
+        if b'"added_tokens_decoder"' in cfg_bytes:
+            return None
+        # Read only up to "vocab" (typically <256 KiB) rather than decoding a 17+ MiB JSON file in Python.
+        raw_head = bytearray()
+        with open(tok_path, "rb") as handle:
+            while True:
+                chunk = handle.read(1 << 18)
+                if not chunk:
+                    break
+                raw_head.extend(chunk)
+                vpos = raw_head.find(b'"vocab"')
+                if vpos >= 0:
+                    del raw_head[vpos:]
+                    break
+                if len(raw_head) > (8 << 20):
+                    return None
+        header_text = raw_head.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    added_list = _decode_header_field(header_text, "added_tokens")
+    if not isinstance(added_list, list):
+        return None
+    decoder: dict[int, AddedToken] = {}
+    try:
+        for entry in added_list:
+            if not isinstance(entry, dict) or "id" not in entry:
+                return None
+            idx = int(entry["id"])
+            decoder[idx] = AddedToken(**{k: v for k, v in entry.items() if k != "id"})
+    except (TypeError, ValueError):
+        return None
+    return decoder
+
+
+def _resolve_tokenizer_file(tokenizer: PreTrainedTokenizerBase) -> str | None:
+    tok_file = getattr(tokenizer, "init_kwargs", {}).get("tokenizer_file")
+    if not tok_file and getattr(tokenizer, "name_or_path", None):
+        candidate = os.path.join(str(tokenizer.name_or_path), "tokenizer.json")
+        if os.path.isfile(candidate):
+            tok_file = candidate
+    return os.path.abspath(tok_file) if tok_file and os.path.isfile(tok_file) else None
+
+
+def tokenizer_vocab_size(tokenizer: PreTrainedTokenizerBase) -> int:
+    """Exact ``len(tokenizer)`` without Rust ``tokenizers``'s O(|V|) HashMap clone when verified against C-parsed
+    ``tokenizer.json`` counts; falls back to ``len(tokenizer)`` whenever the tokenizer differs or was mutated."""
+    backend = getattr(tokenizer, "backend_tokenizer", None)
+    if backend is None:
+        return len(tokenizer)
+    tok_path = _resolve_tokenizer_file(tokenizer)
+    if tok_path is None:
+        return len(tokenizer)
+    counts = _vocab_counts_by_path.get(tok_path)
+    if counts is None:
+        with _compile_lock:
+            fut = _prefetch_future
+        if fut is not None and fut.done():
+            try:
+                res = fut.result()
+            except Exception:
+                res = None
+            if res is not None and res[0] == tok_path:
+                meta = res[2]
+                counts = (meta["base_vocab_size"], meta["added_count"], meta["total_vocab_size"])
+                _vocab_counts_by_path[tok_path] = counts
+    if counts is not None:
+        exp_base, exp_added, exp_total = counts
+        if (
+            backend.get_vocab_size(with_added_tokens=False) == exp_base
+            and len(backend.get_added_tokens_decoder()) == exp_added
+        ):
+            return exp_total
+    return len(tokenizer)
+
+
+@contextlib.contextmanager
+def parquet_thread_cap(max_threads: int) -> Iterator[None]:
+    """Temporarily cap native Parquet decoding threads on this thread (e.g. while overlapping with tokenizer load)."""
+    prev = getattr(_parquet_thread_local, "cap", None)
+    _parquet_thread_local.cap = max(1, max_threads)
+    try:
+        yield
+    finally:
+        _parquet_thread_local.cap = prev
+
+
+def resolve_parquet_threads(usable_cpus: int, map_num_proc: int) -> int:
+    threads = max(1, min(usable_cpus, map_num_proc))
+    cap = getattr(_parquet_thread_local, "cap", None)
+    return min(threads, cap) if cap is not None else threads
 
 
 def _prefetch_engine_for_file(tok_file: str) -> tuple[str, int, dict[str, Any]] | None:
@@ -270,14 +502,21 @@ def _prefetch_engine_for_file(tok_file: str) -> tuple[str, int, dict[str, Any]] 
     )
     if not engine:
         return None
+    base_v, total_v, parsed_added = ctypes.c_int32(), ctypes.c_int32(), ctypes.c_int32()
+    lib.bpe_get_vocab_counts(engine, ctypes.byref(base_v), ctypes.byref(total_v), ctypes.byref(parsed_added))
+    abs_path = os.path.abspath(tok_file)
     meta = {
         **flags,
         "normalizer": None,
         "pre_tokenizer": pre_state,
         "added_count": added_count,
+        "base_vocab_size": base_v.value,
+        "total_vocab_size": total_v.value,
         "has_normalized_added": False,
     }
-    return os.path.abspath(tok_file), int(engine), meta
+    if parsed_added.value == added_count:
+        _vocab_counts_by_path[abs_path] = (base_v.value, added_count, total_v.value)
+    return abs_path, int(engine), meta
 
 
 def _cleanup_unconsumed_prefetch() -> None:
@@ -299,8 +538,8 @@ atexit.register(_cleanup_unconsumed_prefetch)
 
 
 def start_kernel_compile(model_dir: str | None = None) -> None:
-    """Kick off background C99 kernel compilation and optional BPE engine build to overlap with load stages."""
-    global _compile_future, _prefetch_future
+    """Kick off background C99 kernel/Parquet compilation and optional BPE engine build to overlap with load stages."""
+    global _compile_future, _pq_compile_future, _prefetch_future
     tok_file = os.path.join(model_dir, "tokenizer.json") if model_dir else None
     has_tok = bool(tok_file and os.path.isfile(tok_file))
     with _compile_lock:
@@ -309,6 +548,11 @@ def start_kernel_compile(model_dir: str | None = None) -> None:
             future = pool.submit(_compile_kernel_sync)
             pool.shutdown(wait=False)
             _compile_future = future
+        if not _pq_compile_attempted and _pq_compile_future is None:
+            pq_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            pq_future = pq_pool.submit(_compile_parquet_sync)
+            pq_pool.shutdown(wait=False)
+            _pq_compile_future = pq_future
         if has_tok and _prefetch_future is None:
             ppool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
             _prefetch_future = ppool.submit(_prefetch_engine_for_file, tok_file)
@@ -330,8 +574,25 @@ def _load_compiled_library() -> ctypes.CDLL | None:
         return _compiled_library
 
 
-def _consume_prefetched_engine(lib: ctypes.CDLL, tokenizer: PreTrainedTokenizerBase, backend: Any) -> int | None:
-    """Return a pre-built ``BpeEngine`` if it matches ``tokenizer``'s live state, else release it."""
+def _load_parquet_library() -> ctypes.CDLL | None:
+    global _pq_compiled_library, _pq_compile_attempted, _pq_compile_future
+    with _compile_lock:
+        if _pq_compile_attempted:
+            return _pq_compiled_library
+        future = _pq_compile_future
+    lib = future.result() if future is not None else _compile_parquet_sync()
+    with _compile_lock:
+        if not _pq_compile_attempted:
+            _pq_compiled_library = lib
+            _pq_compile_attempted = True
+            _pq_compile_future = None
+        return _pq_compiled_library
+
+
+def _consume_prefetched_engine(
+    lib: ctypes.CDLL, tokenizer: PreTrainedTokenizerBase, backend: Any
+) -> tuple[int, dict[int, Any]] | None:
+    """Return ``(engine, added_decoder)`` if the pre-built ``BpeEngine`` matches ``tokenizer``'s live state."""
     global _prefetch_future
     with _compile_lock:
         fut = _prefetch_future
@@ -342,12 +603,8 @@ def _consume_prefetched_engine(lib: ctypes.CDLL, tokenizer: PreTrainedTokenizerB
     if res is None:
         return None
     prefetched_path, engine, meta = res
-    tok_file = getattr(tokenizer, "init_kwargs", {}).get("tokenizer_file")
-    if not tok_file and getattr(tokenizer, "name_or_path", None):
-        candidate = os.path.join(str(tokenizer.name_or_path), "tokenizer.json")
-        if os.path.isfile(candidate):
-            tok_file = candidate
-    if not tok_file or os.path.abspath(tok_file) != prefetched_path:
+    tok_file = _resolve_tokenizer_file(tokenizer)
+    if not tok_file or tok_file != prefetched_path:
         lib.bpe_destroy(engine)
         return None
     if backend.normalizer is not None:
@@ -361,7 +618,7 @@ def _consume_prefetched_engine(lib: ctypes.CDLL, tokenizer: PreTrainedTokenizerB
     if len(added_decoder) != meta["added_count"] or any(tok.normalized for tok in added_decoder.values()):
         lib.bpe_destroy(engine)
         return None
-    return engine
+    return engine, added_decoder
 
 
 def read_parquet_fast(file_path: str, num_threads: int) -> pa.Table | None:
@@ -398,7 +655,7 @@ def read_parquet_fast(file_path: str, num_threads: int) -> pa.Table | None:
             if rg.column(ci).compression not in ("SNAPPY", "UNCOMPRESSED"):
                 return None
 
-    lib = _load_compiled_library()
+    lib = _load_parquet_library()
     if lib is None:
         return None
 
@@ -468,30 +725,23 @@ def _parse_model_header(header_slice: bytes) -> dict[str, bool]:
     }
 
 
-def _resolve_tokenizer_json_bytes(tokenizer: PreTrainedTokenizerBase, backend: Any) -> tuple[bytes, dict[str, Any]]:
-    """Raw JSON bytes of ``backend`` plus its lightweight metadata (normalizer, pre_tokenizer, model header)."""
-    # Reading the page-cached local tokenizer.json skips Rust's 95 ms JSON re-serialization when unmodified.
-    tok_file = getattr(tokenizer, "init_kwargs", {}).get("tokenizer_file")
-    if not tok_file and getattr(tokenizer, "name_or_path", None):
-        candidate = os.path.join(str(tokenizer.name_or_path), "tokenizer.json")
-        if os.path.isfile(candidate):
-            tok_file = candidate
-
+def _resolve_tokenizer_json_bytes(
+    tokenizer: PreTrainedTokenizerBase, backend: Any
+) -> tuple[bytes, dict[str, Any], dict[int, Any]]:
+    """Raw JSON bytes of ``backend``, its lightweight metadata, and live ``added_tokens_decoder``."""
+    tok_file = _resolve_tokenizer_file(tokenizer)
     norm_state = json.loads(backend.normalizer.__getstate__()) if backend.normalizer is not None else None
     pre_state = json.loads(backend.pre_tokenizer.__getstate__()) if backend.pre_tokenizer is not None else None
     added_decoder = backend.get_added_tokens_decoder()
     meta: dict[str, Any] = {
         "normalizer": norm_state,
         "pre_tokenizer": pre_state,
-        "vocab_size_base": backend.get_vocab_size(with_added_tokens=False),
-        "vocab_size_total": backend.get_vocab_size(with_added_tokens=True),
         "added_count": len(added_decoder),
         "has_normalized_added": any(tok.normalized for tok in added_decoder.values()),
     }
 
-    if tok_file and os.path.isfile(tok_file):
+    if tok_file:
         raw = Path(tok_file).read_bytes()
-        # Inspect only the section before "vocab" (holding added_tokens and model header) to match live state.
         head_idx = raw.find(b'"vocab"')
         if head_idx > 0:
             header_slice = raw[:head_idx]
@@ -502,24 +752,34 @@ def _resolve_tokenizer_json_bytes(tokenizer: PreTrainedTokenizerBase, backend: A
             )
             if added_matches:
                 meta.update(_parse_model_header(header_slice))
-                return raw, meta
+                return raw, meta, added_decoder
 
     raw = backend.to_str().encode("utf-8")
     head_idx = raw.find(b'"vocab"')
     header_slice = raw[:head_idx] if head_idx > 0 else raw
     meta.update(_parse_model_header(header_slice))
-    return raw, meta
+    return raw, meta, added_decoder
 
 
 def _verify_engine_probes(
-    lib: ctypes.CDLL, engine: int, backend: Any, config: PreprocessingConfig, eos_id: int | None
+    lib: ctypes.CDLL,
+    engine: int,
+    backend: Any,
+    config: PreprocessingConfig,
+    eos_id: int | None,
+    added_decoder: dict[int, Any],
 ) -> bool:
-    """Confirm bit-exact parity against ``backend`` on diverse ASCII, contraction, and Unicode 16.0 probes."""
+    """Confirm bit-exact parity against ``backend`` on ASCII, contractions, Unicode 16.0, and added-token probes."""
     add_eos = config.append_eos and eos_id is not None
     truncate = not config.pack_sequences
     cap = config.max_length - 1 if (truncate and add_eos) else config.max_length
+    probes: list[str] = [*_PROBE_STRINGS, unicode_canary_text()]
+    if added_decoder:
+        sample_tok = next((t.content for t in added_decoder.values() if t.content), "")
+        if sample_tok:
+            probes.append(f"prefix {sample_tok}middle{sample_tok}{sample_tok} suffix")
     out_buf = np.empty(4096, dtype=np.int32)
-    for text in (*_PROBE_STRINGS, unicode_canary_text()):
+    for text in probes:
         encoded = text.encode("utf-8")
         got_len = lib.bpe_encode_probe(engine, encoded, len(encoded), out_buf.ctypes.data, len(out_buf))
         if got_len == -2:
@@ -573,7 +833,7 @@ def _encode_fallbacks_hf(
     do_pack: bool,
     pack_split: bool,
 ) -> None:
-    """Resolve the rare rows containing added tokens through HF's backend tokenizer for 100% parity."""
+    """Resolve rows needing HF fallback (e.g. non-simple added tokens with lstrip/rstrip/single_word)."""
     add_eos = append_eos and eos_id is not None
     cap = max_length - 1 if (truncate and add_eos) else max_length
     idx_buf = np.empty(chunk_rows, dtype=np.int32)
@@ -613,61 +873,117 @@ def _encode_fallbacks_hf(
         )
 
 
-def _assemble_packed_table(lib: ctypes.CDLL, job: int) -> pa.Table:
-    tot_rows, tot_toks, tot_seqs = ctypes.c_int64(), ctypes.c_int64(), ctypes.c_int64()
-    lib.bpe_get_packed_totals(job, ctypes.byref(tot_rows), ctypes.byref(tot_toks), ctypes.byref(tot_seqs))
-    n_rows, n_toks, n_seqs = tot_rows.value, tot_toks.value, tot_seqs.value
-    dst_vals = np.empty(n_toks, dtype=np.int32)
-    dst_sl_vals = np.empty(n_seqs, dtype=np.int32)
-    if n_toks <= _INT32_OFFSET_CAP and n_seqs <= _INT32_OFFSET_CAP:
-        dst_offs = np.empty(n_rows + 1, dtype=np.int32)
-        dst_sl_offs = np.empty(n_rows + 1, dtype=np.int32)
-        lib.bpe_copy_packed32(
-            job, dst_vals.ctypes.data, dst_offs.ctypes.data, dst_sl_vals.ctypes.data, dst_sl_offs.ctypes.data
+def _assemble_packed_table_zerocopy(lib: ctypes.CDLL, job: int) -> pa.Table:
+    """Expose worker-allocated packed chunks directly as a zero-copy chunked Arrow table owned by ``_OwnedBpeJob``."""
+    holder = _OwnedBpeJob(lib, job)
+    num_chunks = lib.bpe_get_num_chunks(job)
+    list_i32 = pa.list_(pa.int32())
+    if num_chunks <= 0:
+        empty = pa.array([], type=list_i32)
+        return pa.table({"input_ids": empty, "seq_lengths": empty})
+    views = (_BpePackedChunkView * num_chunks)()
+    lib.bpe_get_packed_chunk_views(job, views)
+    empty_i32 = pa.array([], type=pa.int32())
+    ids_chunks: list[pa.Array] = []
+    sl_chunks: list[pa.Array] = []
+    for cid in range(num_chunks):
+        v = views[cid]
+        if v.num_rows <= 0:
+            continue
+        offs_buf = pa.foreign_buffer(v.offsets, (v.num_rows + 1) * 4, base=holder)
+        vals_arr = (
+            pa.Array.from_buffers(
+                pa.int32(), v.total_tokens, [None, pa.foreign_buffer(v.values, v.total_tokens * 4, base=holder)]
+            )
+            if v.total_tokens > 0
+            else empty_i32
         )
-        ids_arr = pa.ListArray.from_arrays(pa.array(dst_offs, type=pa.int32()), pa.array(dst_vals, type=pa.int32()))
-        sl_arr = pa.ListArray.from_arrays(
-            pa.array(dst_sl_offs, type=pa.int32()), pa.array(dst_sl_vals, type=pa.int32())
+        ids_chunks.append(pa.Array.from_buffers(list_i32, v.num_rows, [None, offs_buf], children=[vals_arr]))
+
+        sl_offs_buf = pa.foreign_buffer(v.seq_len_offsets, (v.num_rows + 1) * 4, base=holder)
+        sl_vals_arr = (
+            pa.Array.from_buffers(
+                pa.int32(),
+                v.total_seqs,
+                [None, pa.foreign_buffer(v.seq_len_values, v.total_seqs * 4, base=holder)],
+            )
+            if v.total_seqs > 0
+            else empty_i32
         )
-    else:
-        dst_offs = np.empty(n_rows + 1, dtype=np.int64)
-        dst_sl_offs = np.empty(n_rows + 1, dtype=np.int64)
-        lib.bpe_copy_packed64(
-            job, dst_vals.ctypes.data, dst_offs.ctypes.data, dst_sl_vals.ctypes.data, dst_sl_offs.ctypes.data
-        )
-        ids_arr = pa.LargeListArray.from_arrays(
-            pa.array(dst_offs, type=pa.int64()), pa.array(dst_vals, type=pa.int32())
-        )
-        sl_arr = pa.LargeListArray.from_arrays(
-            pa.array(dst_sl_offs, type=pa.int64()), pa.array(dst_sl_vals, type=pa.int32())
-        )
-    return pa.table({"input_ids": ids_arr, "seq_lengths": sl_arr})
+        sl_chunks.append(pa.Array.from_buffers(list_i32, v.num_rows, [None, sl_offs_buf], children=[sl_vals_arr]))
+
+    if not ids_chunks:
+        empty = pa.array([], type=list_i32)
+        return pa.table({"input_ids": empty, "seq_lengths": empty})
+    return pa.table(
+        {
+            "input_ids": pa.chunked_array(ids_chunks, type=list_i32),
+            "seq_lengths": pa.chunked_array(sl_chunks, type=list_i32),
+        }
+    )
 
 
-def _assemble_unpacked_table(lib: ctypes.CDLL, job: int, include_attention_mask: bool) -> tuple[pa.Table, int]:
-    tot_rows, tot_toks = ctypes.c_int64(), ctypes.c_int64()
-    lib.bpe_get_unpacked_totals(job, ctypes.byref(tot_rows), ctypes.byref(tot_toks))
-    n_rows, n_toks = tot_rows.value, tot_toks.value
-    dst_vals = np.empty(n_toks, dtype=np.int32)
-    if n_toks <= _INT32_OFFSET_CAP:
-        dst_offs = np.empty(n_rows + 1, dtype=np.int32)
-        lib.bpe_copy_unpacked32(job, dst_vals.ctypes.data, dst_offs.ctypes.data)
-        offs_pa = pa.array(dst_offs, type=pa.int32())
-        ids_arr = pa.ListArray.from_arrays(offs_pa, pa.array(dst_vals, type=pa.int32()))
-        columns: dict[str, pa.Array] = {"input_ids": ids_arr}
+def _assemble_unpacked_table_zerocopy(
+    lib: ctypes.CDLL, job: int, include_attention_mask: bool
+) -> tuple[pa.Table, int]:
+    """Expose worker-allocated unpacked chunks directly as a zero-copy chunked Arrow table with a shared mask slab."""
+    holder = _OwnedBpeJob(lib, job)
+    lib.bpe_compact_unpacked_offsets(job)
+    num_chunks = lib.bpe_get_num_chunks(job)
+    list_i32 = pa.list_(pa.int32())
+    if num_chunks <= 0:
+        cols: dict[str, Any] = {"input_ids": pa.array([], type=list_i32)}
         if include_attention_mask:
-            ones = np.ones(n_toks, dtype=np.int32)
-            columns["attention_mask"] = pa.ListArray.from_arrays(offs_pa, pa.array(ones, type=pa.int32()))
-    else:
-        dst_offs = np.empty(n_rows + 1, dtype=np.int64)
-        lib.bpe_copy_unpacked64(job, dst_vals.ctypes.data, dst_offs.ctypes.data)
-        offs_pa = pa.array(dst_offs, type=pa.int64())
-        ids_arr = pa.LargeListArray.from_arrays(offs_pa, pa.array(dst_vals, type=pa.int32()))
-        columns = {"input_ids": ids_arr}
+            cols["attention_mask"] = pa.array([], type=list_i32)
+        return pa.table(cols), 0
+
+    views = (_BpeUnpackedChunkView * num_chunks)()
+    lib.bpe_get_unpacked_chunk_views(job, views)
+    valid_rows = 0
+    max_chunk_tokens = 0
+    for cid in range(num_chunks):
+        v = views[cid]
+        if v.num_rows > 0:
+            valid_rows += v.num_rows
+            if v.total_tokens > max_chunk_tokens:
+                max_chunk_tokens = v.total_tokens
+
+    if valid_rows == 0:
+        cols = {"input_ids": pa.array([], type=list_i32)}
         if include_attention_mask:
-            ones = np.ones(n_toks, dtype=np.int32)
-            columns["attention_mask"] = pa.LargeListArray.from_arrays(offs_pa, pa.array(ones, type=pa.int32()))
-    return pa.table(columns), n_rows
+            cols["attention_mask"] = pa.array([], type=list_i32)
+        return pa.table(cols), 0
+
+    empty_i32 = pa.array([], type=pa.int32())
+    # One shared ones slab (size = largest chunk, ~1-4 MiB) sliced zero-copy across all chunks avoids a 400+ MiB fill.
+    shared_ones = (
+        pa.array(np.ones(max_chunk_tokens, dtype=np.int32), type=pa.int32())
+        if (include_attention_mask and max_chunk_tokens > 0)
+        else empty_i32
+    )
+    ids_chunks: list[pa.Array] = []
+    mask_chunks: list[pa.Array] = []
+    for cid in range(num_chunks):
+        v = views[cid]
+        if v.num_rows <= 0:
+            continue
+        offs_buf = pa.foreign_buffer(v.offsets, (v.num_rows + 1) * 4, base=holder)
+        vals_arr = (
+            pa.Array.from_buffers(
+                pa.int32(), v.total_tokens, [None, pa.foreign_buffer(v.values, v.total_tokens * 4, base=holder)]
+            )
+            if v.total_tokens > 0
+            else empty_i32
+        )
+        ids_chunks.append(pa.Array.from_buffers(list_i32, v.num_rows, [None, offs_buf], children=[vals_arr]))
+        if include_attention_mask:
+            mask_vals = shared_ones.slice(0, v.total_tokens) if v.total_tokens > 0 else empty_i32
+            mask_chunks.append(pa.Array.from_buffers(list_i32, v.num_rows, [None, offs_buf], children=[mask_vals]))
+
+    columns: dict[str, Any] = {"input_ids": pa.chunked_array(ids_chunks, type=list_i32)}
+    if include_attention_mask:
+        columns["attention_mask"] = pa.chunked_array(mask_chunks, type=list_i32)
+    return pa.table(columns), valid_rows
 
 
 def encode_text_dataset(
@@ -709,11 +1025,12 @@ def encode_text_dataset(
 
     eos_id = tokenizer.eos_token_id if tokenizer.eos_token_id is not None else -1
     truncate = not config.pack_sequences
-    engine = _consume_prefetched_engine(lib, tokenizer, backend)
-    if engine is not None:
+    prefetched = _consume_prefetched_engine(lib, tokenizer, backend)
+    if prefetched is not None:
+        engine, added_decoder = prefetched
         lib.bpe_set_config(engine, eos_id, 1 if config.append_eos else 0, config.max_length, 1 if truncate else 0)
     else:
-        json_bytes, meta = _resolve_tokenizer_json_bytes(tokenizer, backend)
+        json_bytes, meta, added_decoder = _resolve_tokenizer_json_bytes(tokenizer, backend)
         if (
             meta["normalizer"] is not None
             or not meta["model_bpe"]
@@ -746,7 +1063,7 @@ def encode_text_dataset(
             return None
 
     try:
-        if not _verify_engine_probes(lib, engine, backend, config, tokenizer.eos_token_id):
+        if not _verify_engine_probes(lib, engine, backend, config, tokenizer.eos_token_id, added_decoder):
             return None
 
         original_len = len(dataset)
@@ -763,13 +1080,14 @@ def encode_text_dataset(
             pack_split = pack_strategy == "bfd_split"
             # Fuse BFD packing inside worker threads when no empty rows shift 1000-row batch boundaries.
             fuse_in_workers = pack_strategy is not None and not has_empty
-            num_chunks = (total_rows + _PACK_BATCH_ROWS - 1) // _PACK_BATCH_ROWS
+            chunk_rows = _PACK_BATCH_ROWS if pack_strategy is not None else _UNPACKED_CHUNK_ROWS
+            num_chunks = (total_rows + chunk_rows - 1) // chunk_rows
             job = lib.bpe_run_mt(
                 engine,
                 descs,
                 len(descs),
                 total_rows,
-                _PACK_BATCH_ROWS,
+                chunk_rows,
                 num_threads,
                 1 if fuse_in_workers else 0,
                 config.max_length,
@@ -780,7 +1098,7 @@ def encode_text_dataset(
                     lib,
                     job,
                     num_chunks,
-                    _PACK_BATCH_ROWS,
+                    chunk_rows,
                     arrow_col,
                     backend,
                     tokenizer.eos_token_id,
@@ -791,11 +1109,13 @@ def encode_text_dataset(
                     pack_split,
                 )
                 if fuse_in_workers:
-                    table = _assemble_packed_table(lib, job)
+                    owned_job, job = job, 0
+                    table = _assemble_packed_table_zerocopy(lib, owned_job)
                     valid_rows = total_rows
                 else:
-                    unpacked_tbl, valid_rows = _assemble_unpacked_table(
-                        lib, job, include_attention_mask=(pack_strategy is None)
+                    owned_job, job = job, 0
+                    unpacked_tbl, valid_rows = _assemble_unpacked_table_zerocopy(
+                        lib, owned_job, include_attention_mask=(pack_strategy is None)
                     )
                     if original_len > 0 and valid_rows == 0:
                         raise ValueError(
@@ -820,14 +1140,12 @@ def encode_text_dataset(
                             config.max_length,
                             1 if pack_split else 0,
                         )
-                        try:
-                            table = _assemble_packed_table(lib, pack_job)
-                        finally:
-                            lib.bpe_free_job(pack_job)
+                        table = _assemble_packed_table_zerocopy(lib, pack_job)
                     else:
                         table = unpacked_tbl
             finally:
-                lib.bpe_free_job(job)
+                if job:
+                    lib.bpe_free_job(job)
 
             report_rejected_rows(
                 original_len, valid_rows, f"tokenization of '{split_name}' (rows over max_length={config.max_length})"

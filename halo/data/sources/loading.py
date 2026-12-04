@@ -11,7 +11,7 @@ from datasets import Dataset, DatasetDict, concatenate_datasets, load_dataset, l
 
 from halo.data.pipeline.coordinated_map import datasets_cache_dir, resolve_map_num_proc, run_load_rank_first
 from halo.data.pipeline.map_cache_key import stamp_cache_key
-from halo.data.preprocessed.byte_bpe import read_parquet_fast
+from halo.data.preprocessed.byte_bpe import read_parquet_fast, resolve_parquet_threads
 from halo.data.preprocessed.metadata import is_preprocessed_dataset, load_preprocessed_metadata
 from halo.data.preprocessed.shard_index import SHARD_INDEX_FILE
 from halo.data.render_columns import (
@@ -78,7 +78,7 @@ def _load_local_parquet(key: str) -> DatasetDict:
             h.update(handle.read(_PARQUET_FINGERPRINT_SAMPLE_BYTES))
     table = None
     if stat.st_size >= _PARQUET_FAST_MIN_BYTES:
-        parquet_threads = max(1, min(available_cpu_count(), resolve_map_num_proc(None)))
+        parquet_threads = resolve_parquet_threads(available_cpu_count(), resolve_map_num_proc(None))
         table = read_parquet_fast(key, parquet_threads)
     if table is None:
         table = pq.read_table(key)

@@ -1,6 +1,7 @@
 """The offline preparation tool's run around the bake, behind ``scripts/before_training/prepare_dataset.py``:
 arguments, input, staging and the publish to a local path, S3 or the Hub."""
 
+import concurrent.futures
 import contextlib
 import hashlib
 import logging
@@ -20,7 +21,12 @@ from halo.checkpoint.atomic import DISPLACED_SUFFIX, clear_staging_path
 from halo.data.collators.collator_rules import reject_unpackable_family
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS
 from halo.data.pipeline.coordinated_map import dataset_num_proc_override, ensure_cache_dir, scratch_dataset_maps
-from halo.data.preprocessed.byte_bpe import start_kernel_compile
+from halo.data.preprocessed.byte_bpe import (
+    extract_local_added_tokens_decoder,
+    parquet_thread_cap,
+    start_kernel_compile,
+    tokenizer_vocab_size,
+)
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.preparation import preprocess_dataset
 from halo.data.render_columns import reject_missing_render_column
@@ -86,10 +92,17 @@ def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
     logger.info(f"Loading tokenizer from {config.model_name_or_path}")
     if config.mode == "text" and config.tokenizer_backend == "hf":
         start_kernel_compile(model_dir=config.model_name_or_path)
-    tokenizer = AutoTokenizer.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+    extra_kwargs = {}
+    if not config.trust_remote_code:
+        added_decoder = extract_local_added_tokens_decoder(config.model_name_or_path)
+        if added_decoder is not None:
+            extra_kwargs["added_tokens_decoder"] = added_decoder
+    tokenizer = AutoTokenizer.from_pretrained(
+        config.model_name_or_path, trust_remote_code=config.trust_remote_code, **extra_kwargs
+    )
     apply_tokenizer_overrides(tokenizer, config)
 
-    logger.info(f"Tokenizer vocab size: {len(tokenizer)}")
+    logger.info(f"Tokenizer vocab size: {tokenizer_vocab_size(tokenizer)}")
     logger.info(f"Pad token: {tokenizer.pad_token}")
     logger.info(f"EOS token: {tokenizer.eos_token}")
 
@@ -347,8 +360,32 @@ def run_dataset_preparation(args: PrepareDatasetArguments, config: Preprocessing
             staged = stage_local_output(destination, args.overwrite)
         else:
             staged = stage_remote_output(output_type, output_key, scratch, args)
-        tokenizer_or_processor = load_vlm_processor(config) if config.is_vlm else load_tokenizer(config)
-        dataset = load_input_dataset(args)
+        if (
+            not config.is_vlm
+            and config.mode == "text"
+            and config.tokenizer_backend == "hf"
+            and os.path.isdir(config.model_name_or_path)
+            and os.path.isfile(args.input)
+            and args.input.endswith(".parquet")
+        ):
+            start_kernel_compile(model_dir=config.model_name_or_path)
+
+            def _load_overlapped_input() -> DatasetDict:
+                with parquet_thread_cap(8):
+                    return load_input_dataset(args)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as io_pool:
+                dataset_future = io_pool.submit(_load_overlapped_input)
+                try:
+                    tokenizer_or_processor = load_tokenizer(config)
+                except BaseException:
+                    with contextlib.suppress(BaseException):
+                        dataset_future.result()
+                    raise
+                dataset = dataset_future.result()
+        else:
+            tokenizer_or_processor = load_vlm_processor(config) if config.is_vlm else load_tokenizer(config)
+            dataset = load_input_dataset(args)
         require_declared_columns(dataset, config, args.input)
         try:
             bake(dataset, tokenizer_or_processor, config, staged, scratch)

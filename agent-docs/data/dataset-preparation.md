@@ -281,12 +281,15 @@ packs whole batches and the artifact holds the same rows at any worker count. Pa
 holds `input_ids` and `seq_lengths` alone, about 4 bytes per token.
 
 Under `--mode text --tokenizer_backend hf`, byte-level BPE tokenizers with a supported regex pre-tokenizer (Tekken,
-o200k, cl100k, Qwen, or whole-string ByteLevel) and no normalizer route through a native C99 pthread encoder
-(`halo/data/preprocessed/byte_bpe.py`, `byte_bpe_tables.py`, `byte_bpe_kernel.c`) that verifies parity against the
-loaded HF tokenizer on startup probes, falls back to the HF backend on documents containing added tokens, and fuses
-exact TRL `bfd`/`bfd_split` packing inside the same worker pass when the split holds no empty rows. Local `.parquet`
-inputs under 2 GiB bypass the intermediate Arrow cache copy (`halo/data/sources/loading.py`) and decode flat
-Snappy/uncompressed string pages in parallel directly into Arrow buffers. Unsupported tokenizers, column layouts, or
+o200k, cl100k, Qwen, or whole-string ByteLevel) and no normalizer route through a modular C99 pthread encoder
+(`halo/data/preprocessed/byte_bpe.py`, `byte_bpe_tables.py`, `byte_bpe_common.h`, `byte_bpe_json.c`,
+`byte_bpe_encode.c`, `byte_bpe_pack.c`, `byte_bpe_parquet.c`) compiled in parallel into an ephemeral temp directory.
+It verifies parity against the loaded HF tokenizer on startup probes, handles simple added tokens with exact
+LeftmostLongest splitting (falling back to HF on stripped/single-word added tokens), fuses exact TRL `bfd`/`bfd_split`
+packing inside worker threads when the split holds no empty rows, and exposes worker buffers directly as zero-copy
+chunked Arrow tables. Local `.parquet` inputs under 2 GiB bypass the intermediate Arrow cache copy
+(`halo/data/sources/loading.py`) and decode flat Snappy/uncompressed string pages in parallel directly into Arrow
+buffers, overlapping with tokenizer load during local text bakes. Unsupported tokenizers, column layouts, or
 environments without a C compiler fall back transparently to the standard `datasets.map` / PyArrow paths.
 
 Hub and S3 `--overwrite` both delete the marker first and re-upload it after the payload, so an

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import gc
+import json
 import random
 import shutil
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from datasets import Dataset
+from datasets import Dataset, load_from_disk
 from tokenizers import AddedToken, Regex, Tokenizer, decoders, models, normalizers, pre_tokenizers, trainers
 from transformers import PreTrainedTokenizerFast
 
@@ -297,11 +300,17 @@ def test_missing_compiler_falls_back_cleanly(tmp_path, monkeypatch):
     saved_lib = byte_bpe._compiled_library
     saved_attempted = byte_bpe._compile_attempted
     saved_future = byte_bpe._compile_future
+    saved_pq_lib = byte_bpe._pq_compiled_library
+    saved_pq_attempted = byte_bpe._pq_compile_attempted
+    saved_pq_future = byte_bpe._pq_compile_future
     saved_prefetch = byte_bpe._prefetch_future
     try:
         byte_bpe._compiled_library = None
         byte_bpe._compile_attempted = False
         byte_bpe._compile_future = None
+        byte_bpe._pq_compiled_library = None
+        byte_bpe._pq_compile_attempted = False
+        byte_bpe._pq_compile_future = None
         byte_bpe._prefetch_future = None
         monkeypatch.setattr(shutil, "which", lambda _name: None)
 
@@ -315,6 +324,9 @@ def test_missing_compiler_falls_back_cleanly(tmp_path, monkeypatch):
         byte_bpe._compiled_library = saved_lib
         byte_bpe._compile_attempted = saved_attempted
         byte_bpe._compile_future = saved_future
+        byte_bpe._pq_compiled_library = saved_pq_lib
+        byte_bpe._pq_compile_attempted = saved_pq_attempted
+        byte_bpe._pq_compile_future = saved_pq_future
         byte_bpe._prefetch_future = saved_prefetch
 
 
@@ -454,6 +466,151 @@ def test_multibyte_utf8_nul_and_edge_strings_match_hf(tmp_path, monkeypatch, fam
     ref = _reference_tokenize(monkeypatch, ds, tok, cfg)
     assert fast["input_ids"] == ref["input_ids"]
     assert fast["attention_mask"] == ref["attention_mask"]
+
+
+def test_simple_added_tokens_leftmost_longest_and_non_simple_fallback(tmp_path, monkeypatch):
+    """Overlapping simple added tokens match HF LeftmostLongest in C; lstrip/single_word tokens fall back cleanly."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    backend = Tokenizer(models.BPE(ignore_merges=False))
+    backend.pre_tokenizer = _build_pre_tokenizer("tekken")
+    backend.decoder = decoders.ByteLevel()
+    backend.train_from_iterator(
+        CORPUS_CORNER_CASES,
+        trainers.BpeTrainer(
+            vocab_size=360,
+            special_tokens=[EOS, "<pad>", "<x>", "<x><y>", "[A]", "[A][B]"],
+            initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+        ),
+    )
+    tok_dir = tmp_path / "tok-overlap"
+    PreTrainedTokenizerFast(tokenizer_object=backend, eos_token=EOS, pad_token="<pad>").save_pretrained(tok_dir)
+    tok = PreTrainedTokenizerFast.from_pretrained(tok_dir)
+
+    docs = [
+        "alpha <x><y> beta <x> gamma [A][B][A] delta",
+        "<x><y><x>[A][B]<|endoftext|>",
+        "no special tokens at all here 12345",
+        "[A][B] " * 25,
+    ] * 10
+    ds = Dataset.from_dict({"text": docs})
+    for pack_strategy in (None, "bfd", "bfd_split"):
+        cfg = PreprocessingConfig(
+            model_name_or_path=str(tok_dir),
+            mode="text",
+            max_length=32,
+            pack_sequences=(pack_strategy is not None),
+            packing_strategy=pack_strategy or "bfd",
+            num_proc=2,
+        )
+        fast = byte_bpe.encode_text_dataset(ds, tok, cfg, "train", pack_strategy=pack_strategy)
+        assert fast is not None
+        if pack_strategy is None:
+            ref = _reference_tokenize(monkeypatch, ds, tok, cfg)
+            assert fast["input_ids"] == ref["input_ids"]
+            assert fast["attention_mask"] == ref["attention_mask"]
+        else:
+            ref_tok = _reference_tokenize(monkeypatch, ds, tok, cfg)
+            ref_pack = coordinated_pack(
+                ref_tok, seq_length=cfg.max_length, strategy=pack_strategy, split="train", num_proc=1
+            )
+            assert fast["input_ids"] == ref_pack["input_ids"]
+            assert fast["seq_lengths"] == ref_pack["seq_lengths"]
+
+    # Adding a token with lstrip=True disables in-worker splitting and routes matching rows through HF fallback.
+    tok.backend_tokenizer.add_tokens([AddedToken("<ls>", lstrip=True, normalized=False)])
+    ds_ls = Dataset.from_dict({"text": ["hello   <ls> world", "plain row"]})
+    cfg_ls = PreprocessingConfig(
+        model_name_or_path=str(tok_dir), mode="text", max_length=64, pack_sequences=False, num_proc=2
+    )
+    fast_ls = byte_bpe.encode_text_dataset(ds_ls, tok, cfg_ls, "train", pack_strategy=None)
+    assert fast_ls is not None
+    ref_ls = _reference_tokenize(monkeypatch, ds_ls, tok, cfg_ls)
+    assert fast_ls["input_ids"] == ref_ls["input_ids"]
+
+
+def test_extract_local_added_tokens_decoder_and_vocab_size_mutation(tmp_path):
+    """Header pre-extraction handles omitted/present configs and sidecar guards; vocab_size tracks live mutations."""
+    tok = _make_bpe_tokenizer(tmp_path, "tekken", ignore_merges=True)
+    tok_dir = Path(tok.name_or_path)
+    cfg_path = tok_dir / "tokenizer_config.json"
+    cfg_json = json.loads(cfg_path.read_text())
+
+    # Without added_tokens_decoder in tokenizer_config.json -> extracts exact AddedTokens from tokenizer.json header.
+    cfg_json.pop("added_tokens_decoder", None)
+    cfg_path.write_text(json.dumps(cfg_json))
+    extracted = byte_bpe.extract_local_added_tokens_decoder(str(tok_dir))
+    assert extracted is not None
+    assert extracted == tok.added_tokens_decoder
+
+    # When tokenizer_config.json already specifies added_tokens_decoder -> declines header pre-extraction.
+    cfg_path.write_text(json.dumps({**cfg_json, "added_tokens_decoder": {}}))
+    assert byte_bpe.extract_local_added_tokens_decoder(str(tok_dir)) is None
+    cfg_path.write_text(json.dumps(cfg_json))
+
+    # Presence of legacy added_tokens.json declines header pre-extraction to preserve transformers' merge order.
+    sidecar = tok_dir / "added_tokens.json"
+    sidecar.write_text("{}")
+    assert byte_bpe.extract_local_added_tokens_decoder(str(tok_dir)) is None
+    sidecar.unlink()
+
+    # Prefetch populates exact vocab counts; mutating the tokenizer afterward must reflect the new len().
+    byte_bpe.start_kernel_compile(model_dir=str(tok_dir))
+    res = byte_bpe._prefetch_engine_for_file(str(tok_dir / "tokenizer.json"))
+    assert res is not None
+    lib = byte_bpe._load_compiled_library()
+    assert lib is not None
+    lib.bpe_destroy(res[1])
+    assert byte_bpe.tokenizer_vocab_size(tok) == len(tok)
+    tok.add_special_tokens({"additional_special_tokens": ["<brand_new_tok>"]})
+    assert byte_bpe.tokenizer_vocab_size(tok) == len(tok)
+
+
+def test_zerocopy_chunked_arrow_survives_gc_and_disk_roundtrip(tmp_path, monkeypatch):
+    """Zero-copy chunked Arrow tables hold C memory alive past GC and round-trip identically via save_to_disk."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    tok = _make_bpe_tokenizer(tmp_path, "tekken", ignore_merges=True)
+    docs = [f"document {i} with tokens alpha beta gamma {i * 7}" for i in range(600)]
+    docs[10] = ""
+    docs[300] = None
+    ds = Dataset.from_dict({"text": docs})
+
+    cfg_unpk = PreprocessingConfig(
+        model_name_or_path=str(tok.name_or_path), mode="text", max_length=64, pack_sequences=False, num_proc=2
+    )
+    unpk = byte_bpe.encode_text_dataset(ds, tok, cfg_unpk, "train", pack_strategy=None)
+    assert unpk is not None and len(unpk.data.column("input_ids").chunks) >= 2
+    gc.collect()
+    unpk_dir = tmp_path / "unpk"
+    unpk.save_to_disk(str(unpk_dir))
+    reloaded_unpk = load_from_disk(str(unpk_dir))
+    ref_unpk = _reference_tokenize(monkeypatch, ds, tok, cfg_unpk)
+    assert reloaded_unpk["input_ids"] == ref_unpk["input_ids"]
+    assert reloaded_unpk["attention_mask"] == ref_unpk["attention_mask"]
+
+    ds_nonempty = Dataset.from_dict({"text": [d for d in docs if d]})
+    cfg_pk = PreprocessingConfig(
+        model_name_or_path=str(tok.name_or_path),
+        mode="text",
+        max_length=48,
+        pack_sequences=True,
+        packing_strategy="bfd",
+        num_proc=2,
+    )
+    pk = byte_bpe.encode_text_dataset(ds_nonempty, tok, cfg_pk, "train", pack_strategy="bfd")
+    assert pk is not None
+    gc.collect()
+    pk_dir = tmp_path / "pk"
+    pk.save_to_disk(str(pk_dir))
+    reloaded_pk = load_from_disk(str(pk_dir))
+    ref_pk = coordinated_pack(
+        _reference_tokenize(monkeypatch, ds_nonempty, tok, cfg_pk),
+        seq_length=48,
+        strategy="bfd",
+        split="train",
+        num_proc=1,
+    )
+    assert reloaded_pk["input_ids"] == ref_pk["input_ids"]
+    assert reloaded_pk["seq_lengths"] == ref_pk["seq_lengths"]
 
 
 if __name__ == "__main__":
