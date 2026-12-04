@@ -495,22 +495,23 @@ def test_one_warmup_serves_every_later_call():
     warm_flex_sliding_kernels(model, dtype=torch.bfloat16)
     heads, kv_heads, dim = 4, 2, 64
     # (packed documents per row, rows, trainable inputs: "qkv", "q", "" under grad mode or None under no_grad, autocast
-    # on)
+    # on, pad last row)
     cases = [
-        ([100], 1, "qkv", False),
-        ([64, 64], 1, "qkv", False),
-        ([200], 1, "qkv", False),
-        ([256], 1, "qkv", False),
-        ([257], 2, "qkv", False),
-        ([40, 20, 70], 3, "qkv", False),
-        ([300], 1, "q", False),
-        ([300], 2, "qkv", True),
-        ([90], 1, None, False),
-        ([384, 129], 2, None, False),
-        ([500], 1, "", False),
+        ([100], 1, "qkv", False, True),
+        ([64, 64], 1, "qkv", False, True),
+        ([200], 1, "qkv", False, True),
+        ([200], 1, "qkv", False, False),
+        ([256], 1, "qkv", False, True),
+        ([257], 2, "qkv", False, True),
+        ([40, 20, 70], 3, "qkv", False, True),
+        ([300], 1, "q", False, True),
+        ([300], 2, "qkv", True, True),
+        ([90], 1, None, False, True),
+        ([384, 129], 2, None, False, True),
+        ([500], 1, "", False, True),
     ]
     with patch.object(torch._dynamo.config, "error_on_recompile", True):
-        for lengths, batch, trainable, autocast in cases:
+        for lengths, batch, trainable, autocast, pad_last in cases:
             seq = sum(lengths)
             generator = torch.Generator(device="cuda").manual_seed(seq)
             shape = {"device": "cuda", "dtype": torch.bfloat16, "generator": generator}
@@ -518,7 +519,8 @@ def test_one_warmup_serves_every_later_call():
             k = torch.randn(batch, kv_heads, seq, dim, **shape).requires_grad_("k" in (trainable or ""))
             v = torch.randn(batch, kv_heads, seq, dim, **shape).requires_grad_("v" in (trainable or ""))
             dense = _sliding_mask(lengths).expand(batch, 1, seq, seq).clone()
-            dense[-1, :, :, : seq // 3] = False  # The last row pads its first third.
+            if pad_last:
+                dense[-1, :, :, : seq // 3] = False  # The last row pads its first third.
             with (
                 torch.set_grad_enabled(trainable is not None),
                 torch.autocast("cuda", dtype=torch.bfloat16, enabled=autocast),
@@ -544,9 +546,17 @@ def test_one_warmup_serves_every_later_call():
             ).transpose(1, 2)
             assert fro_rel_err(out.detach()[live], ref[live]) < 2e-2, f"{lengths} x{batch}: differs from SDPA"
     graphs = counters["stats"]["unique_graphs"]
-    signatures = len(sdpa_flex_sliding.flex_attention_calls(model))
+    calls = sdpa_flex_sliding.flex_attention_calls(model)
+    signatures = len(calls)
     assert signatures == 2, "premise: a sliding call and the 128-wide global layers' call"
-    assert graphs == 2 * signatures, f"{graphs} compiled graphs; the warm-up compiles two per call"
+    resolved_bwd = sdpa_flex_sliding._flash_backward_kernel() if sdpa_flex_sliding.is_hopper_gpu() else None
+    warms_lse = resolved_bwd is not None and resolved_bwd[0] == "fa3"
+    expected_graphs = sum(
+        3 if (warms_lse and c.head_dim == c.v_head_dim and c.head_dim % 64 == 0) else 2 for c in calls
+    )
+    assert graphs == expected_graphs, (
+        f"{graphs} compiled graphs; expected {expected_graphs} from warm-up ({signatures} calls, warms_lse={warms_lse})"
+    )
 
 
 def test_a_warmed_gemma4_model_runs_without_compiling():

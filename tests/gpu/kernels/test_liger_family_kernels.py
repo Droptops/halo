@@ -129,6 +129,23 @@ def _check_norms(spec, originals, device) -> None:
             # Strided, as Laguna's hub modeling code normalizes q/k per head after the head transpose.
             x = torch.randn(BATCH, SEQ, 2, HIDDEN, device=device, dtype=dtype).transpose(1, 2)
             _compare(f"{name}[{dtype}, strided]", _fwd_bwd(reference_norm, x), _fwd_bwd(patched_norm, x), tol)
+        if spec.rms_norm_kernel == "native" and spec.rms_norm_casting_mode == "gemma":
+            # Production-scale Gemma 4 head and hidden norms: verify bit-exact forward and single-pass Triton backward.
+            for prod_shape in ((1, 4096, 16, 256), (1, 4096, 2816)):
+                dim = prod_shape[-1]
+                torch.manual_seed(SEED)
+                ref_mod = original(dim, NORM_EPS).to(device=device, dtype=torch.bfloat16)
+                ref_mod.weight.data.normal_()
+                pat_mod = patched(dim, NORM_EPS).to(device=device, dtype=torch.bfloat16)
+                pat_mod.weight.data.copy_(ref_mod.weight.data)
+                x_prod = torch.randn(*prod_shape, device=device, dtype=torch.bfloat16)
+                ref_res = _fwd_bwd(ref_mod, x_prod)
+                pat_res = _fwd_bwd(pat_mod, x_prod)
+                assert torch.equal(pat_res[0], ref_res[0]), (
+                    f"{name}{prod_shape} forward not bit-exact: "
+                    f"max={(pat_res[0].float() - ref_res[0].float()).abs().max().item():.2e}"
+                )
+                _compare(f"{name}[bf16, {prod_shape}]", ref_res, pat_res, TOL_BF16)
 
 
 def _gated_norm_outputs(norm, x, gate, dy, dtype):
