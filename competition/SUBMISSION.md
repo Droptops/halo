@@ -1,45 +1,39 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: `opt-gemma`
+- Model: `google/gemma-4-26B-A4B-it`
+- Category (optimization tracks): `sft-step-time`
+- Reference row (optimization tracks): pending (1× H200 SFT sweep and/or official `gemma4-26b-a4b-*` row)
+- Best-use tracks: none
+- Team lead: `@Droptops`
+- Branch of the public fork that holds the final code: `opt-gemma`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Work in progress: targeting high-leverage, modular Halo 1.3.0 SFT optimizations for `google/gemma-4-26B-A4B-it` (262,144 vocabulary, 30 MoE layers, `sdpa_flex_sliding` + global `head_dim=512`), starting with enabling softcapped Liger Fused Linear Cross-Entropy (`FLCE`) on `Gemma4ForConditionalGeneration` text SFT (currently forced off by Halo's multimodal wrapper gate, which materializes a multi-gigabyte `[B*S, 262144]` fp32 logits plane every step) plus profiled MoE/attention speedups.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Work in progress (no scored runs yet; all result fields in `competition/submission.yaml` remain unset until committed base-vs-head benchmark outputs back them).
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+# Pending final verified command
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Target hardware: 1× H200 (141 GB VRAM).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Nothing (pending final list).
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Work in progress.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @Droptops, 2026-12-02
