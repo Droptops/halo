@@ -27,9 +27,9 @@ _TORCH_CROSS_ENTROPY = F.cross_entropy
 # Target upper bound (bytes) on FLCE's transient [chunk_size, V] logits plane. Liger's default
 # chunk_mem_const=1 sets chunk_size = BT / ceil(V / H), which at V=262144, H=2816 forces 64 tiny
 # chunks at every sequence length — starving SMs in the CE kernel and repeating lm_head weight and
-# grad_weight HBM traffic 64x. Capping the transient buffer at 1 GiB keeps 1k-2k single-chunk and
-# 4k-32k in 2-16 compute-bound 2048-row chunks while saving 1+ GiB at 4k-8k.
-_FLCE_TARGET_LOGITS_BYTES = 1 * 1024**3
+# grad_weight HBM traffic 64x. Capping the transient buffer at 512 MiB keeps 1k single-chunk and
+# 2k-32k in 2-32 compute-bound 1024-row chunks, unlocking 8k context on 2x H200 without checkpointing.
+_FLCE_TARGET_LOGITS_BYTES = 512 * 1024**2
 # Only promote FLCE's multi-chunk grad_weight accumulator to fp32 when many chunks would otherwise
 # drift in bf16 AND the fp32 buffer stays within 1 GiB (on 262k-vocab models fp32 grad_weight alone
 # costs 2.75 GiB, whereas 2-8 chunks accumulate accurately in bf16 at half the memory).

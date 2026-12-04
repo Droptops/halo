@@ -275,18 +275,18 @@ def test_gemma4_vlm_pixel_values_fallback_matches_stock_bit_for_bit(monkeypatch)
     ("num_tokens", "expected_chunks"),
     [
         (1024, 1),
-        (2048, 1),
-        (4096, 2),
-        (8192, 4),
-        (12000, 6),
-        (16384, 8),
-        (32768, 16),
-        (65536, 32),
+        (2048, 2),
+        (4096, 4),
+        (8192, 8),
+        (12000, 12),
+        (16384, 16),
+        (32768, 32),
+        (65536, 64),
     ],
 )
 def test_flce_chunk_plan_bounds_gemma4_transient_logits(num_tokens, expected_chunks):
-    """At Gemma 4 26B-A4B's shape (V=262144, H=2816, bf16), adaptive chunking keeps 1k-2k single-chunk and
-    4k-64k bounded to <=1 GiB instead of Liger's default 64 tiny chunks."""
+    """At Gemma 4 26B-A4B's shape (V=262144, H=2816, bf16), adaptive chunking keeps 1k single-chunk and
+    2k-64k bounded to <=512 MiB instead of Liger's default 64 tiny chunks."""
     vocab, hidden, elem_size = 262144, 2816, 2
     chunk_mem_const, num_chunks = cross_entropy._flce_chunk_plan(num_tokens, vocab, hidden, elem_size)
     assert num_chunks == expected_chunks
