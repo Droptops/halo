@@ -14,6 +14,8 @@ _RMS_NORM_CASTING_MODES = ("llama", "gemma")
 
 _RmsNormKernel = Literal["liger", "native"]
 _RMS_NORM_KERNELS = get_args(_RmsNormKernel)
+_RopeKernel = Literal["liger", "single_tensor"]
+_ROPE_KERNELS = get_args(_RopeKernel)
 
 
 @dataclass(frozen=True)
@@ -47,9 +49,12 @@ class LigerFamilySpec:
     # The head adds the router aux loss after the projection the fused loss replaces, so the fused forward refuses
     # `output_router_logits`; a head that only forwards the flag passes it through.
     router_aux_loss_in_head: bool = False
-    # Whether Liger's generic rotary computes this family's `apply_rotary_pos_emb`. False for every
-    # partial, interleaved, mrope, YARN or per-layer-type rotary.
+    # Whether a fused rotary computes this family's `apply_rotary_pos_emb`. False for every partial,
+    # interleaved, mrope or YARN rotary whose function differs from `rotate_half` over the provided cos/sin.
     rope: bool = False
+    # "liger" swaps in `liger_rotary_pos_emb(q, k, cos, sin)`; "single_tensor" swaps in the toolkit's bit-exact
+    # single-tensor fused Triton kernel `fused_single_tensor_rope(x, cos, sin, unsqueeze_dim=...)` (Gemma 4).
+    rope_kernel: _RopeKernel = "liger"
     # True mirrors Liger's own loss default (FLCE on, CE off), for a vocab whose logits plane binds memory.
     flce_default: bool = False
     # The class names that identify a `trust_remote_code` modeling module once transformers loads it,
@@ -90,6 +95,15 @@ class LigerFamilySpec:
             raise ValueError(
                 f"LigerFamilySpec for {self.model_types} sets rms_norm_kernel={self.rms_norm_kernel!r}; "
                 f"expected one of {_RMS_NORM_KERNELS}"
+            )
+        if self.rope_kernel not in _ROPE_KERNELS:
+            raise ValueError(
+                f"LigerFamilySpec for {self.model_types} sets rope_kernel={self.rope_kernel!r}; "
+                f"expected one of {_ROPE_KERNELS}"
+            )
+        if self.rope_kernel != "liger" and not self.rope:
+            raise ValueError(
+                f"LigerFamilySpec for {self.model_types} sets rope_kernel={self.rope_kernel!r} with rope=False"
             )
         if self.rms_norm_kernel == "native" and self.rms_norm_offset:
             raise ValueError(
@@ -257,10 +271,11 @@ LIGER_FAMILY_SPECS: tuple[LigerFamilySpec, ...] = (
         delegates_to_upstream=True,
         upstream_off=("rms_norm",),
     ),
-    # Gemma 4: the norms (fp32 normalize and weight multiply, some weightless) take torch's fused kernel,
-    # `Gemma4TextMLP` (the dense MLP beside every layer's experts) takes the fused GLU, and both heads run the
-    # toolkit's softcapped fused linear cross-entropy by default (the `[B*S, 262144]` logits plane binds memory;
-    # multimodal inputs delegate back to the stock forward). Rotary is per-layer-type / single-tensor, so stays off.
+    # Gemma 4: the norms (fp32 normalize and weight multiply, some weightless) take torch's fused forward with a
+    # single-pass Triton backward, `Gemma4TextMLP` (the dense MLP beside every layer's experts) takes the fused GLU,
+    # single-tensor `apply_rotary_pos_emb` takes the bit-exact fused Triton RoPE, and both heads run the toolkit's
+    # softcapped fused linear cross-entropy by default (the `[B*S, 262144]` logits plane binds memory; multimodal
+    # inputs delegate back to the stock forward).
     LigerFamilySpec(
         model_types=("gemma4_text", "gemma4"),
         modeling_module="transformers.models.gemma4.modeling_gemma4",
@@ -269,6 +284,8 @@ LIGER_FAMILY_SPECS: tuple[LigerFamilySpec, ...] = (
         rms_norm_kernel="native",
         glu_mlp=("Gemma4TextMLP",),
         causal_lm=("Gemma4ForCausalLM", "Gemma4ForConditionalGeneration"),
+        rope=True,
+        rope_kernel="single_tensor",
         flce_default=True,
     ),
     # Muse Glimmer. Upstream's applier swaps the `1 + w` sandwich norms, the rotary, the SwiGLU and the tower's

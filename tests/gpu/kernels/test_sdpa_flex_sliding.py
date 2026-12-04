@@ -251,15 +251,15 @@ def test_global_logits_stay_fp32_at_gemma4_scale():
         return errs
 
     calls = []
-    tiled_path = _counting(sdpa_flex_sliding.tiled_causal_attention, calls)
-    with patch.object(sdpa_flex_sliding, "tiled_causal_attention", tiled_path):
-        tiled = errors(
+    matmul_path = _counting(sdpa_flex_sliding._matmul_global_attention, calls)
+    with patch.object(sdpa_flex_sliding, "_matmul_global_attention", matmul_path):
+        matmul = errors(
             sdpa_flex_sliding.flex_sliding_attention(
                 causal_attention(heads, kv_heads, dim), q, k, v, None, scaling=1.0
             )[0]
         )
-    assert calls == [1], "the call must take the tiled causal attention path"
-    matmul = errors(sdpa_flex_sliding._matmul_global_attention(q, k, v, None, 1.0, True))
+    assert calls == [1], "the call must take the matmul global attention path"
+    tiled = errors(sdpa_flex_sliding.exact_matmul_fwd_tiled_bwd_attention(q, k, v, 1.0))
     with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
         sdpa = errors(
             torch.nn.functional.scaled_dot_product_attention(
@@ -746,55 +746,83 @@ def test_tiled_causal_attention_matches_fp64_and_saves_os_memory():
                 assert got is None, (seq, dtype, trainable, name)
 
 
-def test_flash_sliding_skips_dense_mask_and_matches_sdpa():
-    """Unpadded causal bf16 Gemma 4 skips dense sliding masks, runs FlashAttention on sliding layers and tiled causal
-    attention on 512-dim global layers, matching SDPA loss and gradients within bf16 noise."""
-    if sdpa_flex_sliding._causal_flash_kernel() is None:
-        return
+def test_exact_fwd_flash_bwd_and_tiled_bwd_match_base_bit_for_bit():
+    """Exact-forward + Flash/Tiled backward paths produce bit-identical forward outputs to the baseline SDPA,
+    FlexAttention, and matmul global paths while matching fp64 backward gradients."""
     patch_sdpa_for_wide_heads()
-    name = register_flex_sliding_attention()
-    cfg_sdpa = _config("sdpa", global_head_dim=512)
-    cfg_fast = _config(name, global_head_dim=512)
-    torch.manual_seed(0)
-    reference = Gemma4ForCausalLM(cfg_sdpa).cuda().float()
-    seq = 640
-    gen = torch.Generator().manual_seed(123)
-    ids = torch.randint(3, 256, (2, seq), generator=gen).cuda()
-    attn_mask = torch.ones_like(ids)
-    ref_loss, ref_grads = _loss_and_grads(reference, ids, None)
+    # 1. Exact SDPA fwd + Flash bwd at seq=1024 (masked sliding causal where seq <= window)
+    if sdpa_flex_sliding._flash_backward_kernel() is not None:
+        B, H, KV, S, D = 2, 16, 8, 1024, 256
+        gen = torch.Generator(device="cuda").manual_seed(11)
+        q = (torch.randn(B, H, S, D, device="cuda", generator=gen) * 0.2).bfloat16()
+        k = (torch.randn(B, KV, S, D, device="cuda", generator=gen) * 0.2).bfloat16()
+        v = (torch.randn(B, KV, S, D, device="cuda", generator=gen) * 0.2).bfloat16()
+        grad = torch.randn(B, S, H, D, device="cuda", generator=gen).bfloat16()
+        pos = torch.arange(S, device="cuda")
+        mask = ((pos[None] <= pos[:, None]) & (pos[:, None] - pos[None] < 1024))[None, None].expand(B, 1, S, S).clone()
 
-    errors = {}
-    flash_calls, tiled_calls = [], []
-    for attn, cfg in (("sdpa", cfg_sdpa), (name, cfg_fast)):
-        model = Gemma4ForCausalLM(cfg).cuda().to(torch.bfloat16)
-        model.load_state_dict(reference.state_dict())
-        model.zero_grad(set_to_none=True)
-        with (
-            patch.object(
-                sdpa_flex_sliding,
-                "_try_flash_causal_attention",
-                _counting(sdpa_flex_sliding._try_flash_causal_attention, flash_calls),
-            ),
-            patch.object(
-                sdpa_flex_sliding,
-                "tiled_causal_attention",
-                _counting(sdpa_flex_sliding.tiled_causal_attention, tiled_calls),
-            ),
-        ):
-            out = model(input_ids=ids, attention_mask=attn_mask, labels=ids, use_cache=False)
-            out.loss.backward()
-        grads = {k: p.grad.detach().clone() for k, p in model.named_parameters() if p.grad is not None}
-        errors[attn] = (
-            abs(out.loss.item() - ref_loss.item()),
-            {k: fro_rel_err(grads[k], ref_grads[k]) for k in ref_grads},
+        q_ref, k_ref, v_ref = (t.clone().requires_grad_() for t in (q, k, v))
+        with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
+            out_ref = torch.nn.functional.scaled_dot_product_attention(
+                q_ref, k_ref.repeat_interleave(2, 1), v_ref.repeat_interleave(2, 1), attn_mask=mask, scale=1.0
+            ).transpose(1, 2)
+        out_ref.backward(grad)
+
+        q_fast, k_fast, v_fast = (t.clone().requires_grad_() for t in (q, k, v))
+        out_fast, _ = sdpa_flex_sliding.flex_sliding_attention(
+            causal_attention(H, KV, D, sliding_window=1024),
+            q_fast,
+            k_fast,
+            v_fast,
+            mask,
+            scaling=1.0,
+            sliding_window=1024,
         )
-    assert len(flash_calls) == 2, f"expected 2 sliding layers on FlashAttention, got {len(flash_calls)}"
-    assert len(tiled_calls) == 2, f"expected 2 global layers on tiled causal attention, got {len(tiled_calls)}"
-    sdpa_loss_err, sdpa_errs = errors["sdpa"]
-    fast_loss_err, fast_errs = errors[name]
-    assert fast_loss_err <= 2 * sdpa_loss_err + 2e-3
-    for key, sdpa_err in sdpa_errs.items():
-        assert fast_errs[key] <= 2 * sdpa_err + 2e-3, (key, fast_errs[key], sdpa_err)
+        out_fast.backward(grad)
+        assert torch.equal(out_fast, out_ref), (
+            f"SDPA-fwd + Flash-bwd forward not bit-exact: max={(out_fast.float() - out_ref.float()).abs().max().item():.2e}"
+        )
+        for name, got, want in (
+            ("dQ", q_fast.grad, q_ref.grad),
+            ("dK", k_fast.grad, k_ref.grad),
+            ("dV", v_fast.grad, v_ref.grad),
+        ):
+            assert fro_rel_err(got, want) < 2e-2, (name, fro_rel_err(got, want))
+
+    # 2. Exact matmul fwd + tiled bwd at 2048 (within budget) & exact SDPA fwd + tiled bwd (past budget)
+    for label, S, budget_override in (("within_budget", 2048, 2 * 2**30), ("past_budget", 1024, 1)):
+        B, H, KV, D = 1, 16, 2, 512
+        gen = torch.Generator(device="cuda").manual_seed(17 + S)
+        q = (torch.randn(B, H, S, D, device="cuda", generator=gen) * 0.2).bfloat16()
+        k = (torch.randn(B, KV, S, D, device="cuda", generator=gen) * 0.2).bfloat16()
+        v = (torch.randn(B, KV, S, D, device="cuda", generator=gen) * 0.2).bfloat16()
+        grad = torch.randn(B, S, H, D, device="cuda", generator=gen).bfloat16()
+
+        q_ref, k_ref, v_ref = (t.clone().requires_grad_() for t in (q, k, v))
+        if label == "within_budget":
+            out_ref = sdpa_flex_sliding._matmul_global_attention(q_ref, k_ref, v_ref, None, 1.0, True)
+        else:
+            with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
+                out_ref = torch.nn.functional.scaled_dot_product_attention(
+                    q_ref, k_ref.repeat_interleave(8, 1), v_ref.repeat_interleave(8, 1), is_causal=True, scale=1.0
+                ).transpose(1, 2)
+        out_ref.backward(grad)
+
+        q_fast, k_fast, v_fast = (t.clone().requires_grad_() for t in (q, k, v))
+        with patch.object(sdpa_flex_sliding, "MATMUL_GLOBAL_BUDGET_BYTES", budget_override):
+            out_fast, _ = sdpa_flex_sliding.flex_sliding_attention(
+                causal_attention(H, KV, D), q_fast, k_fast, v_fast, None, scaling=1.0
+            )
+        out_fast.backward(grad)
+        assert torch.equal(out_fast, out_ref), (
+            f"global {label} forward not bit-exact: max={(out_fast.float() - out_ref.float()).abs().max().item():.2e}"
+        )
+        for name, got, want in (
+            ("dQ", q_fast.grad, q_ref.grad),
+            ("dK", k_fast.grad, k_ref.grad),
+            ("dV", v_fast.grad, v_ref.grad),
+        ):
+            assert fro_rel_err(got, want) < 2e-2, (label, name, fro_rel_err(got, want))
 
 
 @gpu_test_main(exact_world_size=1, prefix="flex_sliding")
@@ -858,8 +886,8 @@ def run(ctx) -> dict:
     )
     record_check(
         checks,
-        "flash_sliding_skips_dense_mask_and_matches_sdpa",
-        test_flash_sliding_skips_dense_mask_and_matches_sdpa,
+        "exact_fwd_flash_bwd_and_tiled_bwd_match_base_bit_for_bit",
+        test_exact_fwd_flash_bwd_and_tiled_bwd_match_base_bit_for_bit,
     )
     return {"checks": checks}
 

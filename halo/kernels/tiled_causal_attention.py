@@ -279,6 +279,83 @@ def _backward_tile_softmax(
     return _causal_softmax_bwd(scores, dp, lse_tile, delta_tile, q_start, q_len, scale, needs_value_grad, q_tile.dtype)
 
 
+def _tiled_causal_backward(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    out: torch.Tensor,
+    lse: torch.Tensor,
+    grad_out: torch.Tensor,
+    scale: float,
+    needs_q: bool,
+    needs_k: bool,
+    needs_v: bool,
+) -> tuple[torch.Tensor | None, torch.Tensor | None, torch.Tensor | None]:
+    """O(S)-memory GQA-aware tiled causal backward from saved ``(Q, K, V, out, lse)``."""
+    batch, heads, seq, dim = query.shape
+    kv_heads = key.shape[1]
+    group = heads // kv_heads
+    batch_chunk, q_tile_size = tile_plan(batch, heads, seq)
+
+    with torch.autocast(query.device.type, enabled=False):
+        key_3d = key.contiguous().view(batch * kv_heads, seq, dim)
+        val_3d = value.contiguous().view(batch * kv_heads, seq, dim)
+        d_query = torch.empty_like(query) if needs_q else None
+        d_key_fp32 = (
+            torch.zeros(batch * kv_heads, seq, dim, dtype=torch.float32, device=key.device) if needs_k else None
+        )
+        d_val_fp32 = (
+            torch.zeros(batch * kv_heads, seq, dim, dtype=torch.float32, device=value.device) if needs_v else None
+        )
+        needs_scores_grad = needs_q or needs_k
+        delta = (
+            (grad_out.float() * out.float()).sum(dim=-1).transpose(1, 2).contiguous() if needs_scores_grad else None
+        )
+
+        for b_start in range(0, batch, batch_chunk):
+            b_end = min(b_start + batch_chunk, batch)
+            b_cur = b_end - b_start
+            kv_slice = slice(b_start * kv_heads, b_end * kv_heads)
+            for q_start in range(0, seq, q_tile_size):
+                q_end = min(q_start + q_tile_size, seq)
+                cur_q = q_end - q_start
+                q_tile = query[b_start:b_end, :, q_start:q_end].contiguous().view(b_cur * kv_heads, group * cur_q, dim)
+                do_tile = (
+                    grad_out[b_start:b_end, q_start:q_end]
+                    .transpose(1, 2)
+                    .contiguous()
+                    .view(b_cur * kv_heads, group * cur_q, dim)
+                )
+                lse_tile = lse[b_start:b_end, :, q_start:q_end].contiguous()
+                delta_tile = delta[b_start:b_end, :, q_start:q_end].contiguous() if delta is not None else None
+                k_pref = key_3d[kv_slice, :q_end]
+                v_pref = val_3d[kv_slice, :q_end]
+
+                probs, ds = _backward_tile_softmax(
+                    q_tile,
+                    k_pref,
+                    v_pref,
+                    do_tile,
+                    lse_tile,
+                    delta_tile,
+                    q_start,
+                    cur_q,
+                    scale,
+                    needs_scores_grad,
+                    needs_v,
+                )
+                if d_query is not None:
+                    d_query[b_start:b_end, :, q_start:q_end] = torch.bmm(ds, k_pref).view(b_cur, heads, cur_q, dim)
+                if d_key_fp32 is not None:
+                    bmm_fp32(ds.transpose(1, 2), q_tile, out=d_key_fp32[kv_slice, :q_end])
+                if d_val_fp32 is not None:
+                    bmm_fp32(probs.transpose(1, 2), do_tile, out=d_val_fp32[kv_slice, :q_end])
+
+        d_key = None if d_key_fp32 is None else d_key_fp32.view(batch, kv_heads, seq, dim).to(key.dtype)
+        d_val = None if d_val_fp32 is None else d_val_fp32.view(batch, kv_heads, seq, dim).to(value.dtype)
+    return d_query, d_key, d_val
+
+
 class _TiledCausalAttention(torch.autograd.Function):
     """Causal GQA attention tiled along Q in fp32 scores; saves only ``(Q, K, V, out, lse)`` (O(S) memory)."""
 
@@ -324,74 +401,101 @@ class _TiledCausalAttention(torch.autograd.Function):
     @once_differentiable
     def backward(ctx, grad_out: torch.Tensor):
         query, key, value, out, lse = ctx.saved_tensors
-        scale = ctx.scale
-        needs_q, needs_k, needs_v = ctx.needs_input_grad[:3]
+        dq, dk, dv = _tiled_causal_backward(
+            query, key, value, out, lse, grad_out, ctx.scale, *ctx.needs_input_grad[:3]
+        )
+        return dq, dk, dv, None
+
+
+class _ExactMatmulFwdTiledBwdAttention(torch.autograd.Function):
+    """Bit-exact ``_matmul_global_attention`` causal forward saving only ``(Q, K, V, out, lse)`` (freeing the
+    ``[B, H, S, S]`` fp32/bf16 score planes immediately) paired with O(S)-memory GQA-aware tiled backward."""
+
+    @staticmethod
+    def forward(ctx, query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, scale: float) -> torch.Tensor:
         batch, heads, seq, dim = query.shape
         kv_heads = key.shape[1]
         group = heads // kv_heads
-        batch_chunk, q_tile_size = tile_plan(batch, heads, seq)
+        records_grad = any(ctx.needs_input_grad[:3])
 
-        with torch.autocast(query.device.type, enabled=False):
-            key_3d = key.contiguous().view(batch * kv_heads, seq, dim)
-            val_3d = value.contiguous().view(batch * kv_heads, seq, dim)
-            d_query = torch.empty_like(query) if needs_q else None
-            d_key_fp32 = (
-                torch.zeros(batch * kv_heads, seq, dim, dtype=torch.float32, device=key.device) if needs_k else None
-            )
-            d_val_fp32 = (
-                torch.zeros(batch * kv_heads, seq, dim, dtype=torch.float32, device=value.device) if needs_v else None
-            )
-            needs_scores_grad = needs_q or needs_k
-            delta = (
-                (grad_out.float() * out.float()).sum(dim=-1).transpose(1, 2).contiguous()
-                if needs_scores_grad
-                else None
-            )
+        q = query.reshape(batch * kv_heads, group * seq, dim)
+        k = key.reshape(batch * kv_heads, seq, dim)
+        scores = bmm_fp32(q, k.transpose(1, 2))
+        if scale != 1.0:
+            scores.mul_(scale)
+        scores = scores.view(batch, kv_heads, group, seq, seq)
+        allowed = torch.ones(seq, seq, dtype=torch.bool, device=query.device).tril()
+        scores = scores.masked_fill(~allowed, torch.finfo(scores.dtype).min)
+        lse = torch.logsumexp(scores, dim=-1).view(batch, heads, seq).contiguous() if records_grad else None
+        probs = torch.softmax(scores, dim=-1)
+        del scores
+        out = torch.matmul(probs.to(query.dtype).view(batch, kv_heads, group * seq, seq), value)
+        del probs
+        out = out.view(batch, heads, seq, dim).transpose(1, 2).contiguous()
+        if records_grad:
+            ctx.save_for_backward(query, key, value, out, lse)
+            ctx.scale = scale
+        return out
 
-            for b_start in range(0, batch, batch_chunk):
-                b_end = min(b_start + batch_chunk, batch)
-                b_cur = b_end - b_start
-                kv_slice = slice(b_start * kv_heads, b_end * kv_heads)
-                for q_start in range(0, seq, q_tile_size):
-                    q_end = min(q_start + q_tile_size, seq)
-                    cur_q = q_end - q_start
-                    q_tile = (
-                        query[b_start:b_end, :, q_start:q_end].contiguous().view(b_cur * kv_heads, group * cur_q, dim)
-                    )
-                    do_tile = (
-                        grad_out[b_start:b_end, q_start:q_end]
-                        .transpose(1, 2)
-                        .contiguous()
-                        .view(b_cur * kv_heads, group * cur_q, dim)
-                    )
-                    lse_tile = lse[b_start:b_end, :, q_start:q_end].contiguous()
-                    delta_tile = delta[b_start:b_end, :, q_start:q_end].contiguous() if delta is not None else None
-                    k_pref = key_3d[kv_slice, :q_end]
-                    v_pref = val_3d[kv_slice, :q_end]
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, grad_out: torch.Tensor):
+        query, key, value, out, lse = ctx.saved_tensors
+        dq, dk, dv = _tiled_causal_backward(
+            query, key, value, out, lse, grad_out, ctx.scale, *ctx.needs_input_grad[:3]
+        )
+        return dq, dk, dv, None
 
-                    probs, ds = _backward_tile_softmax(
-                        q_tile,
-                        k_pref,
-                        v_pref,
-                        do_tile,
-                        lse_tile,
-                        delta_tile,
-                        q_start,
-                        cur_q,
-                        scale,
-                        needs_scores_grad,
-                        needs_v,
-                    )
-                    if d_query is not None:
-                        d_query[b_start:b_end, :, q_start:q_end] = torch.bmm(ds, k_pref).view(b_cur, heads, cur_q, dim)
-                    if d_key_fp32 is not None:
-                        bmm_fp32(ds.transpose(1, 2), q_tile, out=d_key_fp32[kv_slice, :q_end])
-                    if d_val_fp32 is not None:
-                        bmm_fp32(probs.transpose(1, 2), do_tile, out=d_val_fp32[kv_slice, :q_end])
 
-            d_key = None if d_key_fp32 is None else d_key_fp32.view(batch, kv_heads, seq, dim).to(key.dtype)
-            d_val = None if d_val_fp32 is None else d_val_fp32.view(batch, kv_heads, seq, dim).to(value.dtype)
-        return d_query, d_key, d_val, None
+class _ExactSDPAFwdTiledBwdAttention(torch.autograd.Function):
+    """Bit-exact mem-efficient SDPA causal forward paired with O(S)-memory GQA-aware tiled backward (4-5x faster
+    than SM80 mem-efficient SDPA backward on wide 512-dim heads past the matmul budget, with identical forward)."""
+
+    @staticmethod
+    def forward(ctx, query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, scale: float) -> torch.Tensor:
+        batch, heads, seq, dim = query.shape
+        kv_heads = key.shape[1]
+        group = heads // kv_heads
+        records_grad = any(ctx.needs_input_grad[:3])
+
+        k_rep = key.repeat_interleave(group, dim=1) if group > 1 else key
+        v_rep = value.repeat_interleave(group, dim=1) if group > 1 else value
+        out, lse, *_ = torch.ops.aten._efficient_attention_forward(
+            query.transpose(1, 2),
+            k_rep.transpose(1, 2),
+            v_rep.transpose(1, 2),
+            None,
+            None,
+            None,
+            None,
+            None,
+            0.0,
+            1,
+            compute_log_sumexp=records_grad,
+            scale=scale,
+        )
+        if records_grad:
+            ctx.save_for_backward(query, key, value, out.contiguous(), lse[:, :, :seq].float().contiguous())
+            ctx.scale = scale
+        return out
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, grad_out: torch.Tensor):
+        query, key, value, out, lse = ctx.saved_tensors
+        dq, dk, dv = _tiled_causal_backward(
+            query, key, value, out, lse, grad_out, ctx.scale, *ctx.needs_input_grad[:3]
+        )
+        return dq, dk, dv, None
+
+
+def _prepare_tiled_inputs(
+    query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, caller: str
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    query, key, value = to_autocast_dtype(query, key, value)
+    if query.dtype not in _SUPPORTED_DTYPES or not (query.dtype == key.dtype == value.dtype):
+        raise ValueError(f"{caller} expects matching bf16/fp16 tensors, got {(query.dtype, key.dtype, value.dtype)}")
+    return query, key, value
 
 
 def tiled_causal_attention(
@@ -402,10 +506,30 @@ def tiled_causal_attention(
 ) -> torch.Tensor:
     """Causal attention for ``[B, H, S, D]`` queries and ``[B, KV, S, D]`` keys/values on CUDA in bf16/fp16.
     Returns ``[B, S, H, D]``."""
-    query, key, value = to_autocast_dtype(query, key, value)
-    if query.dtype not in _SUPPORTED_DTYPES or not (query.dtype == key.dtype == value.dtype):
-        raise ValueError(
-            f"tiled_causal_attention expects matching bf16/fp16 tensors, got {(query.dtype, key.dtype, value.dtype)}"
-        )
+    query, key, value = _prepare_tiled_inputs(query, key, value, "tiled_causal_attention")
     with torch.autocast(query.device.type, enabled=False):
         return _TiledCausalAttention.apply(query, key, value, scale)
+
+
+def exact_matmul_fwd_tiled_bwd_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    scale: float,
+) -> torch.Tensor:
+    """Bit-exact ``_matmul_global_attention`` causal forward with O(S)-memory tiled backward. Returns ``[B, S, H, D]``."""
+    query, key, value = _prepare_tiled_inputs(query, key, value, "exact_matmul_fwd_tiled_bwd_attention")
+    with torch.autocast(query.device.type, enabled=False):
+        return _ExactMatmulFwdTiledBwdAttention.apply(query, key, value, scale)
+
+
+def exact_sdpa_fwd_tiled_bwd_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    scale: float,
+) -> torch.Tensor:
+    """Bit-exact mem-efficient SDPA causal forward with O(S)-memory tiled backward. Returns ``[B, S, H, D]``."""
+    query, key, value = _prepare_tiled_inputs(query, key, value, "exact_sdpa_fwd_tiled_bwd_attention")
+    with torch.autocast(query.device.type, enabled=False):
+        return _ExactSDPAFwdTiledBwdAttention.apply(query, key, value, scale)

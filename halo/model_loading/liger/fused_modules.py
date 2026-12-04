@@ -13,6 +13,8 @@ from liger_kernel.transformers import LigerRMSNorm
 from liger_kernel.transformers.rope import liger_rotary_pos_emb
 
 from halo.kernels.fused_glu import resolve_fused_glu_mul
+from halo.kernels.fused_rms_norm import gemma_rms_norm
+from halo.kernels.fused_rope import fused_single_tensor_rope
 from halo.model_loading.liger.cross_entropy import build_lce_forward
 from halo.model_loading.liger.family_specs import LigerFamilySpec
 from halo.models.gradient_checkpointing import patch_layer_forward
@@ -81,15 +83,14 @@ def _norm_epsilon(module: nn.Module) -> float:
 
 def native_rms_norm_forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
     """``x * rsqrt(mean(x²) + eps) * w`` through torch's fused kernel. Gemma mode multiplies the weight inside it in
-    fp32; llama mode casts the normalized activations back first and multiplies in the activation dtype."""
+    fp32 (using the single-pass Triton backward for weighted CUDA training); llama mode casts the normalized
+    activations back first and multiplies in the activation dtype."""
     weight = self.weight if getattr(self, "with_scale", True) else None
     shape, eps = (hidden_states.shape[-1],), _norm_epsilon(self)
     if self.native_rms_casting_mode == "llama":
         normed = torch.nn.functional.rms_norm(hidden_states, shape, None, eps)
         return normed if weight is None else weight * normed
-    if weight is not None and weight.dtype != hidden_states.dtype:
-        return torch.nn.functional.rms_norm(hidden_states.float(), shape, weight.float(), eps).type_as(hidden_states)
-    return torch.nn.functional.rms_norm(hidden_states, shape, weight, eps)
+    return gemma_rms_norm(hidden_states, weight, eps)
 
 
 def _native_rms_norm_class(original: type, *, casting_mode: str) -> type:
@@ -221,9 +222,11 @@ def apply_fused_modules(module: ModuleType, spec: LigerFamilySpec, flags: dict) 
                 setattr(module, name, _fused_glu_mlp_class(original))
         patched.append(f"GLU({', '.join(spec.glu_mlp)})")
 
-    # Only where the spec declares the rotary is Liger's; under delegation the role is upstream's.
+    # Only where the spec declares a fused rotary; under delegation the role is upstream's.
     if flags.get("rope") and spec.rope:
-        module.apply_rotary_pos_emb = liger_rotary_pos_emb
+        module.apply_rotary_pos_emb = (
+            fused_single_tensor_rope if spec.rope_kernel == "single_tensor" else liger_rotary_pos_emb
+        )
         patched.append("RoPE")
 
     if flags.get("fused_linear_cross_entropy") and spec.causal_lm:

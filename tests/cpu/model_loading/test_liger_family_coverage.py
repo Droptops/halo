@@ -489,21 +489,26 @@ print("FAILURES:" + "|".join(failures))
 
 @pytest.mark.parametrize("spec", [s for s in NATIVE_SPECS if s.rope], ids=lambda s: s.model_types[0])
 def test_rope_is_only_declared_where_the_rotary_is_ligers(spec):
-    """Liger's rotary rotates the full head_dim; partial, GPT-J interleaved and per-layer-type rotaries compute a
-    different function."""
+    """Fused rotary is declared only where the kernel computes the family's exact ``apply_rotary_pos_emb``: Liger's
+    two-tensor kernel for ``(q, k, cos, sin)``, or the toolkit's bit-exact single-tensor kernel for ``(x, cos, sin)``."""
     family_rope = importlib.import_module(spec.modeling_module).apply_rotary_pos_emb
     source = inspect.getsource(family_rope)
     assert "rotary_dim" not in source, f"{spec.model_types[0]} gained a partial rotary; rope must go back off"
     assert "::2" not in source, f"{spec.model_types[0]} gained an interleaved rotary; rope must go back off"
 
-    # Gemma 4's rotary takes one tensor at a time; substituting Liger's would be a TypeError at the first forward.
     parameters = list(inspect.signature(family_rope).parameters)
-    assert (
-        parameters[:4] == list(inspect.signature(liger_rotary_pos_emb).parameters)[:4] == ["q", "k", "cos", "sin"]
-    ), (
-        f"{spec.model_types[0]}'s apply_rotary_pos_emb takes {parameters}, which liger_rotary_pos_emb "
-        f"cannot stand in for"
-    )
+    if spec.rope_kernel == "single_tensor":
+        assert parameters[:3] == ["x", "cos", "sin"], (
+            f"{spec.model_types[0]}'s apply_rotary_pos_emb takes {parameters}, which single-tensor fused RoPE "
+            f"cannot stand in for"
+        )
+    else:
+        assert (
+            parameters[:4] == list(inspect.signature(liger_rotary_pos_emb).parameters)[:4] == ["q", "k", "cos", "sin"]
+        ), (
+            f"{spec.model_types[0]}'s apply_rotary_pos_emb takes {parameters}, which liger_rotary_pos_emb "
+            f"cannot stand in for"
+        )
 
 
 def test_the_applier_offers_only_the_roles_the_spec_fills(subtests):

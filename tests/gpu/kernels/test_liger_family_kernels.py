@@ -346,14 +346,43 @@ def _check_ep_shared_expert(model_type, tiny, stock, device) -> None:
 
 
 def _check_rope(spec, device) -> None:
-    """On the `[batch, heads, seq, head_dim]` layout: a kernel expecting another would rotate the wrong axis at the
-    right shape."""
+    """On the family's rotary layout: ``liger`` checks ``(q, k, cos, sin)`` on ``[B, H, S, D]``; ``single_tensor``
+    checks ``(x, cos, sin, unsqueeze_dim=...)`` bit-for-bit against the family's eager rotary across Gemma 4 head dims."""
     module = importlib.import_module(spec.modeling_module)
     original = module.apply_rotary_pos_emb
     applier = liger_applier(spec.model_types[0])
     applier(**_flags(applier, rope=True))
     patched = module.apply_rotary_pos_emb
     assert patched is not original, "the rotary was not swapped"
+
+    if spec.rope_kernel == "single_tensor":
+        torch.manual_seed(SEED)
+        for head_dim, heads, unsqueeze_dim in ((256, 8, 2), (512, 4, 2), (256, 4, 1)):
+            shape = (BATCH, SEQ, heads, head_dim) if unsqueeze_dim == 2 else (BATCH, heads, SEQ, head_dim)
+            base_x = torch.randn(shape, device=device, dtype=torch.bfloat16)
+            angles = torch.rand(BATCH, SEQ, head_dim // 2, device=device, dtype=torch.float32) * 6.28
+            cos = torch.cat((angles.cos(), angles.cos()), dim=-1).to(torch.bfloat16)
+            sin = torch.cat((angles.sin(), angles.sin()), dim=-1).to(torch.bfloat16)
+            dy = torch.randn(shape, device=device, dtype=torch.bfloat16)
+
+            xr = base_x.clone().requires_grad_(True)
+            yr = original(xr, cos, sin, unsqueeze_dim=unsqueeze_dim)
+            yr.backward(dy)
+
+            xp = base_x.clone().requires_grad_(True)
+            yp = patched(xp, cos, sin, unsqueeze_dim=unsqueeze_dim)
+            yp.backward(dy)
+
+            assert torch.equal(yp, yr), (
+                f"{spec.model_types[0]} single-tensor rope fwd not bit-exact at {shape}: "
+                f"max={(yp.float() - yr.float()).abs().max().item():.2e}"
+            )
+            assert torch.equal(xp.grad, xr.grad), (
+                f"{spec.model_types[0]} single-tensor rope bwd not bit-exact at {shape}: "
+                f"max={(xp.grad.float() - xr.grad.float()).abs().max().item():.2e}"
+            )
+        log(f"  {spec.model_types[0]} single-tensor rope: bit-exact fwd & bwd across (256/512, unsqueeze_dim=1/2)")
+        return
 
     head_dim, heads = 64, 4
     torch.manual_seed(SEED)

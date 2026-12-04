@@ -334,7 +334,7 @@ def test_gemma4_dispatch_defaults_to_flce_and_blocks_upstream_reapplication():
         assert resolved == model_type
         flags = dispatch._build_liger_config(applier, resolved, {}, frozenset(), wrapper_head=False)
         assert flags == {
-            "rope": False,
+            "rope": True,
             "cross_entropy": False,
             "fused_linear_cross_entropy": True,
             "rms_norm": True,
