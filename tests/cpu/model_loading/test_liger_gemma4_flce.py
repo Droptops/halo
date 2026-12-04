@@ -306,8 +306,8 @@ def test_fused_causal_lm_loss_sets_fp32_accum_only_when_many_small_chunks(monkey
         return kwargs["hidden_states"].sum() * 0
 
     monkeypatch.setattr(cross_entropy, "LigerForCausalLMLoss", spy)
-    monkeypatch.setattr(cross_entropy, "_FLCE_TARGET_LOGITS_BYTES", 32 * 2 * 4)  # 4 rows max at V=32, bf16
-    model = types.SimpleNamespace(lm_head=torch.nn.Linear(8, 32, bias=False).to(torch.bfloat16))
+    monkeypatch.setattr(cross_entropy, "_FLCE_TARGET_LOGITS_BYTES", 128 * 2 * 4)  # 4 rows max at V=128, bf16
+    model = types.SimpleNamespace(lm_head=torch.nn.Linear(8, 128, bias=False).to(torch.bfloat16))
     transform = cross_entropy.HeadTransform(softcap=30.0)
 
     # 16 tokens -> 4 chunks (< 16) -> accum_dtype omitted to avoid doubling lm_head grad memory.
@@ -317,7 +317,7 @@ def test_fused_causal_lm_loss_sets_fp32_accum_only_when_many_small_chunks(monkey
     assert "accum_dtype" not in recorded[-1]
     assert recorded[-1]["final_logit_softcapping"] == 30.0
 
-    # 64 tokens -> 16 chunks (>= 16, small vocab within 1 GiB budget) -> accum_dtype=torch.float32 enabled.
+    # 64 tokens -> 16 chunks (>= 16, V/H=16, small vocab within 1 GiB budget) -> accum_dtype=torch.float32 enabled.
     cross_entropy._fused_causal_lm_loss(
         model, transform, torch.randn(1, 64, 8, dtype=torch.bfloat16), torch.zeros(1, 64, dtype=torch.long), None, {}
     )
