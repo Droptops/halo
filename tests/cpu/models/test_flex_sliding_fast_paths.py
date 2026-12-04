@@ -62,8 +62,6 @@ def test_flex_sliding_mask_skips_only_unpadded_causal_cuda_half_precision():
     with (
         patch.object(sdpa_flex_sliding, "_causal_flash_kernel", lambda: fake_kernel),
         patch.object(sdpa_flex_sliding, "sdpa_mask", lambda *a, **k: "SDPA_MASK"),
-        patch.object(sdpa_flex_sliding, "prepare_padding_mask", lambda m, *a: m),
-        patch.object(sdpa_flex_sliding, "_ignore_causal_mask_sdpa", lambda pm, *a, **k: pm is None or bool(pm.all())),
     ):
         # Unpadded bf16 on CUDA with sliding window -> skips dense 4D mask.
         assert (

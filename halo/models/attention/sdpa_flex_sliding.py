@@ -583,7 +583,7 @@ def flex_sliding_mask(
         )
         if effective_dtype in _FLASH_DTYPES:
             padding_mask = prepare_padding_mask(attention_mask, kv_length, kv_offset)
-            if _ignore_causal_mask_sdpa(padding_mask, q_length, kv_length, q_offset, kv_offset, local_size=None):
+            if _ignore_causal_mask_sdpa(padding_mask, q_length, kv_length, q_offset, kv_offset, None):
                 return None
     call_kwargs = {
         "device": device,
