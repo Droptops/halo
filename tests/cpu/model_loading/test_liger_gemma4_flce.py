@@ -276,17 +276,17 @@ def test_gemma4_vlm_pixel_values_fallback_matches_stock_bit_for_bit(monkeypatch)
     [
         (1024, 1),
         (2048, 1),
-        (4096, 1),
-        (8192, 2),
-        (12000, 3),
-        (16384, 4),
-        (32768, 8),
-        (65536, 16),
+        (4096, 2),
+        (8192, 4),
+        (12000, 6),
+        (16384, 8),
+        (32768, 16),
+        (65536, 32),
     ],
 )
 def test_flce_chunk_plan_bounds_gemma4_transient_logits(num_tokens, expected_chunks):
-    """At Gemma 4 26B-A4B's shape (V=262144, H=2816, bf16), adaptive chunking keeps 1k-4k single-chunk and
-    8k-64k bounded to <=2 GiB instead of Liger's default 64 tiny chunks."""
+    """At Gemma 4 26B-A4B's shape (V=262144, H=2816, bf16), adaptive chunking keeps 1k-2k single-chunk and
+    4k-64k bounded to <=1 GiB instead of Liger's default 64 tiny chunks."""
     vocab, hidden, elem_size = 262144, 2816, 2
     chunk_mem_const, num_chunks = cross_entropy._flce_chunk_plan(num_tokens, vocab, hidden, elem_size)
     assert num_chunks == expected_chunks
@@ -297,8 +297,8 @@ def test_flce_chunk_plan_bounds_gemma4_transient_logits(num_tokens, expected_chu
     assert chunk_size * vocab * elem_size <= cross_entropy._FLCE_TARGET_LOGITS_BYTES
 
 
-def test_fused_causal_lm_loss_sets_fp32_accum_only_when_multichunk(monkeypatch):
-    """Single-chunk bf16 skips the extra fp32 grad_weight allocation; multi-chunk turns it on to prevent drift."""
+def test_fused_causal_lm_loss_sets_fp32_accum_only_when_many_small_chunks(monkeypatch):
+    """Few-chunk bf16 skips the extra fp32 grad_weight allocation; many small chunks turn it on within budget."""
     recorded: list[dict] = []
 
     def spy(**kwargs):
@@ -310,16 +310,16 @@ def test_fused_causal_lm_loss_sets_fp32_accum_only_when_multichunk(monkeypatch):
     model = types.SimpleNamespace(lm_head=torch.nn.Linear(8, 32, bias=False).to(torch.bfloat16))
     transform = cross_entropy.HeadTransform(softcap=30.0)
 
-    # 4 tokens -> 1 chunk -> accum_dtype omitted.
+    # 16 tokens -> 4 chunks (< 16) -> accum_dtype omitted to avoid doubling lm_head grad memory.
     cross_entropy._fused_causal_lm_loss(
-        model, transform, torch.randn(1, 4, 8, dtype=torch.bfloat16), torch.zeros(1, 4, dtype=torch.long), None, {}
+        model, transform, torch.randn(1, 16, 8, dtype=torch.bfloat16), torch.zeros(1, 16, dtype=torch.long), None, {}
     )
     assert "accum_dtype" not in recorded[-1]
     assert recorded[-1]["final_logit_softcapping"] == 30.0
 
-    # 16 tokens -> 4 chunks -> accum_dtype=torch.float32 enabled automatically.
+    # 64 tokens -> 16 chunks (>= 16, small vocab within 1 GiB budget) -> accum_dtype=torch.float32 enabled.
     cross_entropy._fused_causal_lm_loss(
-        model, transform, torch.randn(1, 16, 8, dtype=torch.bfloat16), torch.zeros(1, 16, dtype=torch.long), None, {}
+        model, transform, torch.randn(1, 64, 8, dtype=torch.bfloat16), torch.zeros(1, 64, dtype=torch.long), None, {}
     )
     assert recorded[-1]["accum_dtype"] is torch.float32
     assert recorded[-1]["final_logit_softcapping"] == 30.0

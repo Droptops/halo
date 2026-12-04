@@ -27,9 +27,14 @@ _TORCH_CROSS_ENTROPY = F.cross_entropy
 # Target upper bound (bytes) on FLCE's transient [chunk_size, V] logits plane. Liger's default
 # chunk_mem_const=1 sets chunk_size = BT / ceil(V / H), which at V=262144, H=2816 forces 64 tiny
 # chunks at every sequence length — starving SMs in the CE kernel and repeating lm_head weight and
-# grad_weight HBM traffic 64x. Capping the transient buffer at 2 GiB keeps 1k-4k single-chunk and
-# 8k-32k in 2-8 compute-bound 4096-row chunks.
-_FLCE_TARGET_LOGITS_BYTES = 2 * 1024**3
+# grad_weight HBM traffic 64x. Capping the transient buffer at 1 GiB keeps 1k-2k single-chunk and
+# 4k-32k in 2-16 compute-bound 2048-row chunks while saving 1+ GiB at 4k-8k.
+_FLCE_TARGET_LOGITS_BYTES = 1 * 1024**3
+# Only promote FLCE's multi-chunk grad_weight accumulator to fp32 when many chunks would otherwise
+# drift in bf16 AND the fp32 buffer stays within 1 GiB (on 262k-vocab models fp32 grad_weight alone
+# costs 2.75 GiB, whereas 2-8 chunks accumulate accurately in bf16 at half the memory).
+_FLCE_FP32_ACCUM_MIN_CHUNKS = 16
+_FLCE_FP32_ACCUM_MAX_BYTES = 1 * 1024**3
 
 # Multimodal encoder inputs whose presence delegates a patched conditional-generation forward to the
 # class's stock multimodal path rather than the text-only fused loss.
@@ -228,9 +233,14 @@ def _fused_causal_lm_loss(
         loss_kwargs["chunk_mem_const"] = chunk_mem_const
     else:
         num_chunks = _flce_num_chunks(num_tokens, vocab_size, hidden_size, loss_kwargs["chunk_mem_const"])
-    # Single-chunk dW already accumulates in fp32 inside cuBLAS before one final cast; multi-chunk needs an
-    # fp32 accumulator to prevent inter-chunk low-precision rounding drift.
-    if "accum_dtype" not in loss_kwargs and num_chunks > 1 and model.lm_head.weight.dtype != torch.float32:
+    # Single-chunk and few-chunk (2-8) dW accumulate accurately in weight dtype; promote to fp32 only
+    # when many tiny chunks risk inter-chunk rounding drift and the fp32 buffer fits within budget.
+    if (
+        "accum_dtype" not in loss_kwargs
+        and num_chunks >= _FLCE_FP32_ACCUM_MIN_CHUNKS
+        and model.lm_head.weight.dtype != torch.float32
+        and vocab_size * hidden_size * 4 <= _FLCE_FP32_ACCUM_MAX_BYTES
+    ):
         loss_kwargs["accum_dtype"] = torch.float32
 
     result = LigerForCausalLMLoss(
