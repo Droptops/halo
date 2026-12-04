@@ -122,7 +122,7 @@ optimization:
   dataset: "HuggingFaceH4/ultrachat_200k"
   subset: "train_sft"
   dataset_reason: "Trains on the UltraChat 200k data of the official gemma4-26b-a4b-sft-ep2 reference row (and shipped Gemma 4 SFT recipe it derives from), which FineWeb's raw text cannot replace."
-  post: ""
+  post: "https://x.com/mannyv_sol/status/2128842740041712025"
 
 # ------------------------------------------------------------------------------------------------------------
 # 5. Post-training tracks                                                                         (ft-* only)

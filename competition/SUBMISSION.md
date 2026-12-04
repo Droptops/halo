@@ -10,6 +10,7 @@
 - Team lead: `@Droptops`
 - Branch of the public fork that holds the final code: `opt-gemma`
 - Writeup: https://huggingface.co/spaces/Droptops/halo-opt-gemma-writeup
+- Post: https://x.com/mannyv_sol/status/2128842740041712025
 
 ## What changed and why
 
