@@ -149,7 +149,7 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
-final_review: false
+final_review: true
 trajectories:
   - "competition/opt-gemma/artifacts/trajectories.tar.gz"
 builds_on: []
