@@ -3,7 +3,7 @@
 **Track:** `opt-mistral` *(only 26 commits total across 449 participants as of Dec 3 — #2 emptiest optimization track!)*  
 **Official Reference Row:** `mistral-small-4-data-processing-cpu16` *(and evaluate `mistral-small-4-tokenization-cpu16` alongside it)*  
 **Flagship Model:** `mistralai/Mistral-Small-4-119B-2603` (`rev: a11f36bebf709121056b1dbcc943d1c6afbe494d`, public, ungated — only tokenizer + config are read, **zero 240 GB weight download, `$0` GPU needed!**)  
-**Worktree / Branch:** `C:\Users\m4vil\.gemini\antigravity\scratch\halo-opt-mistral` (`opt-mistral`, branched cleanly from `halo/competition` `2edfc96f20515d17341b90bbee25ac3186076df2`).  
+**Worktree / Branch:** `C:\Users\m4vil\.gemini\antigravity\scratch\halo-opt-mistral` (`opt-mistral`, branched cleanly from upstream `competition` `2edfc96f20515d17341b90bbee25ac3186076df2`).  
 **Team Lead:** `@Droptops` | **Agent:** `Antigravity / Gemini 4 Neon`
 
 ---

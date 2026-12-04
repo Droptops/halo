@@ -5,10 +5,13 @@ import os
 import pickle
 from collections.abc import Mapping
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 from datasets import Dataset, DatasetDict, concatenate_datasets, load_dataset, load_from_disk
 
-from halo.data.pipeline.coordinated_map import datasets_cache_dir, run_load_rank_first
+from halo.data.pipeline.coordinated_map import datasets_cache_dir, resolve_map_num_proc, run_load_rank_first
 from halo.data.pipeline.map_cache_key import stamp_cache_key
+from halo.data.preprocessed.byte_bpe import read_parquet_fast
 from halo.data.preprocessed.metadata import is_preprocessed_dataset, load_preprocessed_metadata
 from halo.data.preprocessed.shard_index import SHARD_INDEX_FILE
 from halo.data.render_columns import (
@@ -34,6 +37,7 @@ from halo.data.sources.paths import (
 from halo.data.sources.replica_identity import reject_divergent_replicas
 from halo.data.sources.s3_dataset_store import load_dataset_from_s3_uri, share_control_files
 from halo.data.sources.sharded_dataset import ShardedDatasetLoader
+from halo.hardware import available_cpu_count
 from halo.log import info_logger
 from halo.runtime.collectives import combine_across_ranks
 from halo.runtime.consensus import (
@@ -56,6 +60,29 @@ _DEFAULT_DATA_SEED = 42
 
 # Separates the ``conversation`` fallback from a declared column, the only one worth failing on.
 _UNDECLARED = object()
+
+# Direct PyArrow Parquet read ceiling: avoids datasets' Arrow cache rewrite for files that fit comfortably in RAM.
+_DIRECT_PARQUET_MAX_BYTES = 2 << 30
+_PARQUET_FAST_MIN_BYTES = 1 << 20
+_PARQUET_FINGERPRINT_SAMPLE_BYTES = 65536
+
+
+def _load_local_parquet(key: str) -> DatasetDict:
+    """Read a local Parquet file directly into an Arrow-backed DatasetDict with a fast content-sensitive fingerprint."""
+    stat = os.stat(key)
+    h = hashlib.md5(f"{os.path.abspath(key)}|{stat.st_size}|{stat.st_mtime_ns}".encode())
+    with open(key, "rb") as handle:
+        h.update(handle.read(_PARQUET_FINGERPRINT_SAMPLE_BYTES))
+        if stat.st_size > _PARQUET_FINGERPRINT_SAMPLE_BYTES:
+            handle.seek(max(0, stat.st_size - _PARQUET_FINGERPRINT_SAMPLE_BYTES))
+            h.update(handle.read(_PARQUET_FINGERPRINT_SAMPLE_BYTES))
+    table = None
+    if stat.st_size >= _PARQUET_FAST_MIN_BYTES:
+        parquet_threads = max(1, min(available_cpu_count(), resolve_map_num_proc(None)))
+        table = read_parquet_fast(key, parquet_threads)
+    if table is None:
+        table = pq.read_table(key)
+    return DatasetDict({"train": Dataset(table, fingerprint=h.hexdigest()[:16])})
 
 
 def load_dataset_from_source(path: str) -> Dataset | DatasetDict:
@@ -91,9 +118,11 @@ def load_dataset_from_source(path: str) -> Dataset | DatasetDict:
             logger.info(f"Loading dataset from local {'file' if builder else 'path'}: {key}")
         try:
             if builder is not None:
+                if builder == "parquet" and os.path.isfile(key) and os.path.getsize(key) <= _DIRECT_PARQUET_MAX_BYTES:
+                    return _load_local_parquet(key)
                 return load_dataset(builder, data_files=key, keep_in_memory=False)
             return load_from_disk(key, keep_in_memory=False)
-        except (FileNotFoundError, OSError, ValueError) as e:
+        except (FileNotFoundError, OSError, ValueError, pa.ArrowException) as e:
             raise FileNotFoundError(
                 f"Could not load dataset from local path '{path}'. A path ending in "
                 f"{'/'.join(DATA_FILE_BUILDERS)} is read as a data file; anything else must be a "
