@@ -251,22 +251,24 @@ def test_global_logits_stay_fp32_at_gemma4_scale():
         return errs
 
     calls = []
-    matmul_path = _counting(sdpa_flex_sliding._matmul_global_attention, calls)
-    with patch.object(sdpa_flex_sliding, "_matmul_global_attention", matmul_path):
-        matmul = errors(
+    tiled_path = _counting(sdpa_flex_sliding.tiled_causal_attention, calls)
+    with patch.object(sdpa_flex_sliding, "tiled_causal_attention", tiled_path):
+        tiled = errors(
             sdpa_flex_sliding.flex_sliding_attention(
                 causal_attention(heads, kv_heads, dim), q, k, v, None, scaling=1.0
             )[0]
         )
-    assert calls == [1], "the call must take the matmul path"
+    assert calls == [1], "the call must take the tiled causal attention path"
+    matmul = errors(sdpa_flex_sliding._matmul_global_attention(q, k, v, None, 1.0, True))
     with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
         sdpa = errors(
             torch.nn.functional.scaled_dot_product_attention(
                 q, k.repeat_interleave(group, 1), v.repeat_interleave(group, 1), is_causal=True, scale=1.0
             ).transpose(1, 2)
         )
-    for name, got, floor in zip(("output", "query grad", "key grad", "value grad"), matmul, sdpa, strict=True):
-        assert got <= 1.5 * floor, f"{name}: matmul error {got:.2e} against mem-efficient SDPA's {floor:.2e}"
+    for label, got_errs in (("tiled", tiled), ("matmul", matmul)):
+        for name, got, floor in zip(("output", "query grad", "key grad", "value grad"), got_errs, sdpa, strict=True):
+            assert got <= 1.5 * floor, f"{label} {name}: error {got:.2e} against mem-efficient SDPA's {floor:.2e}"
 
 
 def test_global_matmul_saves_the_budgeted_bytes():
@@ -683,6 +685,118 @@ def test_rows_past_46k_tokens_match_sdpa():
         torch.cuda.empty_cache()
 
 
+def test_tiled_causal_attention_matches_fp64_and_saves_os_memory():
+    """Tiled wide-head causal attention matches fp64 across single-pass, multi-pass, non-power-of-two, multi-batch and
+    partial-grad calls while saving only O(S) activations."""
+    from halo.kernels.tiled_causal_attention import tiled_causal_attention  # noqa: PLC0415
+
+    cases = [
+        (1, 16, 2, 512, 128, 1.0, torch.bfloat16, "qkv"),
+        (2, 16, 2, 512, 777, 512**-0.5, torch.bfloat16, "qkv"),
+        (1, 16, 2, 512, 2048, 1.0, torch.bfloat16, "qkv"),
+        (1, 8, 2, 512, 1536, 1.0, torch.float16, "qkv"),
+        (1, 8, 2, 512, 640, 1.0, torch.bfloat16, "q"),
+        (1, 8, 2, 512, 640, 1.0, torch.bfloat16, "k"),
+        (1, 8, 2, 512, 640, 1.0, torch.bfloat16, "v"),
+        (1, 8, 2, 512, 640, 1.0, torch.bfloat16, ""),
+    ]
+    for batch, heads, kv_heads, dim, seq, scale, dtype, trainable in cases:
+        group = heads // kv_heads
+        gen = torch.Generator(device="cuda").manual_seed(seq + batch * 17)
+        q = (torch.randn(batch, heads, seq, dim, device="cuda", generator=gen) * 0.1).to(dtype)
+        k = (torch.randn(batch, kv_heads, seq, dim, device="cuda", generator=gen) * 0.1).to(dtype)
+        v = (torch.randn(batch, kv_heads, seq, dim, device="cuda", generator=gen) * 0.1).to(dtype)
+        q.requires_grad_("q" in trainable)
+        k.requires_grad_("k" in trainable)
+        v.requires_grad_("v" in trainable)
+        grad = torch.randn(batch, seq, heads, dim, device="cuda", generator=gen).to(dtype)
+
+        saved = {}
+
+        def _pack(t):
+            saved[t.untyped_storage().data_ptr()] = t.untyped_storage().nbytes()
+            return t
+
+        with torch.autograd.graph.saved_tensors_hooks(_pack, lambda t: t):
+            out = tiled_causal_attention(q, k, v, scale)
+        if trainable:
+            out.backward(grad)
+
+        if seq == 2048:
+            # Verify O(S) saved memory: no score-sized [H, S, S] buffer is retained.
+            score_elems = batch * heads * seq * seq
+            score_sized = sum(nb for nb in saved.values() if nb >= score_elems)
+            assert score_sized == 0, f"expected 0 score-sized saved tensors, got {score_sized / 2**20:.1f} MiB"
+
+        q64 = q.detach().double().requires_grad_("q" in trainable)
+        k64 = k.detach().double().requires_grad_("k" in trainable)
+        v64 = v.detach().double().requires_grad_("v" in trainable)
+        causal = torch.ones(seq, seq, dtype=torch.bool, device="cuda").tril()
+        scores = (q64 @ k64.repeat_interleave(group, 1).transpose(-1, -2)) * scale
+        ref = torch.softmax(scores.masked_fill(~causal, float("-inf")), -1) @ v64.repeat_interleave(group, 1)
+        if trainable:
+            ref.transpose(1, 2).backward(grad.double())
+
+        tol = 2e-2 if dtype == torch.bfloat16 else 5e-3
+        assert fro_rel_err(out, ref.transpose(1, 2)) < tol, (seq, dtype, trainable)
+        for name, got, want in (("q", q.grad, q64.grad), ("k", k.grad, k64.grad), ("v", v.grad, v64.grad)):
+            if name in trainable:
+                assert fro_rel_err(got, want) < tol, (seq, dtype, trainable, name)
+            else:
+                assert got is None, (seq, dtype, trainable, name)
+
+
+def test_flash_sliding_skips_dense_mask_and_matches_sdpa():
+    """Unpadded causal bf16 Gemma 4 skips dense sliding masks, runs FlashAttention on sliding layers and tiled causal
+    attention on 512-dim global layers, matching SDPA loss and gradients within bf16 noise."""
+    if sdpa_flex_sliding._causal_flash_kernel() is None:
+        return
+    patch_sdpa_for_wide_heads()
+    name = register_flex_sliding_attention()
+    cfg_sdpa = _config("sdpa", global_head_dim=512)
+    cfg_fast = _config(name, global_head_dim=512)
+    torch.manual_seed(0)
+    reference = Gemma4ForCausalLM(cfg_sdpa).cuda().float()
+    seq = 640
+    gen = torch.Generator().manual_seed(123)
+    ids = torch.randint(3, 256, (2, seq), generator=gen).cuda()
+    attn_mask = torch.ones_like(ids)
+    ref_loss, ref_grads = _loss_and_grads(reference, ids, None)
+
+    errors = {}
+    flash_calls, tiled_calls = [], []
+    for attn, cfg in (("sdpa", cfg_sdpa), (name, cfg_fast)):
+        model = Gemma4ForCausalLM(cfg).cuda().to(torch.bfloat16)
+        model.load_state_dict(reference.state_dict())
+        model.zero_grad(set_to_none=True)
+        with (
+            patch.object(
+                sdpa_flex_sliding,
+                "_try_flash_causal_attention",
+                _counting(sdpa_flex_sliding._try_flash_causal_attention, flash_calls),
+            ),
+            patch.object(
+                sdpa_flex_sliding,
+                "tiled_causal_attention",
+                _counting(sdpa_flex_sliding.tiled_causal_attention, tiled_calls),
+            ),
+        ):
+            out = model(input_ids=ids, attention_mask=attn_mask, labels=ids, use_cache=False)
+            out.loss.backward()
+        grads = {k: p.grad.detach().clone() for k, p in model.named_parameters() if p.grad is not None}
+        errors[attn] = (
+            abs(out.loss.item() - ref_loss.item()),
+            {k: fro_rel_err(grads[k], ref_grads[k]) for k in ref_grads},
+        )
+    assert len(flash_calls) == 2, f"expected 2 sliding layers on FlashAttention, got {len(flash_calls)}"
+    assert len(tiled_calls) == 2, f"expected 2 global layers on tiled causal attention, got {len(tiled_calls)}"
+    sdpa_loss_err, sdpa_errs = errors["sdpa"]
+    fast_loss_err, fast_errs = errors[name]
+    assert fast_loss_err <= 2 * sdpa_loss_err + 2e-3
+    for key, sdpa_err in sdpa_errs.items():
+        assert fast_errs[key] <= 2 * sdpa_err + 2e-3, (key, fast_errs[key], sdpa_err)
+
+
 @gpu_test_main(exact_world_size=1, prefix="flex_sliding")
 def run(ctx) -> dict:
     checks: dict[str, bool] = {}
@@ -737,6 +851,16 @@ def run(ctx) -> dict:
         checks, "full_determinism_after_the_warmup_is_refused", test_full_determinism_after_the_warmup_is_refused
     )
     record_check(checks, "rows_past_46k_tokens_match_sdpa", test_rows_past_46k_tokens_match_sdpa)
+    record_check(
+        checks,
+        "tiled_causal_attention_matches_fp64_and_saves_os_memory",
+        test_tiled_causal_attention_matches_fp64_and_saves_os_memory,
+    )
+    record_check(
+        checks,
+        "flash_sliding_skips_dense_mask_and_matches_sdpa",
+        test_flash_sliding_skips_dense_mask_and_matches_sdpa,
+    )
     return {"checks": checks}
 
 

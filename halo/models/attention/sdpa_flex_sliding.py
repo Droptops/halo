@@ -3,26 +3,44 @@ matmul attention or, on packed rows past its budget, mem-efficient attention per
 
 from __future__ import annotations
 
+import functools
+import inspect
 import logging
+from collections.abc import Callable
 
 import torch
 from torch.nn.attention.flex_attention import BlockMask, flex_attention
-from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
+from transformers.masking_utils import (
+    ALL_MASK_ATTENTION_FUNCTIONS,
+    _ignore_causal_mask_sdpa,
+    prepare_padding_mask,
+    sdpa_mask,
+)
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
 from halo.env import env_flag
-from halo.hardware import is_blackwell_gpu
+from halo.hardware import is_blackwell_gpu, is_hopper_gpu
 from halo.kernels.fp32_matmul import bmm_fp32, to_autocast_dtype
+from halo.kernels.tiled_causal_attention import tiled_causal_attention
 from halo.log import warn_once
 from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
-from halo.models.attention.layout import AttentionCall, attention_call, attention_calls, has_sliding_window_layers
+from halo.models.attention.layout import (
+    AttentionCall,
+    attention_call,
+    attention_calls,
+    has_sliding_window_layers,
+    resolve_qk_v_head_dims,
+)
 from halo.models.attention.selection import (
     FLASH_MAX_HEAD_DIM,
     declared_model_class,
     effective_attn_implementation,
+    flash_attention_deterministic,
+    flash_kernel,
     has_attention_logit_softcap,
     has_head_dim_beyond_flash,
 )
+from halo.models.introspection.config_access import get_config_field, text_config
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +53,11 @@ _SDPA_ONLY_KWARGS = ("s_aux", "softcap", "position_bias")
 _SAVED_BYTES_PER_SCORE = 6
 # 16 heads at 4,096 tokens per row; past it a global layer moves to mem-efficient SDPA.
 MATMUL_GLOBAL_BUDGET_BYTES = 2 * 2**30
+# Minimum sequence length where tiled wide-head causal attention beats single-shot matmul and cuts O(S^2) saves.
+_TILED_CAUSAL_MIN_SEQ = 512
+_FLASH_DTYPES = (torch.bfloat16, torch.float16)
+_FLASH_HEAD_DIM_ALIGN = 8
+_SLIDING_LAYER_TYPES = frozenset({"sliding_attention", "hybrid_sliding"})
 
 # Tuned on Gemma 4's head_dim-256 sliding layers on SM100+. A length-dependent choice would be a guard the compiled
 # kernel recompiles on.
@@ -407,6 +430,178 @@ def _varlen_serves(query: torch.Tensor, key: torch.Tensor, attention_mask: torch
     )
 
 
+@functools.lru_cache(maxsize=1)
+def _causal_flash_kernel() -> tuple[Callable, bool] | None:
+    """Resolve the fastest installed FlashAttention dense kernel (FA3 on Hopper, else FA2), or ``None``."""
+    candidates = ("flash_attention_3", "flash_attention_2") if is_hopper_gpu() else ("flash_attention_2",)
+    for impl in candidates:
+        try:
+            fn = flash_kernel(impl, varlen=False)
+        except ImportError:
+            continue
+        return fn, "deterministic" in inspect.signature(fn).parameters
+    return None
+
+
+def _layer_qk_v_head_dims(decoder, index: int) -> tuple[int, int] | None:
+    view = getattr(decoder, "per_layer_config", None)
+    layer_cfg = None
+    if view is not None:
+        try:
+            layer_cfg = view[index]
+        except (IndexError, TypeError, KeyError):
+            layer_cfg = None
+
+    def field(name: str):
+        if layer_cfg is not None:
+            val = getattr(layer_cfg, name, None)
+            if val is not None:
+                return val
+        per_layer = get_config_field(decoder, f"{name}_per_layer")
+        if isinstance(per_layer, (list, tuple)) and index < len(per_layer) and per_layer[index] is not None:
+            return per_layer[index]
+        return get_config_field(decoder, name)
+
+    head_dim = field("head_dim")
+    if not head_dim:
+        hidden = field("hidden_size")
+        heads = field("num_attention_heads")
+        if hidden and heads:
+            head_dim = int(hidden) // int(heads)
+    qk_dim = field("qk_head_dim")
+    if not qk_dim:
+        nope = field("qk_nope_head_dim")
+        qk_dim = nope + (field("qk_rope_head_dim") or 0) if nope else head_dim
+    v_dim = field("v_head_dim") or head_dim
+    if not qk_dim or not v_dim:
+        return None
+    return int(qk_dim), int(v_dim)
+
+
+def _config_sliding_uses_flash(config) -> bool:
+    """Whether every sliding-window layer of ``config`` fits FlashAttention's dense causal-window contract."""
+    decoder = text_config(config)
+    if (
+        not getattr(decoder, "is_causal", True)
+        or has_attention_logit_softcap(config)
+        or uses_gpt_oss_sinks(config)
+        or (get_config_field(config, "attention_dropout") or 0.0)
+    ):
+        return False
+    layer_types = get_config_field(decoder, "layer_types")
+    if layer_types:
+        sliding_indices = [i for i, lt in enumerate(layer_types) if lt in _SLIDING_LAYER_TYPES]
+        if not sliding_indices:
+            return False
+        for index in sliding_indices:
+            dims = _layer_qk_v_head_dims(decoder, index)
+            if dims is None:
+                return False
+            qk_dim, v_dim = dims
+            if (
+                qk_dim != v_dim
+                or qk_dim < FLEX_MIN_HEAD_DIM
+                or qk_dim > FLASH_MAX_HEAD_DIM
+                or qk_dim % _FLASH_HEAD_DIM_ALIGN != 0
+            ):
+                return False
+        return True
+    try:
+        qk_dim, v_dim = resolve_qk_v_head_dims(config)
+    except Exception:
+        return False
+    return (
+        qk_dim == v_dim and FLEX_MIN_HEAD_DIM <= qk_dim <= FLASH_MAX_HEAD_DIM and qk_dim % _FLASH_HEAD_DIM_ALIGN == 0
+    )
+
+
+def _try_flash_causal_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    scale: float,
+    sliding_window: int | None,
+) -> torch.Tensor | None:
+    """Run FA3 (Hopper) or FA2 over ``[B, H, S, D]`` causal inputs without building a dense mask. Returns ``[B, S, H, D]``."""
+    resolved = _causal_flash_kernel()
+    if resolved is None:
+        return None
+    q, k, v = to_autocast_dtype(query, key, value)
+    if q.dtype not in _FLASH_DTYPES or not (q.dtype == k.dtype == v.dtype):
+        return None
+    flash_fn, has_deterministic = resolved
+    q_bshd = q.transpose(1, 2)
+    k_bshd = k.transpose(1, 2)
+    v_bshd = v.transpose(1, 2)
+    if not q_bshd.is_contiguous():
+        q_bshd = q_bshd.contiguous()
+    if not k_bshd.is_contiguous():
+        k_bshd = k_bshd.contiguous()
+    if not v_bshd.is_contiguous():
+        v_bshd = v_bshd.contiguous()
+    window_size = (sliding_window - 1, 0) if sliding_window else (-1, -1)
+    extra = (
+        {"deterministic": flash_attention_deterministic() or torch.are_deterministic_algorithms_enabled()}
+        if has_deterministic
+        else {}
+    )
+    with torch.autocast(q.device.type, enabled=False):
+        out = flash_fn(q_bshd, k_bshd, v_bshd, softmax_scale=scale, causal=True, window_size=window_size, **extra)
+    return out[0] if isinstance(out, tuple) else out
+
+
+def flex_sliding_mask(
+    batch_size: int,
+    q_length: int,
+    kv_length: int,
+    q_offset: int = 0,
+    kv_offset: int = 0,
+    mask_function=None,
+    attention_mask: torch.Tensor | None = None,
+    local_size: int | None = None,
+    allow_is_causal_skip: bool = True,
+    dtype: torch.dtype | None = None,
+    config=None,
+    device: torch.device | str = "cpu",
+    **kwargs,
+) -> torch.Tensor | None:
+    """Skip materializing a dense 4D sliding mask when FlashAttention serves unpadded causal sliding layers."""
+    if (
+        allow_is_causal_skip
+        and local_size is not None
+        and q_length == kv_length
+        and q_length > 1
+        and q_offset == 0
+        and kv_offset == 0
+        and torch.device(device).type == "cuda"
+        and _causal_flash_kernel() is not None
+        and config is not None
+        and _config_sliding_uses_flash(config)
+    ):
+        effective_dtype = (
+            torch.get_autocast_dtype("cuda") if torch.is_autocast_enabled("cuda") and dtype != torch.float64 else dtype
+        )
+        if effective_dtype in _FLASH_DTYPES:
+            padding_mask = prepare_padding_mask(attention_mask, kv_length, kv_offset)
+            if _ignore_causal_mask_sdpa(padding_mask, q_length, kv_length, q_offset, kv_offset, local_size=None):
+                return None
+    call_kwargs = {
+        "device": device,
+        "local_size": local_size,
+        "allow_is_causal_skip": allow_is_causal_skip,
+        **kwargs,
+    }
+    if mask_function is not None:
+        call_kwargs["mask_function"] = mask_function
+    if dtype is not None:
+        call_kwargs["dtype"] = dtype
+    if config is not None:
+        call_kwargs["config"] = config
+    return sdpa_mask(
+        batch_size, q_length, kv_length, q_offset, kv_offset, attention_mask=attention_mask, **call_kwargs
+    )
+
+
 def flex_sliding_attention(
     module: torch.nn.Module,
     query: torch.Tensor,
@@ -419,8 +614,9 @@ def flex_sliding_attention(
     is_causal: bool | None = None,
     **kwargs,
 ) -> tuple[torch.Tensor, None]:
-    """Mem-efficient-only causal global calls within the budget on matmul attention, masked causal calls on
-    FlexAttention, wide-head ones past the budget on mem-efficient attention per document, the rest on ``sdpa``."""
+    """Unmasked causal narrow-head layers on FlashAttention (FA3/FA2), wide-head causal global layers on tiled
+    O(S)-memory matmul attention, masked causal calls on FlexAttention, wide-head packed rows past the matmul budget
+    on per-document mem-efficient attention, the rest on ``sdpa``."""
     boolean_mask = attention_mask is None or attention_mask.dtype == torch.bool
     eligible = (
         query.is_cuda
@@ -430,6 +626,23 @@ def flex_sliding_attention(
         and getattr(module, "is_causal", False)
         and all(kwargs.get(name) is None for name in _SDPA_ONLY_KWARGS)
     )
+    causal = module.is_causal if is_causal is None else is_causal
+    scale = query.shape[-1] ** -0.5 if scaling is None else scaling
+
+    if (
+        eligible
+        and attention_mask is None
+        and causal
+        and query.shape[-2] == key.shape[-2]
+        and query.shape[-2] > 1
+        and query.shape[-1] == value.shape[-1] <= FLASH_MAX_HEAD_DIM
+        and query.shape[-1] >= FLEX_MIN_HEAD_DIM
+        and query.shape[-1] % _FLASH_HEAD_DIM_ALIGN == 0
+    ):
+        flash_out = _try_flash_causal_attention(query, key, value, scale, sliding_window)
+        if flash_out is not None:
+            return flash_out, None
+
     mem_efficient_only = (
         eligible
         and sliding_window is None
@@ -437,12 +650,19 @@ def flex_sliding_attention(
         # SDPA would run this head on its mem-efficient kernel alone.
         and (query.shape[-1] > FLASH_MAX_HEAD_DIM or not torch.backends.cuda.flash_sdp_enabled())
     )
-    scale = query.shape[-1] ** -0.5 if scaling is None else scaling
+    if (
+        mem_efficient_only
+        and attention_mask is None
+        and causal
+        and query.shape[-2] == key.shape[-2] >= _TILED_CAUSAL_MIN_SEQ
+    ):
+        q_cast, k_cast, v_cast = to_autocast_dtype(query, key, value)
+        if q_cast.dtype in _FLASH_DTYPES and q_cast.dtype == k_cast.dtype == v_cast.dtype:
+            return tiled_causal_attention(q_cast, k_cast, v_cast, scale), None
     if (
         mem_efficient_only
         and query.shape[:-1].numel() * key.shape[-2] * _SAVED_BYTES_PER_SCORE <= MATMUL_GLOBAL_BUDGET_BYTES
     ):
-        causal = module.is_causal if is_causal is None else is_causal
         return _matmul_global_attention(query, key, value, attention_mask, scale, causal), None
     if eligible and _flex_serves(module, query, key, value, attention_mask, sliding_window, scaling):
         block_masks = row_block_masks(attention_mask)
@@ -452,6 +672,10 @@ def flex_sliding_attention(
         documents = causal_documents(attention_mask)
         if documents is not None:
             return _varlen_causal_attention(query, key, value, documents, scale), None
+    if attention_mask is None and sliding_window is not None and causal and query.shape[-2] >= sliding_window:
+        pos = torch.arange(query.shape[-2], device=query.device)
+        k_pos = torch.arange(key.shape[-2], device=key.device)
+        attention_mask = ((k_pos[None] <= pos[:, None]) & (pos[:, None] - k_pos[None] < sliding_window))[None, None]
     return ALL_ATTENTION_FUNCTIONS["sdpa"](
         module, query, key, value, attention_mask, dropout=dropout, scaling=scaling, is_causal=is_causal, **kwargs
     )
@@ -460,11 +684,11 @@ def flex_sliding_attention(
 def register_flex_sliding_attention() -> str:
     if SDPA_FLEX_SLIDING not in ALL_ATTENTION_FUNCTIONS:
         ALL_ATTENTION_FUNCTIONS.register(SDPA_FLEX_SLIDING, flex_sliding_attention)
-        ALL_MASK_ATTENTION_FUNCTIONS.register(SDPA_FLEX_SLIDING, sdpa_mask)
+        ALL_MASK_ATTENTION_FUNCTIONS.register(SDPA_FLEX_SLIDING, flex_sliding_mask)
         logger.info(
-            f"Registered attention '{SDPA_FLEX_SLIDING}': masked causal layers (sliding windows, packed "
-            "documents) on compiled block-sparse FlexAttention, mem-efficient-only global layers on matmul "
-            "attention or, on packed rows past its budget, per-document mem-efficient attention, the rest on SDPA."
+            f"Registered attention '{SDPA_FLEX_SLIDING}': unmasked causal narrow-head layers on FlashAttention "
+            "(FA3/FA2), wide-head global causal layers on O(S)-memory tiled matmul attention, masked causal layers "
+            "(sliding windows, packed documents) on compiled block-sparse FlexAttention, the rest on SDPA."
         )
     return SDPA_FLEX_SLIDING
 
