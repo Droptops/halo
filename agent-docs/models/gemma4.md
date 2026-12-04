@@ -11,10 +11,8 @@ Per-axis support: [Compatibility matrix](README.md#compatibility-matrix).
 - The router is a sibling of the experts, not a child: `Gemma4TextRouter` lives in `Gemma4TextDecoderLayer` next to them. The wrapper only replaces the experts; the router stays FSDP-managed.
 - Routing input: pre-normalized weights from the sibling router (per-expert-scaled, not raw logits).
 - Activation: tanh-GeGLU (fused gate_up), run through the fused Triton kernel (`halo/kernels/fused_glu.py`) when the activation is the genuine `gelu_pytorch_tanh`; logged as `glu_combine=gelu_tanh`.
-- Norms: `Gemma4RMSNorm` (scaled and weightless) runs torch's fused `F.rms_norm`, which normalizes and multiplies the weight in fp32 and casts once, in Gemma's own order. The Liger spec takes the norm role from upstream with `rms_norm_kernel="native"` and `rms_norm_casting_mode="gemma"`.
-- Liger: every decoder layer keeps a dense `Gemma4TextMLP` beside its experts, which the EP layer never touches. Halo's delegating spec fuses it (`geglu`, probing the activation the same way) so it stays fused under EP, and takes the norms as above; upstream's `gemma4_text` applier serves the fused loss.
-
-    The fused loss is forced off for `Gemma4ForConditionalGeneration` checkpoints, whose own head runs ([Liger Kernels](../optimization/liger-kernels.md#fused-loss-under-a-multimodal-wrapper)).
+- Norms: `Gemma4RMSNorm` (scaled and weightless) runs torch's fused `F.rms_norm`, which normalizes and multiplies the weight in fp32 and casts once, in Gemma's own order. The Liger spec serves the norm role with `rms_norm_kernel="native"` and `rms_norm_casting_mode="gemma"`.
+- Liger: Halo's native spec covers both `gemma4_text` and `gemma4`. It fuses the dense `Gemma4TextMLP` beside every layer's experts (probing the activation so it stays fused under EP), runs `Gemma4RMSNorm` on torch's fused kernel, and defaults to Halo's softcapped fused linear cross-entropy (`flce_default=True`, eliminating the `[B*S, 262144]` logits plane with adaptive chunk sizing). Multimodal inputs (`pixel_values`, `pixel_values_videos`, `input_features`, `mm_encoder_outputs`) fall back cleanly to the stock `Gemma4ForConditionalGeneration.forward` ([Liger Kernels](../optimization/liger-kernels.md#supported-models)).
 
 - Storage: `gate_up_proj [E, H, 2M]`, `down_proj [E, M, H]` (matmul convention; the HF checkpoint is `[E, 2M, H]` / `[E, H, M]`, transposed on load). Compute via Grouped GEMM.
 

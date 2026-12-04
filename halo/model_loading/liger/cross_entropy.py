@@ -24,6 +24,30 @@ from halo.models.upstream.upstream_guard import resolve_cache_name, takes_legacy
 # Captured before any patch so the CPU / unsupported-kwarg fallback below cannot recurse.
 _TORCH_CROSS_ENTROPY = F.cross_entropy
 
+# Target upper bound (bytes) on FLCE's transient [chunk_size, V] logits plane. Liger's default
+# chunk_mem_const=1 sets chunk_size = BT / ceil(V / H), which at V=262144, H=2816 forces 64 tiny
+# chunks at every sequence length — starving SMs in the CE kernel and repeating lm_head weight and
+# grad_weight HBM traffic 64x. Capping the transient buffer at 2 GiB keeps 1k-4k single-chunk and
+# 8k-32k in 2-8 compute-bound 4096-row chunks.
+_FLCE_TARGET_LOGITS_BYTES = 2 * 1024**3
+
+# Multimodal encoder inputs whose presence delegates a patched conditional-generation forward to the
+# class's stock multimodal path rather than the text-only fused loss.
+_MULTIMODAL_INPUT_KEYS = ("pixel_values", "pixel_values_videos", "input_features", "mm_encoder_outputs")
+
+# Liger-only loss kwargs injected by TRL / DistributedSFTTrainer or FLCE callers that stock forwards
+# and text backbones do not consume.
+_LIGER_ONLY_LOSS_KWARGS = frozenset(
+    {
+        "return_token_accuracy",
+        "use_token_scaling",
+        "return_predicted_tokens",
+        "return_z_loss",
+        "chunk_mem_const",
+        "accum_dtype",
+    }
+)
+
 
 @functools.lru_cache(maxsize=1)
 def _default_ce():
@@ -92,6 +116,48 @@ def patch_loss_utils_cross_entropy() -> None:
     loss_utils.nn = _LOSS_UTILS_NN
 
 
+def _cdiv(numerator: int, denominator: int) -> int:
+    return (numerator + denominator - 1) // denominator
+
+
+def _flce_num_chunks(num_tokens: int, vocab_size: int, hidden_size: int, chunk_mem_const: int) -> int:
+    """Mirror ``liger_kernel.ops.fused_linear_cross_entropy``'s chunk count for ``chunk_mem_const``."""
+    if num_tokens <= 0 or vocab_size <= 0 or hidden_size <= 0 or chunk_mem_const <= 0:
+        return 1
+    inc_factor = _cdiv(vocab_size, chunk_mem_const * hidden_size)
+    raw_chunk = _cdiv(num_tokens, inc_factor)
+    chunk_size = min(1 << (raw_chunk - 1).bit_length(), num_tokens)
+    return _cdiv(num_tokens, chunk_size)
+
+
+def _flce_chunk_plan(
+    num_tokens: int,
+    vocab_size: int,
+    hidden_size: int,
+    element_size: int,
+    target_bytes: int | None = None,
+) -> tuple[int, int]:
+    """``(chunk_mem_const, num_chunks)`` bounding FLCE's transient ``[chunk_size, vocab_size]`` logits
+    buffer to ``target_bytes`` while keeping each chunk large enough to saturate compute and SMs."""
+    if target_bytes is None:
+        target_bytes = _FLCE_TARGET_LOGITS_BYTES
+    if num_tokens <= 0 or vocab_size <= 0 or hidden_size <= 0 or element_size <= 0:
+        return 1, 1
+    max_rows = max(1, target_bytes // (vocab_size * element_size))
+    # Round down to a power of two so Liger's next_power_of_2(cdiv(BT, inc_factor)) stays within max_rows.
+    target_rows = 1 << (max_rows.bit_length() - 1)
+    if num_tokens <= target_rows:
+        chunk_mem_const = max(1, _cdiv(vocab_size, hidden_size))
+    else:
+        desired_chunks = _cdiv(num_tokens, target_rows)
+        chunk_mem_const = max(1, vocab_size // (hidden_size * desired_chunks))
+    return chunk_mem_const, _flce_num_chunks(num_tokens, vocab_size, hidden_size, chunk_mem_const)
+
+
+def _has_multimodal_inputs(kwargs: dict) -> bool:
+    return any(kwargs.get(key) is not None for key in _MULTIMODAL_INPUT_KEYS)
+
+
 def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_labels: bool) -> tuple[bool, HeadTransform]:
     """Whether a forward scores through the fused loss (unset, a training forward with labels does), and the family's
     head transform; checked before the backbone runs."""
@@ -100,11 +166,11 @@ def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_label
     if skip_logits is None:
         skip_logits = model.training and has_labels
     transform = resolve_head_transform_spec(type(model)).transform(model.config)
-    if skip_logits and (transform.softcap is not None or transform.vocab_size is not None):
+    if skip_logits and transform.vocab_size is not None:
         raise ValueError(
             f"Liger fused_linear_cross_entropy cannot reproduce the head of {type(model).__name__} "
             f"({transform}): the fused loss contracts the hidden states with lm_head.weight directly, "
-            f"so a softcap or a vocabulary cut would be dropped. Set fused_linear_cross_entropy: false "
+            f"so a vocabulary cut would be dropped. Set fused_linear_cross_entropy: false "
             f"in liger_kernel_config."
         )
     return skip_logits, transform
@@ -128,9 +194,10 @@ def _resolve_router_logits_flag(model: nn.Module, explicit: bool | None, router_
 
 
 def _fused_causal_lm_loss(
-    model: nn.Module, transform, hidden_states: torch.Tensor, labels, shift_labels, kwargs: dict
+    model: nn.Module, transform: HeadTransform, hidden_states: torch.Tensor, labels, shift_labels, kwargs: dict
 ) -> tuple[torch.Tensor, torch.Tensor | None]:
-    """The fused loss and token accuracy over the kept hidden states, the logit scale folded onto them."""
+    """The fused loss and token accuracy over the kept hidden states, folding logit scale onto them and
+    forwarding any head softcap into Liger's cross-entropy kernel."""
     if getattr(model.lm_head, "bias", None) is not None:
         raise ValueError(
             f"Liger fused_linear_cross_entropy computes logits from lm_head.weight alone, but "
@@ -144,25 +211,51 @@ def _fused_causal_lm_loss(
     fused_hidden_states = transform.scale_hidden(hidden_states)
     if transform.logit_scale is not None:
         fused_hidden_states = fused_hidden_states * transform.logit_scale
+    if not fused_hidden_states.is_contiguous():
+        fused_hidden_states = fused_hidden_states.contiguous()
+
+    loss_kwargs = dict(kwargs)
+    num_items = loss_kwargs.get("num_items_in_batch")
+    if torch.is_tensor(num_items) and num_items.device != fused_hidden_states.device:
+        loss_kwargs["num_items_in_batch"] = num_items.to(fused_hidden_states.device)
+
+    vocab_size, hidden_size = model.lm_head.weight.shape
+    num_tokens = fused_hidden_states.numel() // hidden_size
+    if "chunk_mem_const" not in loss_kwargs:
+        chunk_mem_const, num_chunks = _flce_chunk_plan(
+            num_tokens, vocab_size, hidden_size, fused_hidden_states.element_size()
+        )
+        loss_kwargs["chunk_mem_const"] = chunk_mem_const
+    else:
+        num_chunks = _flce_num_chunks(num_tokens, vocab_size, hidden_size, loss_kwargs["chunk_mem_const"])
+    # Single-chunk dW already accumulates in fp32 inside cuBLAS before one final cast; multi-chunk needs an
+    # fp32 accumulator to prevent inter-chunk low-precision rounding drift.
+    if "accum_dtype" not in loss_kwargs and num_chunks > 1 and model.lm_head.weight.dtype != torch.float32:
+        loss_kwargs["accum_dtype"] = torch.float32
+
     result = LigerForCausalLMLoss(
         hidden_states=fused_hidden_states,
         lm_head_weight=model.lm_head.weight,
         labels=labels,
         shift_labels=shift_labels,
         # Off the head, as a composite wrapper's `config.hidden_size` is the wrapper's.
-        hidden_size=model.lm_head.weight.shape[-1],
-        **kwargs,
+        hidden_size=hidden_size,
+        final_logit_softcapping=transform.softcap,
+        **loss_kwargs,
     )
     loss, _, token_accuracy, _ = unpack_cross_entropy_result(result)
     return loss, token_accuracy
 
 
-def build_lce_forward(router_aux_loss_in_head: bool = False, fp32_logits: bool = False) -> Callable:
+def build_lce_forward(
+    router_aux_loss_in_head: bool = False,
+    fp32_logits: bool = False,
+    multimodal_fallback: Callable | None = None,
+) -> Callable:
     """A fused-loss ``forward`` applying the family's head transform. A logit scale folds onto the hidden states
-    (``(s·h) @ Wᵀ == s·(h @ Wᵀ)``), bit-exact in bf16 for power-of-two scales; a softcap or vocabulary cut is refused.
-    ``router_aux_loss_in_head`` refuses ``output_router_logits``, since nothing would add that term to the
-    objective. ``fp32_logits`` casts the logits of a forward that returns them, as the family's own head does. The
-    backbone takes and returns the cache under the name its forward declares, since remote code keeps the legacy one."""
+    (``(s·h) @ Wᵀ == s·(h @ Wᵀ)``), a softcap runs inside Liger's cross-entropy kernel, and a vocabulary cut is
+    refused. ``router_aux_loss_in_head`` refuses ``output_router_logits``, since nothing would add that term to the
+    objective. ``fp32_logits`` casts returned logits, and multimodal inputs delegate to ``multimodal_fallback``."""
 
     @takes_legacy_cache_names
     def lce_forward(
@@ -178,6 +271,24 @@ def build_lce_forward(router_aux_loss_in_head: bool = False, fp32_logits: bool =
         skip_logits: bool | None = None,
         **kwargs,
     ) -> LigerMoeCausalLMOutputWithPast:
+        if _has_multimodal_inputs(kwargs):
+            if multimodal_fallback is not None:
+                fallback_kwargs = {k: v for k, v in kwargs.items() if k not in _LIGER_ONLY_LOSS_KWARGS}
+                fallback_cache_name = resolve_cache_name(multimodal_fallback)
+                return multimodal_fallback(
+                    self,
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    inputs_embeds=inputs_embeds,
+                    labels=labels,
+                    use_cache=use_cache,
+                    logits_to_keep=logits_to_keep,
+                    **{fallback_cache_name: cache},
+                    **fallback_kwargs,
+                )
+            skip_logits = False
+
         shift_labels = kwargs.pop("shift_labels", None)
         # From kwargs: `honors_router_logits_flag` looks for this parameter on the forward, and declaring it would
         # report that a family whose head lacks it honors the flag, moving its router balancing off `bias_update`.
@@ -189,6 +300,7 @@ def build_lce_forward(router_aux_loss_in_head: bool = False, fp32_logits: bool =
         if router_logits_flag is not None:
             kwargs["output_router_logits"] = router_logits_flag
 
+        backbone_kwargs = {k: v for k, v in kwargs.items() if k not in _LIGER_ONLY_LOSS_KWARGS}
         cache_name = resolve_cache_name(self.model.forward)
         outputs = self.model(
             input_ids=input_ids,
@@ -197,7 +309,7 @@ def build_lce_forward(router_aux_loss_in_head: bool = False, fp32_logits: bool =
             inputs_embeds=inputs_embeds,
             use_cache=use_cache,
             **{cache_name: cache},
-            **kwargs,
+            **backbone_kwargs,
         )
 
         slice_indices = slice(-logits_to_keep, None) if isinstance(logits_to_keep, int) else logits_to_keep

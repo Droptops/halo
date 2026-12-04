@@ -337,10 +337,10 @@ def test_the_trainer_re_sanitization_forces_the_swap_off_too(model_type, paralle
     assert config["rms_norm"] is not _toolkit_takes_over(model_type, "rms_norm")
 
 
-@pytest.mark.parametrize(("model_type", "role"), [("gpt_oss", "rms_norm"), ("gemma4_text", "geglu")])
+@pytest.mark.parametrize(("model_type", "role"), [("gpt_oss", "rms_norm"), ("qwen3_5_moe", "swiglu")])
 def test_the_trainer_re_sanitization_turns_the_taken_over_roles_off(model_type, role):
     """Upstream's instance patch would bind its variant over the family's (the llama-cast norm over GptOss's
-    Gemma-cast one)."""
+    Gemma-cast one, or LigerExperts over Qwen3.5 MoE's routed experts)."""
     assert role in liger_applier(model_type).spec.upstream_off, "premise: the spec took it over"
     assert _trainer_liger_config(CONFIG_MAPPING[model_type](), {role: True})[role] is False
 

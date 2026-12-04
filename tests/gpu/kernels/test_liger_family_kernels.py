@@ -18,6 +18,8 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 from halo.distributed.expert_parallel.config import EPConfig
 from halo.distributed.expert_parallel.parallelize import apply_ep_layers
 from halo.model_loading.liger.family_specs import LIGER_FAMILY_SPECS
+from halo.model_loading.liger.fused_modules import apply_fused_modules_to_model
+from tests.common.composite_rows import composite_model_and_rows
 from tests.common.ep_reference import compare_grad, ep_layers
 from tests.common.harness import gpu_test_main, record_check
 from tests.common.liger_appliers import liger_applier
@@ -29,6 +31,7 @@ from tests.common.models import (
 )
 from tests.common.numerics import cos_sim, max_abs_rel_err, max_or_nan
 from tests.common.rank_log import log
+from tests.common.tiny_models import TINY_MOE_VLM_FAMILIES
 
 SEED = 42
 BATCH, SEQ, HIDDEN, INTERMEDIATE, HEAD_DIM = 2, 64, 256, 512, 128
@@ -415,6 +418,99 @@ def _check_fused_head(model_type, tiny_config, device) -> None:
     assert worst_cos > GRAD_COS_MIN, f"{model_type} gradient {worst_name} diverged (cos={worst_cos:.5f})"
 
 
+def _check_gemma4_softcapped_fused_head(device) -> None:
+    """Real Triton softcapped FLCE on ``Gemma4ForConditionalGeneration``: fp32 + bf16 loss & gradient parity
+    (with ``final_logit_softcapping=30.0``, ``ignore_index=-100``, ``num_items_in_batch``, multi-chunk
+    ``accum_dtype=fp32``), plus bit-exact VLM ``pixel_values`` fallback."""
+    gemma4_spec = next(spec for spec in LIGER_FAMILY_SPECS if "gemma4" in spec.model_types)
+    for dtype, loss_tol, grad_cos_min in ((torch.float32, 1e-4, 0.9999), (torch.bfloat16, LOSS_ATOL, GRAD_COS_MIN)):
+        torch.manual_seed(SEED)
+        reference = (
+            TINY_MOE_VLM_FAMILIES["gemma4"]
+            .build({"attn_implementation": "eager", "final_logit_softcapping": 30.0})
+            .to(device=device, dtype=dtype)
+        )
+        with torch.no_grad():
+            reference.lm_head.weight.mul_(4.0)
+        reference.train()
+
+        vocab_size = reference.config.get_text_config().vocab_size
+        input_ids = torch.randint(3, vocab_size, (BATCH, SEQ), device=device)
+        labels = input_ids.clone()
+        labels[:, :5] = -100
+        labels[:, -3:] = -100
+
+        for num_items in (None, int((labels[:, 1:] != -100).sum().item())):
+            extra = {} if num_items is None else {"num_items_in_batch": num_items}
+            reference.zero_grad(set_to_none=True)
+            ref_out = reference(input_ids=input_ids, labels=labels, use_cache=False, **extra)
+            ref_out.loss.backward()
+            ref_grads = {n: p.grad.detach().clone() for n, p in reference.named_parameters() if p.grad is not None}
+
+            torch.manual_seed(SEED)
+            fused = (
+                TINY_MOE_VLM_FAMILIES["gemma4"]
+                .build({"attn_implementation": "eager", "final_logit_softcapping": 30.0})
+                .to(device=device, dtype=dtype)
+            )
+            fused.load_state_dict(reference.state_dict())
+            apply_fused_modules_to_model(fused, gemma4_spec, {"fused_linear_cross_entropy": True})
+            fused.train()
+            # Force multi-chunk when num_items is set so the fp32 accum_dtype path runs on real Triton too.
+            chunk_extra = {"chunk_mem_const": 1} if num_items is not None else {}
+            fused_out = fused(
+                input_ids=input_ids,
+                labels=labels,
+                use_cache=False,
+                skip_logits=True,
+                return_token_accuracy=True,
+                **extra,
+                **chunk_extra,
+            )
+            assert fused_out.logits is None, "Gemma 4 fused head materialized logits"
+            assert fused_out.token_accuracy is not None, "Gemma 4 fused head omitted token_accuracy"
+            fused_out.loss.backward()
+
+            delta = abs(fused_out.loss.item() - ref_out.loss.item())
+            fused_grads = {n: p.grad for n, p in fused.named_parameters() if p.grad is not None}
+            assert fused_grads.keys() == ref_grads.keys()
+            cosines = {n: cos_sim(g, ref_grads[n], label=n) for n, g in fused_grads.items()}
+            worst_name = min(cosines, key=cosines.get)
+            worst_cos = cosines[worst_name]
+            log(
+                f"  gemma4[{dtype}, num_items={num_items}]: loss {ref_out.loss.item():.6f} vs "
+                f"{fused_out.loss.item():.6f} (Δ{delta:.2e}), worst grad cos {worst_cos:.5f} ({worst_name})"
+            )
+            assert delta < loss_tol, f"gemma4[{dtype}] fused loss differs by {delta:.3e}"
+            assert worst_cos > grad_cos_min, f"gemma4[{dtype}] grad {worst_name} diverged (cos={worst_cos:.5f})"
+
+    # VLM pixel_values fallback on CUDA: bit-exact parity with stock forward.
+    torch.manual_seed(SEED)
+    vlm_ref, image_row, _ = composite_model_and_rows("gemma4")
+    vlm_ref = vlm_ref.to(device=device, dtype=torch.bfloat16).train()
+    image_row = {
+        k: v.to(device=device, dtype=torch.bfloat16) if v.is_floating_point() else v.to(device=device)
+        for k, v in image_row.items()
+    }
+    image_labels = image_row["labels"].clone()
+    image_labels[image_row["input_ids"] == vlm_ref.config.image_token_id] = -100
+    image_row["labels"] = image_labels
+
+    torch.manual_seed(SEED)
+    vlm_patched, _, _ = composite_model_and_rows("gemma4")
+    vlm_patched = vlm_patched.to(device=device, dtype=torch.bfloat16).train()
+    vlm_patched.load_state_dict(vlm_ref.state_dict())
+    apply_fused_modules_to_model(vlm_patched, gemma4_spec, {"fused_linear_cross_entropy": True})
+
+    ref_vlm_out = vlm_ref(**image_row, use_cache=False)
+    ref_vlm_out.loss.backward()
+    patched_vlm_out = vlm_patched(**image_row, use_cache=False, skip_logits=True, return_token_accuracy=True)
+    patched_vlm_out.loss.backward()
+    assert patched_vlm_out.logits is not None and torch.equal(patched_vlm_out.loss, ref_vlm_out.loss)
+    assert torch.equal(patched_vlm_out.logits, ref_vlm_out.logits)
+    log("  gemma4[vlm_fallback]: bit-exact logits, loss, and fallback verified")
+
+
 @gpu_test_main(min_world_size=1, prefix="test_liger_family_kernels")
 def run(ctx) -> dict:
     checks: dict[str, bool] = {}
@@ -424,6 +520,11 @@ def run(ctx) -> dict:
     stock = {spec.model_types[0]: _snapshot_stock_classes(spec) for spec in NATIVE_SPECS}
 
     log("\n--- fused head (whole model) ---")
+    record_check(
+        checks,
+        "fused_head[gemma4_softcap]",
+        lambda: _check_gemma4_softcapped_fused_head(ctx.device),
+    )
     for model_type, tiny_config in FUSED_HEAD_FAMILIES.items():
         record_check(
             checks,
