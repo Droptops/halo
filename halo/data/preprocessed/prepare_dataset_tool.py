@@ -90,10 +90,10 @@ def apply_tokenizer_overrides(tokenizer, config: PreprocessingConfig) -> None:
 
 def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
     logger.info(f"Loading tokenizer from {config.model_name_or_path}")
-    if config.mode == "text" and config.tokenizer_backend == "hf":
+    if getattr(config, "mode", None) == "text" and getattr(config, "tokenizer_backend", None) == "hf":
         start_kernel_compile(model_dir=config.model_name_or_path)
     extra_kwargs = {}
-    if not config.trust_remote_code:
+    if not getattr(config, "trust_remote_code", False):
         added_decoder = extract_local_added_tokens_decoder(config.model_name_or_path)
         if added_decoder is not None:
             extra_kwargs["added_tokens_decoder"] = added_decoder
@@ -362,8 +362,8 @@ def run_dataset_preparation(args: PrepareDatasetArguments, config: Preprocessing
             staged = stage_remote_output(output_type, output_key, scratch, args)
         if (
             not config.is_vlm
-            and config.mode == "text"
-            and config.tokenizer_backend == "hf"
+            and getattr(config, "mode", None) == "text"
+            and getattr(config, "tokenizer_backend", None) == "hf"
             and os.path.isdir(config.model_name_or_path)
             and os.path.isfile(args.input)
             and args.input.endswith(".parquet")
