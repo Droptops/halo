@@ -272,21 +272,21 @@ def test_gemma4_vlm_pixel_values_fallback_matches_stock_bit_for_bit(monkeypatch)
 
 
 @pytest.mark.parametrize(
-    ("num_tokens", "expected_chunks"),
+    ("num_tokens", "expected_chunks", "expected_cap_bytes"),
     [
-        (1024, 1),
-        (2048, 2),
-        (4096, 4),
-        (8192, 8),
-        (12000, 12),
-        (16384, 16),
-        (32768, 32),
-        (65536, 64),
+        (1024, 1, cross_entropy._FLCE_TARGET_LOGITS_BYTES),
+        (2048, 2, cross_entropy._FLCE_TARGET_LOGITS_BYTES),
+        (4096, 4, cross_entropy._FLCE_TARGET_LOGITS_BYTES),
+        (5120, 5, cross_entropy._FLCE_TARGET_LOGITS_BYTES),
+        (8192, 16, cross_entropy._FLCE_LONG_SEQ_TARGET_LOGITS_BYTES),
+        (12000, 24, cross_entropy._FLCE_LONG_SEQ_TARGET_LOGITS_BYTES),
+        (16384, 32, cross_entropy._FLCE_LONG_SEQ_TARGET_LOGITS_BYTES),
+        (32768, 64, cross_entropy._FLCE_LONG_SEQ_TARGET_LOGITS_BYTES),
     ],
 )
-def test_flce_chunk_plan_bounds_gemma4_transient_logits(num_tokens, expected_chunks):
-    """At Gemma 4 26B-A4B's shape (V=262144, H=2816, bf16), adaptive chunking keeps 1k single-chunk and
-    2k-64k bounded to <=512 MiB instead of Liger's default 64 tiny chunks."""
+def test_flce_chunk_plan_bounds_gemma4_transient_logits(num_tokens, expected_chunks, expected_cap_bytes):
+    """At Gemma 4 26B-A4B's shape (V=262144, H=2816, bf16), adaptive chunking keeps 1k single-chunk,
+    2k-5k bounded to <=512 MiB, and >=8k bounded to <=256 MiB instead of Liger's default 64 tiny chunks."""
     vocab, hidden, elem_size = 262144, 2816, 2
     chunk_mem_const, num_chunks = cross_entropy._flce_chunk_plan(num_tokens, vocab, hidden, elem_size)
     assert num_chunks == expected_chunks
@@ -294,7 +294,7 @@ def test_flce_chunk_plan_bounds_gemma4_transient_logits(num_tokens, expected_chu
     inc_factor = cross_entropy._cdiv(vocab, chunk_mem_const * hidden)
     raw_chunk = cross_entropy._cdiv(num_tokens, inc_factor)
     chunk_size = min(1 << (raw_chunk - 1).bit_length(), num_tokens)
-    assert chunk_size * vocab * elem_size <= cross_entropy._FLCE_TARGET_LOGITS_BYTES
+    assert chunk_size * vocab * elem_size <= expected_cap_bytes
 
 
 def test_fused_causal_lm_loss_sets_fp32_accum_only_when_many_small_chunks(monkeypatch):

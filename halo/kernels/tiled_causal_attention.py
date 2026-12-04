@@ -459,7 +459,10 @@ class _ExactSDPAFwdTiledBwdAttention(torch.autograd.Function):
         records_grad = any(ctx.needs_input_grad[:3])
 
         k_rep = key.repeat_interleave(group, dim=1) if group > 1 else key
-        v_rep = value.repeat_interleave(group, dim=1) if group > 1 else value
+        if key.data_ptr() == value.data_ptr() and key.shape == value.shape and key.stride() == value.stride():
+            v_rep = k_rep
+        else:
+            v_rep = value.repeat_interleave(group, dim=1) if group > 1 else value
         out, lse, *_ = torch.ops.aten._efficient_attention_forward(
             query.transpose(1, 2),
             k_rep.transpose(1, 2),
@@ -474,8 +477,10 @@ class _ExactSDPAFwdTiledBwdAttention(torch.autograd.Function):
             compute_log_sumexp=records_grad,
             scale=scale,
         )
+        del k_rep, v_rep
+        out = out.contiguous()
         if records_grad:
-            ctx.save_for_backward(query, key, value, out.contiguous(), lse[:, :, :seq].float().contiguous())
+            ctx.save_for_backward(query, key, value, out, lse[:, :, :seq].float().contiguous())
             ctx.scale = scale
         return out
 

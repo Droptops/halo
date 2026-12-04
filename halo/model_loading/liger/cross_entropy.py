@@ -27,12 +27,14 @@ _TORCH_CROSS_ENTROPY = F.cross_entropy
 # Target upper bound (bytes) on FLCE's transient [chunk_size, V] logits plane. Liger's default
 # chunk_mem_const=1 sets chunk_size = BT / ceil(V / H), which at V=262144, H=2816 forces 64 tiny
 # chunks at every sequence length — starving SMs in the CE kernel and repeating lm_head weight and
-# grad_weight HBM traffic 64x. Capping the transient buffer at 512 MiB keeps 1k single-chunk and
-# 2k-32k in 2-32 compute-bound 1024-row chunks, unlocking 8k context on 2x H200 without checkpointing.
+# grad_weight HBM traffic 64x. Capping at 512 MiB (256 MiB past 5,120 tokens) keeps 1k single-chunk
+# and 2k-32k in compute-bound 512-1024-row chunks while unlocking 8k context on 2x H200 without checkpointing.
 _FLCE_TARGET_LOGITS_BYTES = 512 * 1024**2
+_FLCE_LONG_SEQ_TARGET_LOGITS_BYTES = 256 * 1024**2
+_FLCE_LONG_SEQ_TOKEN_THRESHOLD = 5120
 # Only promote FLCE's multi-chunk grad_weight accumulator to fp32 when many chunks would otherwise
 # drift in bf16 AND the fp32 buffer stays within 1 GiB (on 262k-vocab models fp32 grad_weight alone
-# costs 2.75 GiB, whereas 2-8 chunks accumulate accurately in bf16 at half the memory).
+# costs 2.75 GiB, whereas 2-16 chunks accumulate accurately in bf16 at half the memory).
 _FLCE_FP32_ACCUM_MIN_CHUNKS = 16
 _FLCE_FP32_ACCUM_MAX_BYTES = 1 * 1024**3
 
@@ -145,7 +147,11 @@ def _flce_chunk_plan(
     """``(chunk_mem_const, num_chunks)`` bounding FLCE's transient ``[chunk_size, vocab_size]`` logits
     buffer to ``target_bytes`` while keeping each chunk large enough to saturate compute and SMs."""
     if target_bytes is None:
-        target_bytes = _FLCE_TARGET_LOGITS_BYTES
+        target_bytes = (
+            _FLCE_LONG_SEQ_TARGET_LOGITS_BYTES
+            if num_tokens > _FLCE_LONG_SEQ_TOKEN_THRESHOLD
+            else _FLCE_TARGET_LOGITS_BYTES
+        )
     if num_tokens <= 0 or vocab_size <= 0 or hidden_size <= 0 or element_size <= 0:
         return 1, 1
     max_rows = max(1, target_bytes // (vocab_size * element_size))
@@ -226,14 +232,19 @@ def _fused_causal_lm_loss(
 
     vocab_size, hidden_size = model.lm_head.weight.shape
     num_tokens = fused_hidden_states.numel() // hidden_size
+    target_logits_bytes = (
+        _FLCE_LONG_SEQ_TARGET_LOGITS_BYTES
+        if num_tokens > _FLCE_LONG_SEQ_TOKEN_THRESHOLD
+        else _FLCE_TARGET_LOGITS_BYTES
+    )
     if "chunk_mem_const" not in loss_kwargs:
         chunk_mem_const, num_chunks = _flce_chunk_plan(
-            num_tokens, vocab_size, hidden_size, fused_hidden_states.element_size()
+            num_tokens, vocab_size, hidden_size, fused_hidden_states.element_size(), target_bytes=target_logits_bytes
         )
         loss_kwargs["chunk_mem_const"] = chunk_mem_const
     else:
         num_chunks = _flce_num_chunks(num_tokens, vocab_size, hidden_size, loss_kwargs["chunk_mem_const"])
-    # Single-chunk and few-chunk (2-8) dW accumulate accurately in weight dtype; promote to fp32 only
+    # Single-chunk and few-chunk dW accumulate accurately in weight dtype; promote to fp32 only
     # when many tiny chunks risk inter-chunk rounding drift and the fp32 buffer fits within budget.
     if (
         "accum_dtype" not in loss_kwargs
@@ -242,6 +253,20 @@ def _fused_causal_lm_loss(
         and vocab_size * hidden_size * 4 <= _FLCE_FP32_ACCUM_MAX_BYTES
     ):
         loss_kwargs["accum_dtype"] = torch.float32
+
+    # When VRAM headroom is tight right before FLCE allocates grad_weight + the transient logits buffer,
+    # reclaim fragmented unused caching-allocator segments (never fires when ample VRAM is free).
+    if fused_hidden_states.is_cuda:
+        grad_weight_elem_size = (
+            4 if loss_kwargs.get("accum_dtype") == torch.float32 else model.lm_head.weight.element_size()
+        )
+        needed_bytes = vocab_size * hidden_size * grad_weight_elem_size + target_logits_bytes * 2
+        device = fused_hidden_states.device
+        free_bytes, _ = torch.cuda.mem_get_info(device)
+        if free_bytes < needed_bytes:
+            reserved_gap = torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device)
+            if reserved_gap >= target_logits_bytes:
+                torch.cuda.empty_cache()
 
     result = LigerForCausalLMLoss(
         hidden_states=fused_hidden_states,

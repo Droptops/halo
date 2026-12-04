@@ -414,9 +414,9 @@ class _ExactFlexFwdFlashBwd(torch.autograd.Function):
                 )
                 outs.append(o_row[:, :, :q_len])
                 lses.append(lse_row[:, :, :q_len])
-        out = torch.cat(outs).transpose(1, 2).contiguous()
+        out = (outs[0] if len(outs) == 1 else torch.cat(outs)).transpose(1, 2).contiguous()
         if any(ctx.needs_input_grad[:3]):
-            lse = torch.cat(lses).float().contiguous()
+            lse = (lses[0] if len(lses) == 1 else torch.cat(lses)).float().contiguous()
             ctx.save_for_backward(query, key, value, out, lse)
             ctx.scale = scale
             ctx.sliding_window = sliding_window
@@ -495,8 +495,9 @@ class _ExactSDPAFwdFlashBwd(torch.autograd.Function):
             compute_log_sumexp=records_grad,
             scale=scale,
         )
+        out = out.contiguous()
         if records_grad:
-            ctx.save_for_backward(query, key, value, out.contiguous(), lse[:, :, :seq].float().contiguous())
+            ctx.save_for_backward(query, key, value, out, lse[:, :, :seq].float().contiguous())
             ctx.scale = scale
             ctx.sliding_window = sliding_window
             ctx.flash_impl = flash_impl
