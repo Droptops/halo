@@ -6,7 +6,7 @@
 - Model: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
 - Category (optimization tracks): n/a (post-training track)
 - Reference row (optimization tracks): n/a
-- Best-use tracks: none yet (updated if partner platforms are used and disclosed in the writeup)
+- Best-use tracks: none
 - Team lead: `@Droptops`
 - Branch of the public fork that holds the final code: `ft-nemotron`
 

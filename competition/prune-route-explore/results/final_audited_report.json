@@ -70,7 +70,7 @@
         "n_records": 900
       }
     },
-    "n_ledgers": 16,
+    "n_ledgers": 18,
     "all_ok": true,
     "total_verified_ledger_records": 54417,
     "live_crosswords_dfs": {

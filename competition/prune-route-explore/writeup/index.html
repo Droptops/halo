@@ -298,7 +298,7 @@
 
     <div class="callout info">
       <strong>Leakage &amp; Seam Controls (Pre-Registered &amp; Audited):</strong>
-      During dataset audit, we discovered that <code>mini0505.json</code> groups adjacent 5&times;5 Mini Crosswords by shared <code>h1</code> word with up to <strong>24/25 identical letters</strong> against Tree of Thoughts test grids. We excluded all 5 ToT prompt games plus <strong>67 near-duplicate siblings</strong> (same <code>h1</code> family, &ge;2 shared words/clues, or &ge;12/25 matching cells) and split remaining grids by connected components (0% leakage, locked in <code>preregistration.sha256</code>). All <strong>49,510</strong> branch decisions across <strong>16</strong> append-only JSONL ledgers pass DICE interface-attack audits (<code>arXiv:2610.14404</code>; <code>all_ok: true</code>).
+      During dataset audit, we discovered that <code>mini0505.json</code> groups adjacent 5&times;5 Mini Crosswords by shared <code>h1</code> word with up to <strong>24/25 identical letters</strong> against Tree of Thoughts test grids. We excluded all 5 ToT prompt games plus <strong>67 near-duplicate siblings</strong> (same <code>h1</code> family, &ge;2 shared words/clues, or &ge;12/25 matching cells) and split remaining grids by connected components (0% leakage, locked in <code>preregistration.sha256</code>). All <strong>54,417</strong> branch decisions across <strong>18</strong> append-only JSONL ledgers pass DICE interface-attack audits (<code>arXiv:2610.14404</code>; <code>all_ok: true</code>).
     </div>
   </section>
 
@@ -745,7 +745,7 @@
   <!-- 6. HYPOTHESIS VERDICTS -->
   <section id="verdicts">
     <h2>6. Pre-Registered Hypothesis Scorecard (H1&ndash;H5) &amp; Limitations</h2>
-    <p>Every pre-registered kill criterion is scored verbatim from our 16 committed DICE ledgers (<code>49,510</code> records), clearly separating core architectural validations from strict pre-registered diagnostic stress tests.</p>
+    <p>Every pre-registered kill criterion is scored verbatim from our 18 committed DICE ledgers (<code>54,417</code> records), clearly separating core architectural validations from strict pre-registered diagnostic stress tests.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -860,7 +860,7 @@
   <section id="reproduce">
     <h2>8. How to Reproduce</h2>
     <p>
-      All code, exact oracles, Halo YAML configs, 43 unit tests, pre-registration SHA-256 lock, and 16 gzipped DICE ledgers (<code>49,510</code> records) live on branch <code>ft-nemotron</code> of <code>Droptops/halo</code>. The standalone merged bf16 model and zero-leakage datasets are public on Hugging Face:
+      All code, exact oracles, Halo YAML configs, 45 unit tests, pre-registration SHA-256 lock, and 18 gzipped DICE ledgers (<code>54,417</code> records) live on branch <code>ft-nemotron</code> of <code>Droptops/halo</code>. The standalone merged bf16 model and zero-leakage datasets are public on Hugging Face:
     </p>
     <ul>
       <li><strong>Standalone Merged bf16 Model:</strong> <a href="https://huggingface.co/Droptops/nemotron-3.5-lightning-prune-route-explore"><code>Droptops/nemotron-3.5-lightning-prune-route-explore</code></a> (SHA <code>dfe44748</code>)</li>
@@ -868,7 +868,7 @@
     </ul>
 <pre># Inside public.ecr.aws/whitecircle/halo:hopper on 1x H200 (141 GB VRAM)
 
-# 1. Verify pre-registration lock, exact oracles, prior-shift, Tier-2B, and 43 unit tests
+# 1. Verify pre-registration lock, exact oracles, prior-shift, Crosswords DFS, Tier-2B, and 45 unit tests
 pytest -v competition/prune-route-explore/tests
 
 # 2. Build deterministic zero-leakage SFT / Offline GRPO / cal / test JSONLs
