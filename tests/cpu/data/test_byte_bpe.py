@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import random
+import shutil
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from datasets import Dataset
-from tokenizers import Regex, Tokenizer, decoders, models, normalizers, pre_tokenizers, trainers
+from tokenizers import AddedToken, Regex, Tokenizer, decoders, models, normalizers, pre_tokenizers, trainers
 from transformers import PreTrainedTokenizerFast
 
 from halo.data.pipeline.coordinated_map import coordinated_pack
@@ -274,6 +275,185 @@ def test_parallel_parquet_reader_declines_non_string_and_zstd(tmp_path):
     pq.write_table(pa.table({"text": ["a", "b", "c"]}), p_zstd, compression="ZSTD")
     assert byte_bpe.read_parquet_fast(str(p_zstd), num_threads=2) is None
     assert load_dataset_from_source(str(p_zstd))["train"]["text"] == ["a", "b", "c"]
+
+
+def test_missing_compiler_falls_back_cleanly(tmp_path, monkeypatch):
+    """When gcc/cc is unavailable, both BPE and Parquet fast paths return None and Halo falls back bit-exact."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    tok = _make_bpe_tokenizer(tmp_path, "tekken", ignore_merges=True)
+    p = tmp_path / "docs.parquet"
+    pq.write_table(pa.table({"text": CORPUS_CORNER_CASES[:4]}), p, compression="SNAPPY")
+    ds = load_dataset_from_source(str(p))["train"]
+    cfg = PreprocessingConfig(
+        model_name_or_path=str(tok.name_or_path),
+        mode="text",
+        max_length=64,
+        pack_sequences=True,
+        packing_strategy="bfd",
+        num_proc=1,
+    )
+    ref = preparation.preprocess_dataset(ds, tok, cfg)["train"]
+
+    saved_lib = byte_bpe._compiled_library
+    saved_attempted = byte_bpe._compile_attempted
+    saved_future = byte_bpe._compile_future
+    saved_prefetch = byte_bpe._prefetch_future
+    try:
+        byte_bpe._compiled_library = None
+        byte_bpe._compile_attempted = False
+        byte_bpe._compile_future = None
+        byte_bpe._prefetch_future = None
+        monkeypatch.setattr(shutil, "which", lambda _name: None)
+
+        assert byte_bpe.read_parquet_fast(str(p), num_threads=2) is None
+        assert byte_bpe.encode_text_dataset(ds, tok, cfg, "train", pack_strategy="bfd") is None
+        fallback_ds = load_dataset_from_source(str(p))["train"]
+        fallback = preparation.preprocess_dataset(fallback_ds, tok, cfg)["train"]
+        assert fallback["input_ids"] == ref["input_ids"]
+        assert fallback["seq_lengths"] == ref["seq_lengths"]
+    finally:
+        byte_bpe._compiled_library = saved_lib
+        byte_bpe._compile_attempted = saved_attempted
+        byte_bpe._compile_future = saved_future
+        byte_bpe._prefetch_future = saved_prefetch
+
+
+def test_cross_family_tokenizers_gemma_qwen_llama(tmp_path, monkeypatch):
+    """Gemma (Metaspace/byte_fallback) and Qwen (NFC) fall back cleanly; Llama-3 (cl100k) accelerates bit-exact."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    docs = [
+        "Hello world! café\u0301 日本語 🚀",
+        "Line 1\n  Line 2   \nDon't stop!",
+        "Special token <|end_of_text|> inside text.",
+    ]
+    ds = Dataset.from_dict({"text": docs})
+
+    # 1. Gemma / SentencePiece-style: Metaspace + byte_fallback -> must decline fast path and fall back cleanly.
+    gemma_backend = Tokenizer(models.BPE(byte_fallback=True))
+    gemma_backend.pre_tokenizer = pre_tokenizers.Metaspace()
+    gemma_backend.decoder = decoders.Metaspace()
+    gemma_trainer = trainers.BpeTrainer(vocab_size=128, special_tokens=["<eos>", "<pad>"])
+    gemma_backend.train_from_iterator(docs, gemma_trainer)
+    gemma_dir = tmp_path / "tok-gemma"
+    PreTrainedTokenizerFast(tokenizer_object=gemma_backend, eos_token="<eos>", pad_token="<pad>").save_pretrained(
+        gemma_dir
+    )
+    gemma_tok = PreTrainedTokenizerFast.from_pretrained(gemma_dir)
+    gemma_cfg = PreprocessingConfig(
+        model_name_or_path=str(gemma_dir), mode="text", max_length=64, pack_sequences=False, num_proc=1
+    )
+    assert byte_bpe.encode_text_dataset(ds, gemma_tok, gemma_cfg, "train", pack_strategy=None) is None
+    assert len(preparation.preprocess_dataset(ds, gemma_tok, gemma_cfg)["train"]) == len(docs)
+
+    # 2. Qwen-style: NFC normalizer + QWEN_REGEX -> must decline fast path and fall back cleanly.
+    qwen_tok = _make_bpe_tokenizer(tmp_path, "qwen", ignore_merges=False)
+    qwen_tok.backend_tokenizer.normalizer = normalizers.NFC()
+    qwen_cfg = PreprocessingConfig(
+        model_name_or_path=str(qwen_tok.name_or_path), mode="text", max_length=64, pack_sequences=False, num_proc=1
+    )
+    assert byte_bpe.encode_text_dataset(ds, qwen_tok, qwen_cfg, "train", pack_strategy=None) is None
+    assert len(preparation.preprocess_dataset(ds, qwen_tok, qwen_cfg)["train"]) == len(docs)
+
+    # 3. Llama-3-style: cl100k regex + ByteLevel + runtime EOS override -> fast path matches HF bit-exact.
+    llama_backend = Tokenizer(models.BPE(ignore_merges=False))
+    llama_backend.pre_tokenizer = _build_pre_tokenizer("cl100k")
+    llama_backend.decoder = decoders.ByteLevel()
+    llama_trainer = trainers.BpeTrainer(
+        vocab_size=400,
+        special_tokens=["<|begin_of_text|>", "<|end_of_text|>", "<|eot_id|>"],
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+    )
+    llama_backend.train_from_iterator(docs + CORPUS_CORNER_CASES, llama_trainer)
+    llama_dir = tmp_path / "tok-llama3"
+    PreTrainedTokenizerFast(
+        tokenizer_object=llama_backend,
+        bos_token="<|begin_of_text|>",
+        eos_token="<|end_of_text|>",
+        pad_token="<|end_of_text|>",
+    ).save_pretrained(llama_dir)
+    llama_tok = PreTrainedTokenizerFast.from_pretrained(llama_dir)
+    llama_tok.eos_token = "<|eot_id|>"
+    llama_cfg = PreprocessingConfig(
+        model_name_or_path=str(llama_dir),
+        mode="text",
+        max_length=64,
+        pack_sequences=False,
+        eos_token="<|eot_id|>",
+        num_proc=2,
+    )
+    fast = byte_bpe.encode_text_dataset(ds, llama_tok, llama_cfg, "train", pack_strategy=None)
+    assert fast is not None
+    ref = _reference_tokenize(monkeypatch, ds, llama_tok, llama_cfg)
+    assert fast["input_ids"] == ref["input_ids"]
+    assert all(row[-1] == llama_tok.eos_token_id for row in fast["input_ids"])
+
+
+@pytest.mark.parametrize("feature", ["byte_fallback", "affix", "dropout", "normalized_added", "non_string_col"])
+def test_unsupported_bpe_features_decline_fast_path(tmp_path, monkeypatch, feature):
+    """Any unsupported BPE model flag or column type declines the fast path safely."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    model_kwargs: dict = {"ignore_merges": False}
+    trainer_kwargs: dict = {
+        "vocab_size": 320,
+        "special_tokens": [EOS, "<pad>"],
+        "initial_alphabet": pre_tokenizers.ByteLevel.alphabet(),
+    }
+    if feature == "byte_fallback":
+        model_kwargs["byte_fallback"] = True
+    elif feature == "affix":
+        trainer_kwargs["continuing_subword_prefix"] = "##"
+    elif feature == "dropout":
+        model_kwargs["dropout"] = 0.1
+    backend = Tokenizer(models.BPE(**model_kwargs))
+    backend.pre_tokenizer = _build_pre_tokenizer("tekken")
+    backend.decoder = decoders.ByteLevel()
+    backend.train_from_iterator(["hello world", "alpha beta"], trainers.BpeTrainer(**trainer_kwargs))
+    if feature == "normalized_added":
+        backend.add_tokens([AddedToken("<norm_tok>", normalized=True)])
+    tok_dir = tmp_path / f"tok-{feature}"
+    PreTrainedTokenizerFast(tokenizer_object=backend, eos_token=EOS, pad_token="<pad>").save_pretrained(tok_dir)
+    if feature == "affix":
+        assert '"continuing_subword_prefix": "##"' in (tok_dir / "tokenizer.json").read_text()
+    tok = PreTrainedTokenizerFast.from_pretrained(tok_dir)
+    ds = Dataset.from_dict({"text": [1, 2]} if feature == "non_string_col" else {"text": ["hello world"]})
+    cfg = PreprocessingConfig(
+        model_name_or_path=str(tok_dir), mode="text", max_length=32, pack_sequences=False, num_proc=1
+    )
+    assert byte_bpe.encode_text_dataset(ds, tok, cfg, "train", pack_strategy=None) is None
+
+
+@pytest.mark.parametrize("family", ["tekken", "o200k"])
+def test_multibyte_utf8_nul_and_edge_strings_match_hf(tmp_path, monkeypatch, family):
+    """2/3/4-byte UTF-8, NUL bytes, whitespace-only, empty/null, and tight added tokens match HF bit-for-bit."""
+    monkeypatch.setenv("HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    tok = _make_bpe_tokenizer(tmp_path, family, ignore_merges=(family == "tekken"))
+    edge_docs = [
+        "",
+        None,
+        " ",
+        "   \t\r\n  ",
+        "\x00\x00nul\x00byte",
+        "Кириллица العربية עברית",
+        "日本語のテキスト 한국어 हिन्दी नमस्ते",
+        "𐍈 𝕳𝖊𝖑𝖑𝖔 👨‍👩‍👧‍👦 🇺🇸 🚀🔥✨",
+        "[INST]",
+        "[INST]hello[INST]<|endoftext|>",
+        "\r\r\n\n\r",
+    ]
+    ds = Dataset.from_dict({"text": edge_docs})
+    cfg = PreprocessingConfig(
+        model_name_or_path=str(tok.name_or_path),
+        mode="text",
+        max_length=128,
+        pack_sequences=False,
+        append_eos=True,
+        num_proc=2,
+    )
+    fast = byte_bpe.encode_text_dataset(ds, tok, cfg, "train", pack_strategy=None)
+    assert fast is not None
+    ref = _reference_tokenize(monkeypatch, ds, tok, cfg)
+    assert fast["input_ids"] == ref["input_ids"]
+    assert fast["attention_mask"] == ref["attention_mask"]
 
 
 if __name__ == "__main__":
