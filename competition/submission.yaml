@@ -34,7 +34,7 @@ partner_tracks: []
 title: "Zero-dependency C99 BPE, fused BFD packing, and zero-copy Arrow for Mistral Small 4"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Accelerates Halo's offline raw-text data processing and tokenization for Mistral Small 4 (and compatible byte-level BPE models) with a modular, zero-dependency C99 + pthreads engine (halo/data/preprocessed/byte_bpe*.{c,h,py}), fused exact TRL Best-Fit Decreasing (BFD) packing, overlapped multithreaded Snappy Parquet decoding, zero-copy chunked Arrow assembly via foreign_buffer and shared ones slabs, and fast local AutoTokenizer added_tokens header extraction (+95/-7 lines across 4 existing Halo files). Compiles ephemerally in TMPDIR per launch (no disk cache, 0.99x warm-up ratio), falls back transparently for unsupported tokenizers or missing C compilers, and delivers 22.681x end-to-end data processing (3,439.1 -> 78,003.1 rows/s, 29.077 s -> 1.282 s) and 24.875x tokenization (3.78M -> 94.08M tok/s) on 16 pinned x86_64 CPUs with bit-exact batch_digests parity across all 100,000 FineWeb-Edu rows."
+description: "Accelerates Halo's offline raw-text data processing and tokenization for Mistral Small 4 (and compatible byte-level BPE models) with a modular, zero-dependency C99 + pthreads engine (halo/data/preprocessed/byte_bpe*.{c,h,py}), fused exact TRL Best-Fit Decreasing (BFD) packing, overlapped multithreaded Snappy Parquet decoding, zero-copy chunked Arrow assembly via foreign_buffer and shared ones slabs, and fast local AutoTokenizer added_tokens header extraction (+95/-7 lines across 4 existing Halo files). Compiles ephemerally in TMPDIR per launch (no disk cache, 1.02x cold warm-up ratio), falls back transparently for unsupported tokenizers or missing C compilers, and delivers 19.481x end-to-end data processing (3,891.7 -> 75,815.0 rows/s, 25.696 s -> 1.319 s) and 22.357x tokenization (4.29M -> 96.01M tok/s) on an NVIDIA H200 host (16 pinned CPUs) with bit-exact batch_digests parity across all 100,000 FineWeb-Edu rows."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -57,7 +57,7 @@ run:
   command: "python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16"
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
   gpus: 1
-  hardware: "CPU (AMD EPYC 7R13, 16 pinned CPUs, HF Jobs cpu-performance)"
+  hardware: "H200"
   minutes: 2
 
 # ------------------------------------------------------------------------------------------------------------
@@ -70,23 +70,23 @@ run:
 result:
   metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
   unit: rows/s
-  baseline: 3439.1
-  value: 78003.1
+  baseline: 3891.7
+  value: 75815.0
   repeats: 3
   seed: null
   conditions: 'reference row mistral-small-4-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16
     map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
-    repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 22.6810 (+2168.10%): the geometric mean of the speedups
+    repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 19.4814 (+1848.14%): the geometric mean of the speedups
     of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
     repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
-    head''s warm-up launch: whole sample 45.1/16.8, 16.8. Seconds the head''s median saves in the clock and from launch to
-    exit: whole sample 27.8/28.3. The head''s warm-up launch in the clock over its measured median: whole sample 0.99. CPU
-    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.75/0.39 by process tree, 0.75/0.39
+    head''s warm-up launch: whole sample 41.9/17.8, 17.6. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 24.4/24.1. The head''s warm-up launch in the clock over its measured median: whole sample 1.02. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.70/0.39 by process tree, 0.70/0.39
     by cgroup.'
   points:
   - label: whole sample
-    baseline: 3439.1
-    value: 78003.1
+    baseline: 3891.7
+    value: 75815.0
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -163,8 +163,8 @@ artifacts:
   - "competition/opt-mistral/artifacts/mistral-small-4-tokenization-cpu16-result.json"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Measured on Hugging Face Jobs cpu-performance (AMD EPYC 7R13, 32 vCPU / 256 GB RAM, 16 pinned physical CPUs 0-15) inside stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 (Job 6b1236a29a452457e186aa11, commit e3922f5c798e5f1794fd15f73ecd9b7c0f8aed70). Companion row mistral-small-4-tokenization-cpu16 in the same job achieved 24.875x (3,782,050.4 -> 94,079,262.7 text-tokens/s, 27.668 s -> 1.112 s, bit-exact SHA-256 2302182d59ddcbff38381957cfbe464e72e473f94ac58835da16a0c783154a82). Data processing output digest: 89efddbd0d516ae1ad15d18e00bcb2a882e80af2f522a72263dbad0a57e27fc6 (22,345 packed rows, 91,192,682 tokens). Stock-container pytest across 11 CPU/data/benchmark/convention suites: 198 passed, 10 skipped (uncached Qwen3/GLM), 900 subtests passed, 0 failures."
-limitations: "Accelerates offline raw-text dataset preparation (--mode text --tokenizer_backend hf, without completion masking) for byte-level BPE tokenizers with normalizer: null and supported pre-tokenizers (Tekken, o200k, cl100k, Qwen, whole-ByteLevel) when a POSIX C99 compiler (gcc or cc) is present; chat-templated SFT, VLM preprocessing, SentencePiece/Metaspace (Gemma), NFC-normalized, byte-fallback, affix, or dropout tokenizers, and non-POSIX or compiler-free environments transparently fall back to Halo's existing HF/PyArrow path. Direct parallel Snappy/uncompressed Parquet decoding handles local flat string-column .parquet files up to 2 GiB; larger files, other codecs (e.g. zstd), S3, or Hub datasets fall back to Halo's standard loaders. Official x86_64 numbers were measured on a CPU-only host (AMD EPYC 7R13, HF Jobs cpu-performance); cross-architecture parity was also verified on ARM64 (NVIDIA GB10 Grace)."
+notes: "Measured on Hugging Face Jobs h200 (1x NVIDIA H200 141 GB, Intel Xeon Platinum 8488C, 16 pinned CPUs 0-15) inside stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 with HF_TOKEN and GH_TOKEN unset (Job 6b12400feac0109646ad3ff4, commit 1a82fc8f8026d28daf7b3e59a373fd71f8cfe383). Data processing median stages: load 0.808 s, tokenize & pack 0.328 s, write 0.182 s (total 1.319 s vs base 25.696 s); bit-exact content_sha256 89efddbd0d516ae1ad15d18e00bcb2a882e80af2f522a72263dbad0a57e27fc6 (22,345 packed rows, 91,192,682 packed tokens). Companion row mistral-small-4-tokenization-cpu16 in the same H200 job achieved 22.357x (4,294,182.8 -> 96,005,264.6 text-tokens/s, 24.368 s -> 1.090 s, peak 101.55M tok/s, bit-exact content_sha256 2302182d59ddcbff38381957cfbe464e72e473f94ac58835da16a0c783154a82, 100,000 rows, 104,641,091 raw tokens). Fresh-clone cold compare.py measure verified on H200 with empty HF_HOME and zero tokens (Job 6b123f2eeac0109646ad3f16): head 56 s (73,206.4 rows/s) vs base 81 s (3,917.9 rows/s), identical batch_digests_sha256 d3ff5e013d17733f17fa7857e9d5b786303d4af0665f0ace9ef23801cd9d92ae. Stock-container H200 pytest across 11 CPU/data/benchmark/convention suites: 198 passed, 10 skipped (uncached Qwen3/GLM), 900 subtests passed, 0 failures; scripts.docs.check_links passed. Secondary cross-CPU verification on AMD EPYC 7R13 (HF Jobs cpu-performance, Job 6b1236a29a452457e186aa11): 22.681x data-processing (3,439.1 -> 78,003.1 rows/s, 29.077 s -> 1.282 s) and 24.875x tokenization (3,782,050.4 -> 94,079,262.7 text-tokens/s, 27.668 s -> 1.112 s), bit-exact same digests."
+limitations: "Accelerates offline raw-text dataset preparation (--mode text --tokenizer_backend hf, without completion masking) for byte-level BPE tokenizers with normalizer: null and supported pre-tokenizers (Tekken, o200k, cl100k, Qwen, whole-ByteLevel) when a POSIX C99 compiler (gcc or cc) is present; chat-templated SFT, VLM preprocessing, SentencePiece/Metaspace (Gemma), NFC-normalized, byte-fallback, affix, or dropout tokenizers, and non-POSIX or compiler-free environments transparently fall back to Halo's existing HF/PyArrow path. Direct parallel Snappy/uncompressed Parquet decoding handles local flat string-column .parquet files up to 2 GiB; larger files, other codecs (e.g. zstd), S3, or Hub datasets fall back to Halo's standard loaders. Measured on an NVIDIA H200 host (Intel Xeon Platinum 8488C, 16 pinned CPUs) with secondary cross-CPU verification on AMD EPYC 7R13 and ARM64 (NVIDIA GB10 Grace)."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
