@@ -31,10 +31,10 @@ track: "opt-mistral"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Fast Exact-Parity Data Processing & Tokenization Pipeline for Mistral Small 4"
+title: "Zero-dependency C99 BPE, fused BFD packing, and zero-copy Arrow for Mistral Small 4"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Work in progress: accelerates Halo's official mistral-small-4-data-processing-cpu16 (and/or tokenization-cpu16) pipeline on FineWeb-Edu 100k rows with bit-exact batch_digests parity under compare.py run."
+description: "Accelerates Halo's offline raw-text data processing and tokenization for Mistral Small 4 (and compatible byte-level BPE models) with a modular, zero-dependency C99 + pthreads engine (halo/data/preprocessed/byte_bpe*.{c,h,py}), fused exact TRL Best-Fit Decreasing (BFD) packing, overlapped multithreaded Snappy Parquet decoding, zero-copy chunked Arrow assembly via foreign_buffer and shared ones slabs, and fast local AutoTokenizer added_tokens header extraction (+95/-7 lines across 4 existing Halo files). Compiles ephemerally in TMPDIR per launch (no disk cache, 0.99x warm-up ratio), falls back transparently for unsupported tokenizers or missing C compilers, and delivers 22.681x end-to-end data processing (3,439.1 -> 78,003.1 rows/s, 29.077 s -> 1.282 s) and 24.875x tokenization (3.78M -> 94.08M tok/s) on 16 pinned x86_64 CPUs with bit-exact batch_digests parity across all 100,000 FineWeb-Edu rows."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -54,11 +54,11 @@ base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result (compare.py measure)
+  command: "python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16"
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
-  gpus: 1           # 1 for a data-processing or tokenization reference row per README
-  hardware: "H200"  # Machine GPU type where measured
-  minutes: null     # how long the command takes on that hardware
+  gpus: 1
+  hardware: "CPU (AMD EPYC 7R13, 16 pinned CPUs, HF Jobs cpu-performance)"
+  minutes: 2
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -68,18 +68,25 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  baseline: 3439.1
+  value: 78003.1
+  repeats: 3
   seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
-  # Every point you measured, slowdowns included, and every point your category requires. A submission that
-  # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
-  # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
-  # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  conditions: 'reference row mistral-small-4-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16
+    map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 22.6810 (+2168.10%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 45.1/16.8, 16.8. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 27.8/28.3. The head''s warm-up launch in the clock over its measured median: whole sample 0.99. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.75/0.39 by process tree, 0.75/0.39
+    by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 3439.1
+    value: 78003.1
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -150,16 +157,14 @@ final_review: false
 #      for example trajectories.tar.gz.
 trajectories: []
 builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
-                    # without signing in. Required with final_review: true. Keep it online until results
-                    # are out. Cover: what you did and why, method, results, how to
-                    # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
-                    # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
+writeup: "https://huggingface.co/spaces/Droptops/halo-opt-mistral-writeup"
+artifacts:
+  - "competition/opt-mistral/artifacts/mistral-small-4-data-processing-cpu16-result.json"
+  - "competition/opt-mistral/artifacts/mistral-small-4-tokenization-cpu16-result.json"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "Work in progress on private branch opt-mistral. See competition/opt-mistral/DESIGN_BRIEF.md."
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+notes: "Measured on Hugging Face Jobs cpu-performance (AMD EPYC 7R13, 32 vCPU / 256 GB RAM, 16 pinned physical CPUs 0-15) inside stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 (Job 6b1236a29a452457e186aa11, commit e3922f5c798e5f1794fd15f73ecd9b7c0f8aed70). Companion row mistral-small-4-tokenization-cpu16 in the same job achieved 24.875x (3,782,050.4 -> 94,079,262.7 text-tokens/s, 27.668 s -> 1.112 s, bit-exact SHA-256 2302182d59ddcbff38381957cfbe464e72e473f94ac58835da16a0c783154a82). Data processing output digest: 89efddbd0d516ae1ad15d18e00bcb2a882e80af2f522a72263dbad0a57e27fc6 (22,345 packed rows, 91,192,682 tokens). Stock-container pytest across 11 CPU/data/benchmark/convention suites: 198 passed, 10 skipped (uncached Qwen3/GLM), 900 subtests passed, 0 failures."
+limitations: "Accelerates offline raw-text dataset preparation (--mode text --tokenizer_backend hf, without completion masking) for byte-level BPE tokenizers with normalizer: null and supported pre-tokenizers (Tekken, o200k, cl100k, Qwen, whole-ByteLevel) when a POSIX C99 compiler (gcc or cc) is present; chat-templated SFT, VLM preprocessing, SentencePiece/Metaspace (Gemma), NFC-normalized, byte-fallback, affix, or dropout tokenizers, and non-POSIX or compiler-free environments transparently fall back to Halo's existing HF/PyArrow path. Direct parallel Snappy/uncompressed Parquet decoding handles local flat string-column .parquet files up to 2 GiB; larger files, other codecs (e.g. zstd), S3, or Hub datasets fall back to Halo's standard loaders. Official x86_64 numbers were measured on a CPU-only host (AMD EPYC 7R13, HF Jobs cpu-performance); cross-architecture parity was also verified on ARM64 (NVIDIA GB10 Grace)."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
