@@ -25,6 +25,62 @@ def _apply_rope_eager(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, uns
     return (x * cos) + (_rotate_half_eager(x) * sin)
 
 
+@triton.jit
+def _mul_round_add_bf16(a, b, c, d):
+    """Exact ``bf16(bf16(a * b) + bf16(c * d))`` via inline PTX so LLVM cannot fuse into an fp32 FMA."""
+    s = tl.inline_asm_elementwise(
+        asm="""
+        {
+            .reg .b16 %z, %h1, %h2;
+            .reg .b32 %b1, %b2;
+            .reg .f32 %p1, %p2;
+            mov.b16 %z, 0;
+            mul.rn.f32 %p1, $1, $2;
+            cvt.rn.bf16.f32 %h1, %p1;
+            mov.b32 %b1, {%z, %h1};
+            mov.b32 %p1, %b1;
+            mul.rn.f32 %p2, $3, $4;
+            cvt.rn.bf16.f32 %h2, %p2;
+            mov.b32 %b2, {%z, %h2};
+            mov.b32 %p2, %b2;
+            add.rn.f32 $0, %p1, %p2;
+        }
+        """,
+        constraints="=f,f,f,f,f",
+        args=[a, b, c, d],
+        dtype=tl.float32,
+        is_pure=True,
+        pack=1,
+    )
+    return s.to(tl.bfloat16)
+
+
+@triton.jit
+def _mul_round_add_fp16(a, b, c, d):
+    """Exact ``fp16(fp16(a * b) + fp16(c * d))`` via inline PTX so LLVM cannot fuse into an fp32 FMA."""
+    s = tl.inline_asm_elementwise(
+        asm="""
+        {
+            .reg .b16 %h1, %h2;
+            .reg .f32 %p1, %p2;
+            mul.rn.f32 %p1, $1, $2;
+            cvt.rn.f16.f32 %h1, %p1;
+            cvt.f32.f16 %p1, %h1;
+            mul.rn.f32 %p2, $3, $4;
+            cvt.rn.f16.f32 %h2, %p2;
+            cvt.f32.f16 %p2, %h2;
+            add.rn.f32 $0, %p1, %p2;
+        }
+        """,
+        constraints="=f,f,f,f,f",
+        args=[a, b, c, d],
+        dtype=tl.float32,
+        is_pure=True,
+        pack=1,
+    )
+    return s.to(tl.float16)
+
+
 @triton.jit(
     do_not_specialize=[
         "seq_len",
@@ -58,7 +114,8 @@ def _single_tensor_rope_kernel(
     stride_ss,
     HALF_D: tl.constexpr,
     BLOCK_HD: tl.constexpr,
-    IS_LOWP: tl.constexpr,
+    IS_BF16: tl.constexpr,
+    IS_FP16: tl.constexpr,
     BACKWARD: tl.constexpr,
 ):
     """Single-pass fused RoPE matching eager ``(x * cos) + (rotate_half(x) * sin)`` (and its exact transpose in
@@ -70,7 +127,6 @@ def _single_tensor_rope_kernel(
 
     offs = tl.arange(0, BLOCK_HD)
     mask = offs < HALF_D
-    dtype = x_ptr.dtype.element_ty
 
     x_base = x_ptr + b * stride_xb + s * stride_xs + h * stride_xh
     o_base = out_ptr + b * stride_ob + s * stride_os + h * stride_oh
@@ -84,24 +140,22 @@ def _single_tensor_rope_kernel(
     s1 = tl.load(s_base + offs, mask=mask, other=0.0)
     s2 = tl.load(s_base + HALF_D + offs, mask=mask, other=0.0)
 
-    if IS_LOWP:
-        # Round each product back to the input half dtype before adding so LLVM never fuses multiply+add into
-        # an fp32 FMA; this reproduces eager `(x * cos) + (rotate_half(x) * sin)` bit-for-bit.
+    if IS_BF16 or IS_FP16:
         x1_f, x2_f = x1.to(tl.float32), x2.to(tl.float32)
         c1_f, c2_f = c1.to(tl.float32), c2.to(tl.float32)
         s1_f, s2_f = s1.to(tl.float32), s2.to(tl.float32)
         if BACKWARD:
-            p1 = (x1_f * c1_f).to(dtype).to(tl.float32)
-            p2 = (x2_f * s2_f).to(dtype).to(tl.float32)
-            q1 = (x2_f * c2_f).to(dtype).to(tl.float32)
-            q2 = (-(x1_f * s1_f).to(dtype)).to(tl.float32)
+            a1, b1, c1_, d1 = x1_f, c1_f, x2_f, s2_f
+            a2, b2, c2_, d2 = x2_f, c2_f, -x1_f, s1_f
         else:
-            p1 = (x1_f * c1_f).to(dtype).to(tl.float32)
-            p2 = ((-x2_f) * s1_f).to(dtype).to(tl.float32)
-            q1 = (x2_f * c2_f).to(dtype).to(tl.float32)
-            q2 = (x1_f * s2_f).to(dtype).to(tl.float32)
-        o1 = (p1 + p2).to(dtype)
-        o2 = (q1 + q2).to(dtype)
+            a1, b1, c1_, d1 = x1_f, c1_f, -x2_f, s1_f
+            a2, b2, c2_, d2 = x2_f, c2_f, x1_f, s2_f
+        if IS_BF16:
+            o1 = _mul_round_add_bf16(a1, b1, c1_, d1)
+            o2 = _mul_round_add_bf16(a2, b2, c2_, d2)
+        else:
+            o1 = _mul_round_add_fp16(a1, b1, c1_, d1)
+            o2 = _mul_round_add_fp16(a2, b2, c2_, d2)
     else:
         if BACKWARD:
             o1 = x1 * c1 + x2 * s2
@@ -161,7 +215,8 @@ def _launch_rope(
         stride_ss,
         HALF_D=half_d,
         BLOCK_HD=block_hd,
-        IS_LOWP=x.dtype in (torch.bfloat16, torch.float16),
+        IS_BF16=x.dtype == torch.bfloat16,
+        IS_FP16=x.dtype == torch.float16,
         BACKWARD=backward,
         num_warps=num_warps,
     )
