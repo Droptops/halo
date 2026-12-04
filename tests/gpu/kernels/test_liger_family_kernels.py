@@ -132,7 +132,7 @@ def _check_norms(spec, originals, device) -> None:
         if spec.rms_norm_kernel == "native" and spec.rms_norm_casting_mode == "gemma" and "gemma4" in spec.model_types:
             # Production-scale Gemma 4 head and hidden norms: verify bit-exact forward vs F.rms_norm (base Halo)
             # and single-pass Triton backward parity vs both F.rms_norm and stock HF eager.
-            for prod_shape in ((1, 4096, 16, 256), (1, 4096, 2816)):
+            for prod_shape in ((1, 4096, 16, 256), (1, 8192, 2816)):
                 dim = prod_shape[-1]
                 torch.manual_seed(SEED)
                 ref_mod = original(dim, NORM_EPS).to(device=device, dtype=torch.bfloat16)

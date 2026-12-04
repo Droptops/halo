@@ -14,7 +14,11 @@ import triton
 import triton.language as tl
 
 _SUPPORTED_DTYPES = (torch.bfloat16, torch.float16)
-_MIN_ROWS_FOR_FUSED_BWD = 256
+# Gate the Python/Triton backward to large planes (>= 8192 rows and >= 8M elements) so small/medium
+# hidden norms stay on zero-overhead C++ F.rms_norm backward while high-row head norms (q_norm/k_norm
+# at >= 2k tokens) and long-context hidden norms (>= 8k tokens) avoid PyTorch's slow 2-pass GammaBetaBackward.
+_MIN_ROWS_FOR_FUSED_BWD = 8192
+_MIN_ELEMENTS_FOR_FUSED_BWD = 8 * 1024 * 1024
 _MAX_DIM_FOR_FUSED_BWD = 4096
 
 
@@ -150,6 +154,7 @@ def gemma_rms_norm(hidden_states: torch.Tensor, weight: torch.Tensor | None, eps
         and weight.requires_grad
         and hidden_states.dtype in _SUPPORTED_DTYPES
         and 0 < dim <= _MAX_DIM_FOR_FUSED_BWD
+        and hidden_states.numel() >= _MIN_ELEMENTS_FOR_FUSED_BWD
         and hidden_states.numel() // dim >= _MIN_ROWS_FOR_FUSED_BWD
     ):
         return _GemmaRMSNormFastBwd.apply(hidden_states, weight, eps)
