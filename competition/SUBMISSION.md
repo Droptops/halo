@@ -12,6 +12,8 @@
 
 ## What changed and why
 
+> **Single-Purpose Model & General-Capability Disclosure (Dec 5 FAQ):** `Droptops/nemotron-3.5-lightning-prune-route-explore` is trained and deployed as a **single-purpose System-1 `A`/`B`/`C` branch-pruning classifier** (`enable_thinking=False`, zero-prose logit scoring). Under the December 5 competition FAQ, treatment of general capabilities for single-purpose/classifier models is left to the judges, so general instruction following is **not** assumed exempt. Accordingly, general-capability regressions (`ARC-Challenge -2.0 pts`, `92.67% -> 90.67%`), zero-shot OOD calibration tradeoffs (`GSM8K` frozen-`T` ECE `0.1183 -> 0.1980`, `f = 14.93%`), domain false-kill rates (held-out `6.85%`, Crosswords `16.00%`, fresh Game24 `[14..20]` `12.55%`), and Tier-2B/2C route-only safety/utility tradeoffs are reported separately below. Stage-2 Offline GRPO vs. Stage-1 SFT is **not** claimed statistically significant.
+
 We post-train `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (`rev: a9904d24bcc1d289a1950fa9d2b978c47cf903b9`) using **Halo 1.3.0** (Stage-1 Attention + Mamba-2 LoRA SFT followed by Stage-2 calibration-rewarded Offline GRPO, merged via `scripts/after_training/merge_peft_adapters.py --streaming` into standalone bf16 weights) into a zero-prose, single-token System-1 branch pruner (`A` = KEEP, `B` = KILL, `C` = UNSURE) for the three-layer **Prune, Route, Explore** architecture.
 
 Because Nemotron-3.5-Lightning activates only 3B parameters across 23 linear-time Mamba-2 layers, a single forward pass with `enable_thinking=False` scores candidate search or agentic branches at **14.16 ms/branch amortized (`batch_size=16`)** and **82.27 ms mean / 96.15 ms median (`batch_size=1`)** on 1× H200 with zero prose generation. General capability checks preserve `GSM8K` generation (`92% -> 94%`, `0/50` collapse) and `100%` open-ended chat with thinking on/off while showing a `−2.0 pt` `ARC-Challenge` delta (`92.67% -> 90.67%`, `139 -> 136/150`). We evaluate Base, Stage-1 SFT, Stage-2 Offline GRPO, and 3-vote Explorer Self-Judge across a SHA-256 pre-registered exact-oracle benchmark (`n = 2,378`, `220` puzzle clusters), a **complete 100-puzzle** same-weights `google/diffusiongemma-26B-A4B-it` Autoregressive-vs-Diffusion 2×2 (plus 100-puzzle live Stage-1 SFT ablation), a **live 20-puzzle 5×5 Mini Crosswords Diffusion DFS**, zero-shot `GSM8K` math branch transfer, Tier-2B authority-separation stress, and an independent **stock `hopper-1.3.0` zero-token H200 validation** including cross-batch `bs=8` vs `bs=16` parity analysis (99.20% fixed-calibration decision agreement) and a **pre-registered fresh disjoint held-out benchmark (`n = 1,122`, `120` clusters + 20-puzzle live DiffusionGemma search)**. All **54,417** historical ledger records (18 ledgers) plus **11,543** new v2 GPU ledger records (7 ledgers) — **65,960** total across 25 ledgers — pass DICE integrity checks (`all_ok: true`).
@@ -62,41 +64,36 @@ Executed on 1× H200 inside stock `public.ecr.aws/whitecircle/halo:hopper-1.3.0`
 
 ## How to reproduce
 
-Inside stock `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (`sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5`) on `1x H200` (141 GB VRAM, no HF token required):
+Inside stock `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (`sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5`) on `1x H200` (141 GB VRAM, no HF token required). Measured two-stage training + merge duration on `1x H200` is **`115.6` min** (`Stage-1 SFT 815.2 s + merge 36.0 s + Stage-2 Offline GRPO 6,049.0 s + merge 36.5 s`; `~116 min` including deterministic dataset build); single-run evaluation takes `~2.1 min` separately.
 
 ```bash
-# 1. Verify unit tests (pre-registration lock, exact oracles, seed/decision semantics, calibration, Crosswords DFS, Tier-2B)
+# 1. Verify unit tests (pre-registration lock, exact oracles, seed/decision semantics, calibration, Crosswords DFS, Tier-2B, retrain & judge CLI)
 pytest -v competition/prune-route-explore/tests
 
-# 2. Build deterministic datasets (default data_seed=20261119 matches SHA-locked benchmark)
-python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data
+# 2. Primary training command (run.command / finetune.command; measured ~116 min on 1x H200)
+#    Builds SHA-256-verified public training data (data_seed=20261119), runs Stage-1 Halo SFT (sft_nemotron_pruner.yaml,
+#    base rev a9904d24bcc1d289a1950fa9d2b978c47cf903b9, seed 42), verifies exact checkpoint-180 + streaming bf16 merge,
+#    runs Stage-2 Halo Offline GRPO (offline_grpo_nemotron_pruner.yaml, seed 42) on local Stage-1 merge, and verifies
+#    exact checkpoint-297 + streaming bf16 merge -> /tmp/pre_retrain/merged/grpo-merged.
+bash competition/prune-route-explore/scripts/retrain_nemotron.sh /tmp/pre_retrain
 
-# 3. Stage-1 Halo SFT + standalone bf16 merge (13.6 min + 36 s merge)
-python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml --report_to=none
-python scripts/after_training/merge_peft_adapters.py \
-  --adapter_dir /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 \
-  --output_dir /ramscratch/sft-merged \
-  --base_revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 --streaming
-
-# 4. Stage-2 Halo Offline GRPO + standalone bf16 merge (36.5 s merge)
-python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml \
-  --model_name_or_path /ramscratch/sft-merged --report_to=none
-python scripts/after_training/merge_peft_adapters.py \
-  --adapter_dir /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 \
-  --output_dir /ramscratch/grpo-merged --streaming
-
-# 5. Judge Single-Command Eval: Pinned Base vs. Pinned Public Standalone HF Checkpoint (~2.1 min/run)
-python competition/prune-route-explore/scripts/eval_pruner.py \
-  --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
-  --revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 \
-  --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 16 --run-seed 42 --data-seed 20261119
-
-python competition/prune-route-explore/scripts/eval_pruner.py \
+# 3. Judge-substitutable single-seed evaluator (finetune.eval_command; ~2.1 min/run on 1x H200)
+#    Auto-resolves pinned Base (a9904d24) and Hero (481b4303) revisions, omits Hub revision for local checkpoints,
+#    isolates outputs per (model, run-seed), and supports both --run-seed and --seed alias.
+#    Published Hero (auto-pinned 481b4303):
+python competition/prune-route-explore/scripts/judge_eval_pruner.py \
   --model Droptops/nemotron-3.5-lightning-prune-route-explore \
-  --revision 481b43031a2a547ca6dc91d97e512b8d0210eb83 \
-  --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --run-seed 42 --data-seed 20261119
+  --run-seed 42 --batch-size 16 --data-seed 20261119 --output-dir /tmp/pre_eval
+#    Base model (auto-pinned a9904d24):
+python competition/prune-route-explore/scripts/judge_eval_pruner.py \
+  --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
+  --run-seed 42 --batch-size 16 --data-seed 20261119 --output-dir /tmp/pre_eval
+#    Newly retrained local checkpoint (no Hub revision passed):
+python competition/prune-route-explore/scripts/judge_eval_pruner.py \
+  --model /tmp/pre_retrain/merged/grpo-merged \
+  --run-seed 42 --batch-size 16 --data-seed 20261119 --output-dir /tmp/pre_eval
 
-# 6. Independent CPU audit (verifies all 18 historical ledgers, CIs, McNemar+Holm, Tier-2B, leakage)
+# 4. Independent CPU audit (verifies all 18 historical ledgers, CIs, McNemar+Holm, Tier-2B, leakage)
 python competition/prune-route-explore/scripts/audit_remediation.py
 ```
 

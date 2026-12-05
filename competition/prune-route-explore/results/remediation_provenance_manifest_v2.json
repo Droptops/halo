@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_utc": "2026-12-05T15:04:26.799248+00:00",
+  "generated_utc": "2026-12-05T18:32:36.907634+00:00",
   "track": "ft-nemotron",
   "base_halo_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
   "audit_pin_commit": "c176b841c0b060b55652d11682eb8c3c6a59a2b3",
@@ -300,20 +300,20 @@
   },
   "code_and_docs": {
     "competition/submission.yaml": {
-      "sha256_lf": "fdaec336e67cd6f5edbf883c772c4dabdd9aab2902538621bd1bfa43aa54ce3d",
-      "bytes": 28638
+      "sha256_lf": "c53b4480969781efa39967ce95f16115018c185139a4d98ff975fa89c967acb6",
+      "bytes": 29303
     },
     "competition/SUBMISSION.md": {
-      "sha256_lf": "cf2e7c166646bd20c579100f8598ba2fc3c18c6afbddd356aab86733318d107f",
-      "bytes": 17234
+      "sha256_lf": "f82fe5e286ed0f76019679d52a0ef1a2e51406bca7c325086a8e9b840f930994",
+      "bytes": 18407
     },
     "competition/prune-route-explore/RESULTS.md": {
-      "sha256_lf": "9b9a63a7b8f6608edcb86a729771f8e47195918369a5101b418aea2200cb24c6",
-      "bytes": 36541
+      "sha256_lf": "48598acde623665a8b82996d48a583e4ae40b0a3e64114ce15e7ff607605accc",
+      "bytes": 37357
     },
     "competition/prune-route-explore/writeup/index.html": {
-      "sha256_lf": "67ee6d1d08942754232a2244143b08fb8c9139492ea8c8d6bff3cfa03237ccc1",
-      "bytes": 69351
+      "sha256_lf": "88cbac21fb868becff10516c8bdb94d0f4ecf5831f6c76f88c5fc54236027abd",
+      "bytes": 72188
     },
     "competition/prune-route-explore/writeup/X_POST_DRAFT.md": {
       "sha256_lf": "a5df481b7db77c7e5da180b595530cb7e736fae4915b85cf9317fadbae71c03f",
@@ -339,6 +339,14 @@
       "sha256_lf": "9a9b21e85e01acf8a7b10eb802f5030df087ac247d7ffbe84c1c1b7ac5c3d345",
       "bytes": 34664
     },
+    "competition/prune-route-explore/scripts/judge_eval_pruner.py": {
+      "sha256_lf": "1f676e6fd89f07b19daa6afe57db65f85cae2a240df18f537155d5a334e9f650",
+      "bytes": 9740
+    },
+    "competition/prune-route-explore/scripts/retrain_nemotron.sh": {
+      "sha256_lf": "8dce2d34f758c41849e242d43770990d2b4d42c07bbe8fe776d71be5537e02f4",
+      "bytes": 7803
+    },
     "competition/prune-route-explore/scripts/run_tier1_search.py": {
       "sha256_lf": "d533fed543d25f01e1f03d52e812963c5a9cb1f59edfe56e812df252fc82b80d",
       "bytes": 40042
@@ -360,12 +368,16 @@
       "bytes": 23533
     },
     "competition/prune-route-explore/scripts/build_provenance_manifest.py": {
-      "sha256_lf": "9e8709c44bf0813e94626eab093a4561cb9362b1d074c2494d4a4cb5078c5691",
-      "bytes": 8926
+      "sha256_lf": "38abc2c9f9b62bdfce9a994cc7df43b9adc500b0bf9e6e0676ca574a864294d5",
+      "bytes": 9141
     },
     "competition/prune-route-explore/tests/test_remediation.py": {
-      "sha256_lf": "048840b770b9c0f0d326ff517d030e0cc97b71d6bb9d877b827300c9ff1ebcc1",
-      "bytes": 19468
+      "sha256_lf": "e63de2335f896788316937741eda15bd891c075f49be80f1fdce283dff8410aa",
+      "bytes": 20024
+    },
+    "competition/prune-route-explore/tests/test_judge_and_retrain_nemotron.py": {
+      "sha256_lf": "4d0ec51dab8a3a42f69860409d3a247063f43d9bbe9421d0cab791d002fd1b34",
+      "bytes": 12398
     },
     "trajectories.tar.gz": {
       "sha256": "f550860df1563b250098384ae7ae4d0b5299a2f877b505e63f5b5bb7c5522176",

@@ -10,6 +10,8 @@
 
 Every metric below is taken verbatim from committed JSONL ledgers and audit summaries. Both **PASS** and **KILLED** pre-registered hypotheses are reported transparently without softening or re-weighting.
 
+> **Single-Purpose Model & General-Capability Disclosure:** This checkpoint (`Droptops/nemotron-3.5-lightning-prune-route-explore`) is a **single-purpose System-1 `A`/`B`/`C` branch-pruning classifier** (`enable_thinking=False`, zero-prose logit scoring). Under the December 5 FAQ, general-capability treatment of classifier models is left to the judges, and general instruction following is **not** assumed exempt. Accordingly, `ARC-Challenge` regression (`-2.0 pts`), OOD calibration tradeoffs (`GSM8K` frozen-`T` ECE `0.1183 -> 0.1980`, `f = 14.93%`), domain false-kill rates (`6.85%` held-out, `16.00%` Crosswords, `12.55%` fresh Game24 `[14..20]`), and Tier-2B/2C route-only safety/utility tradeoffs are reported separately below. Stage-2 Offline GRPO vs. Stage-1 SFT is not claimed statistically significant.
+
 ---
 
 ## 1. Three-Stage Halo Post-Training Ablation (Held-Out Exact-Oracle Benchmark)

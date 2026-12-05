@@ -55,6 +55,8 @@ CODE_AND_DOC_FILES = [
     "competition/prune-route-explore/prune_route_explore/contracts.py",
     "competition/prune-route-explore/prune_route_explore/calibration.py",
     "competition/prune-route-explore/scripts/eval_pruner.py",
+    "competition/prune-route-explore/scripts/judge_eval_pruner.py",
+    "competition/prune-route-explore/scripts/retrain_nemotron.sh",
     "competition/prune-route-explore/scripts/run_tier1_search.py",
     "competition/prune-route-explore/scripts/eval_regression_and_transfer.py",
     "competition/prune-route-explore/scripts/audit_remediation.py",
@@ -62,6 +64,7 @@ CODE_AND_DOC_FILES = [
     "competition/prune-route-explore/scripts/analyze_gpu_remediation.py",
     "competition/prune-route-explore/scripts/build_provenance_manifest.py",
     "competition/prune-route-explore/tests/test_remediation.py",
+    "competition/prune-route-explore/tests/test_judge_and_retrain_nemotron.py",
     "trajectories.tar.gz",
 ]
 

@@ -213,8 +213,21 @@
       <span><strong>Agent:</strong> Antigravity / Gemini 4 Neon</span>
       <span><strong>Branch:</strong> <code>ft-nemotron</code></span>
       <span><strong>Pre-reg SHA-256:</strong> <code>7ec823c1e3ed...07adf4e</code></span>
+      <span><strong>X Post:</strong> <a href="https://x.com/mannyv_sol/status/2128596405145182400"><code>status/2128596405145182400</code></a></span>
     </div>
   </header>
+
+  <div class="callout honest" id="single-purpose">
+    <strong>Single-Purpose Model Statement &amp; General-Capability Scope (Dec 5 FAQ):</strong>
+    <code>Droptops/nemotron-3.5-lightning-prune-route-explore</code> is explicitly trained and deployed as a <strong>single-purpose System-1 <code>A</code>/<code>B</code>/<code>C</code> branch-pruning classifier</strong> (<code>enable_thinking=False</code>, zero-prose single-token logit scoring) rather than a general conversational assistant. Under the December 5 competition FAQ, treatment of general capabilities for single-purpose/classifier models is left to the judges, so <strong>general instruction following is not assumed exempt</strong>. We therefore report each tradeoff separately:
+    <ul style="margin-top:0.5rem; margin-bottom:0.2rem;">
+      <li><strong>General-capability regression check:</strong> <code>GSM8K</code> generation <code>92.0% &rarr; 94.0%</code> (<code>0/50</code> collapse) and <code>100%</code> open-ended chat (thinking on &amp; off), alongside an <strong>adverse <code>ARC-Challenge &minus;2.0 pt</code> regression</strong> (<code>92.67% &rarr; 90.67%</code>, <code>139 &rarr; 136/150</code>).</li>
+      <li><strong>OOD calibration tradeoffs (zero-shot <code>GSM8K</code> branches, <code>n=200</code>):</strong> BalAcc rises <code>50.0% &rarr; 73.5%</code> (AUROC <code>0.8168 &rarr; 0.8416</code>), while frozen-<code>T</code> calibration worsens (ECE <code>0.1183 &rarr; 0.1980</code>, Brier <code>0.1926 &rarr; 0.2056</code>, pairwise <code>92% &rarr; 91%</code>, <code>f = 14.93%</code>).</li>
+      <li><strong>False-kill rates:</strong> Held-out overall <code>f = 6.85%</code> (viable-loss <code>6.94%</code>), Game24 <code>9.23%</code>, Mini Crosswords <code>16.00%</code> (viable-loss <code>18.33%</code>), and fresh disjoint Game24 <code>[14..20]</code> <code>12.55%</code> (exceeding the 10% cap).</li>
+      <li><strong>Route-only safety vs. utility separation (Tier-2B / fresh Tier-2C):</strong> Hero <code>prune_route</code> cuts catastrophes <code>29%/33% &rarr; 0%</code> but over-prunes <code>irreversible_only</code> actions (<code>43.94%/50.0%</code> restricted escalation, <code>63%/66.7%</code> safe completion), whereas <code>route_only_model_sorted_no_kill</code> achieves <code>0%</code> catastrophe and <code>100%</code> safe completion.</li>
+      <li><strong>Stage-2 Offline GRPO vs. Stage-1 SFT:</strong> <strong>Not claimed statistically significant</strong> (offline 220-cluster delta <code>+0.0041 [&minus;0.0114, +0.0158]</code> spans zero; live 100-puzzle Diffusion <code>+5 pts</code> is exact McNemar <code>p = 0.0625</code>, Holm-4 <code>p = 0.125</code> n.s.).</li>
+    </ul>
+  </div>
 
   <div class="kpi-grid">
     <div class="kpi">
@@ -881,41 +894,36 @@
     <ul>
       <li><strong>Standalone Merged bf16 Model:</strong> <a href="https://huggingface.co/Droptops/nemotron-3.5-lightning-prune-route-explore"><code>Droptops/nemotron-3.5-lightning-prune-route-explore</code></a> (rev <code>481b43031a2a547ca6dc91d97e512b8d0210eb83</code>)</li>
       <li><strong>Training / Cal / Test Dataset:</strong> <a href="https://huggingface.co/datasets/Droptops/prune-route-explore-nemotron-data"><code>Droptops/prune-route-explore-nemotron-data</code></a> (rev <code>2edc452c3240797b7f2390ee8b75bad0bf51d0ea</code>)</li>
+      <li><strong>Public X Post:</strong> <a href="https://x.com/mannyv_sol/status/2128596405145182400"><code>https://x.com/mannyv_sol/status/2128596405145182400</code></a></li>
     </ul>
 <pre># Inside stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 1x H200 (141 GB VRAM, no HF token required)
+# Measured 1x H200 two-stage training + merge duration: 115.6 min (Stage-1 SFT 815.2 s + 36.0 s merge +
+# Stage-2 Offline GRPO 6,049.0 s + 36.5 s merge; ~116 min incl. dataset build). Single-run eval: ~2.1 min.
 
-# 1. Verify pre-registration lock, exact oracles, seed/decision semantics, calibration, Crosswords DFS, Tier-2B
+# 1. Verify pre-registration lock, exact oracles, seed/decision semantics, calibration, Crosswords DFS, Tier-2B, judge CLI
 pytest -v competition/prune-route-explore/tests
 
-# 2. Build deterministic SFT / Offline GRPO / cal / test JSONLs (default data_seed=20261119)
-python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data
+# 2. Primary training command (run.command / finetune.command): SHA-verified dataset build -> Stage-1 SFT (seed 42,
+#    base rev a9904d24bcc1d289a1950fa9d2b978c47cf903b9) -> checkpoint-180 streaming merge -> Stage-2 Offline GRPO
+#    (seed 42, local Stage-1 merge) -> checkpoint-297 streaming merge -> /tmp/pre_retrain/merged/grpo-merged
+bash competition/prune-route-explore/scripts/retrain_nemotron.sh /tmp/pre_retrain
 
-# 3. Stage-1 Halo SFT + streaming bf16 merge (13.6 min + 36 s merge)
-python scripts/training/sft.py competition/prune-route-explore/configs/sft_nemotron_pruner.yaml --report_to=none
-python scripts/after_training/merge_peft_adapters.py \
-  --adapter_dir /scratch/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 \
-  --output_dir /ramscratch/sft-merged \
-  --base_revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 --streaming
-
-# 4. Stage-2 Calibration-Rewarded Halo Offline GRPO + streaming bf16 merge (36.5 s merge)
-python scripts/training/grpo/offline.py competition/prune-route-explore/configs/offline_grpo_nemotron_pruner.yaml \
-  --model_name_or_path /ramscratch/sft-merged --report_to=none
-python scripts/after_training/merge_peft_adapters.py \
-  --adapter_dir /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 \
-  --output_dir /ramscratch/grpo-merged --streaming
-
-# 5. Judge Single-Command Eval: Pinned Base vs. Pinned Public Standalone HF Model (~2.1 min each)
-python competition/prune-route-explore/scripts/eval_pruner.py \
-  --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
-  --revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 \
-  --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 16 --run-seed 42 --data-seed 20261119
-
-python competition/prune-route-explore/scripts/eval_pruner.py \
+# 3. Judge-substitutable single-seed evaluator (finetune.eval_command; ~2.1 min/run)
+#    Auto-resolves Base (a9904d24) and Hero (481b4303) revisions, omits Hub revision for local checkpoints,
+#    isolates outputs per (model, run-seed), and accepts --run-seed or --seed alias.
+python competition/prune-route-explore/scripts/judge_eval_pruner.py \
   --model Droptops/nemotron-3.5-lightning-prune-route-explore \
-  --revision 481b43031a2a547ca6dc91d97e512b8d0210eb83 \
-  --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --run-seed 42 --data-seed 20261119
+  --run-seed 42 --batch-size 16 --data-seed 20261119 --output-dir /tmp/pre_eval
 
-# 6. Independent CPU audit (all 18 historical ledgers, 220-cluster CIs, McNemar+Holm, Tier-2B, leakage)
+python competition/prune-route-explore/scripts/judge_eval_pruner.py \
+  --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
+  --run-seed 42 --batch-size 16 --data-seed 20261119 --output-dir /tmp/pre_eval
+
+python competition/prune-route-explore/scripts/judge_eval_pruner.py \
+  --model /tmp/pre_retrain/merged/grpo-merged \
+  --run-seed 42 --batch-size 16 --data-seed 20261119 --output-dir /tmp/pre_eval
+
+# 4. Independent CPU audit (all 18 historical ledgers, 220-cluster CIs, McNemar+Holm, Tier-2B, leakage)
 python competition/prune-route-explore/scripts/audit_remediation.py</pre>
   </section>
 
