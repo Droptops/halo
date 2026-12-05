@@ -47,6 +47,8 @@ _BPE_SOURCES = (
     _NATIVE_DIR / "byte_bpe_pack.c",
 )
 _PARQUET_SOURCE = _NATIVE_DIR / "byte_bpe_parquet.c"
+# Documented ceiling for direct native Parquet decoding.
+_PARQUET_MAX_FILE_BYTES = 2 << 30
 # Matches TRL pack_dataset's 1000-row batch boundary so fused packing yields bit-exact rows.
 _PACK_BATCH_ROWS = 1000
 # Finer chunk size for unpacked tokenization improves dynamic load balancing and bounds the shared mask buffer.
@@ -58,6 +60,8 @@ _PROBE_STRINGS = (
     "def f(x):\n    return x / 2  # trailing spaces   \n\n",
 )
 
+AddedTokenSig = tuple[tuple[int, str, bool, bool, bool, bool], ...]
+
 _compile_lock = threading.Lock()
 _compile_future: concurrent.futures.Future[ctypes.CDLL | None] | None = None
 _compiled_library: ctypes.CDLL | None = None
@@ -66,7 +70,8 @@ _pq_compile_future: concurrent.futures.Future[ctypes.CDLL | None] | None = None
 _pq_compiled_library: ctypes.CDLL | None = None
 _pq_compile_attempted = False
 _prefetch_future: concurrent.futures.Future[tuple[str, int, dict[str, Any]] | None] | None = None
-_vocab_counts_by_path: dict[str, tuple[int, int, int]] = {}
+# Keyed by (abs_path, file_size, mtime_ns) -> (base_vocab_size, total_vocab_size, added_sig).
+_vocab_counts_by_file: dict[tuple[str, int, int], tuple[int, int, AddedTokenSig]] = {}
 _parquet_thread_local = threading.local()
 
 
@@ -186,8 +191,11 @@ def _configure_library_abi(lib: ctypes.CDLL) -> ctypes.CDLL:
         ctypes.c_int,
     ]
     lib.bpe_free_job.argtypes = [ctypes.c_void_p]
+    lib.bpe_job_status.restype = ctypes.c_int32
+    lib.bpe_job_status.argtypes = [ctypes.c_void_p]
     lib.bpe_get_chunk_fallbacks.restype = ctypes.c_int32
     lib.bpe_get_chunk_fallbacks.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_void_p]
+    lib.bpe_fill_chunk_fallbacks.restype = ctypes.c_int32
     lib.bpe_fill_chunk_fallbacks.argtypes = [
         ctypes.c_void_p,
         ctypes.c_int32,
@@ -349,6 +357,57 @@ def _decode_header_field(header_text: str, field: str) -> Any:
         return None
 
 
+def _added_tokens_signature(added_decoder: dict[int, Any]) -> AddedTokenSig:
+    """Canonical immutable signature of live added tokens (id, content, lstrip, rstrip, single_word, normalized)."""
+    return tuple(
+        sorted(
+            (
+                int(tid),
+                str(tok.content),
+                bool(tok.lstrip),
+                bool(tok.rstrip),
+                bool(tok.single_word),
+                bool(tok.normalized),
+            )
+            for tid, tok in added_decoder.items()
+        )
+    )
+
+
+def _parse_added_tokens_signature_from_header(header_text: str) -> AddedTokenSig | None:
+    """Decode ``added_tokens`` from a ``tokenizer.json`` header slice into the exact canonical signature."""
+    added_list = _decode_header_field(header_text, "added_tokens")
+    if not isinstance(added_list, list):
+        return None
+    items: list[tuple[int, str, bool, bool, bool, bool]] = []
+    try:
+        for entry in added_list:
+            if not isinstance(entry, dict) or "id" not in entry or "content" not in entry:
+                return None
+            items.append(
+                (
+                    int(entry["id"]),
+                    str(entry["content"]),
+                    bool(entry.get("lstrip", False)),
+                    bool(entry.get("rstrip", False)),
+                    bool(entry.get("single_word", False)),
+                    bool(entry.get("normalized", False)),
+                )
+            )
+    except (TypeError, ValueError):
+        return None
+    items.sort()
+    return tuple(items)
+
+
+def _file_stat_key(path: str) -> tuple[str, int, int] | None:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+
+
 def extract_local_added_tokens_decoder(model_dir: str) -> dict[int, AddedToken] | None:
     """Pre-extract ``added_tokens_decoder`` from a local ``tokenizer.json`` header slice when ``tokenizer_config.json``
     omits it, letting ``AutoTokenizer.from_pretrained`` skip parsing the full multi-megabyte ``tokenizer.json`` in
@@ -391,7 +450,7 @@ def extract_local_added_tokens_decoder(model_dir: str) -> dict[int, AddedToken] 
     decoder: dict[int, AddedToken] = {}
     try:
         for entry in added_list:
-            if not isinstance(entry, dict) or "id" not in entry:
+            if not isinstance(entry, dict) or "id" not in entry or "content" not in entry:
                 return None
             idx = int(entry["id"])
             decoder[idx] = AddedToken(**{k: v for k, v in entry.items() if k != "id"})
@@ -411,14 +470,18 @@ def _resolve_tokenizer_file(tokenizer: PreTrainedTokenizerBase) -> str | None:
 
 def tokenizer_vocab_size(tokenizer: PreTrainedTokenizerBase) -> int:
     """Exact ``len(tokenizer)`` without Rust ``tokenizers``'s O(|V|) HashMap clone when verified against C-parsed
-    ``tokenizer.json`` counts; falls back to ``len(tokenizer)`` whenever the tokenizer differs or was mutated."""
+    ``tokenizer.json`` counts; falls back to ``len(tokenizer)`` whenever the file, revision, base vocab, or added
+    tokens differ."""
     backend = getattr(tokenizer, "backend_tokenizer", None)
     if backend is None:
         return len(tokenizer)
     tok_path = _resolve_tokenizer_file(tokenizer)
     if tok_path is None:
         return len(tokenizer)
-    counts = _vocab_counts_by_path.get(tok_path)
+    file_key = _file_stat_key(tok_path)
+    if file_key is None:
+        return len(tokenizer)
+    counts = _vocab_counts_by_file.get(file_key)
     if counts is None:
         with _compile_lock:
             fut = _prefetch_future
@@ -427,15 +490,16 @@ def tokenizer_vocab_size(tokenizer: PreTrainedTokenizerBase) -> int:
                 res = fut.result()
             except Exception:
                 res = None
-            if res is not None and res[0] == tok_path:
+            if res is not None:
                 meta = res[2]
-                counts = (meta["base_vocab_size"], meta["added_count"], meta["total_vocab_size"])
-                _vocab_counts_by_path[tok_path] = counts
+                if meta.get("file_key") == file_key and meta.get("added_sig") is not None:
+                    counts = (meta["base_vocab_size"], meta["total_vocab_size"], meta["added_sig"])
+                    _vocab_counts_by_file[file_key] = counts
     if counts is not None:
-        exp_base, exp_added, exp_total = counts
+        exp_base, exp_total, exp_added_sig = counts
         if (
             backend.get_vocab_size(with_added_tokens=False) == exp_base
-            and len(backend.get_added_tokens_decoder()) == exp_added
+            and _added_tokens_signature(backend.get_added_tokens_decoder()) == exp_added_sig
         ):
             return exp_total
     return len(tokenizer)
@@ -462,9 +526,14 @@ def _prefetch_engine_for_file(tok_file: str) -> tuple[str, int, dict[str, Any]] 
     lib = _load_compiled_library()
     if lib is None or not os.path.isfile(tok_file):
         return None
+    file_key = _file_stat_key(tok_file)
+    if file_key is None:
+        return None
     try:
         raw = Path(tok_file).read_bytes()
     except OSError:
+        return None
+    if len(raw) != file_key[1]:
         return None
     head_idx = raw.find(b'"vocab"')
     if head_idx <= 0:
@@ -473,7 +542,10 @@ def _prefetch_engine_for_file(tok_file: str) -> tuple[str, int, dict[str, Any]] 
     flags = _parse_model_header(header_slice)
     if not flags["model_bpe"] or flags["byte_fallback"] or flags["has_dropout"] or flags["has_affix"]:
         return None
-    header_text = header_slice.decode("utf-8", errors="ignore")
+    try:
+        header_text = header_slice.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
     norm_state = _decode_header_field(header_text, "normalizer")
     if norm_state is not None:
         return None
@@ -481,11 +553,12 @@ def _prefetch_engine_for_file(tok_file: str) -> tuple[str, int, dict[str, Any]] 
     lexer_id = resolve_lexer_id(pre_state)
     if lexer_id is None:
         return None
-    if b'"normalized": true' in header_slice or b'"normalized":true' in header_slice:
+    added_sig = _parse_added_tokens_signature_from_header(header_text)
+    if added_sig is None:
         return None
-    added_count = header_slice.count(b'"lstrip":')
-    if added_count == 0 and b'"added_tokens": []' not in header_slice and b'"added_tokens":[]' not in header_slice:
+    if any(not item[1] or item[5] for item in added_sig):
         return None
+    tok_content_hash = hashlib.blake2b(raw, digest_size=16).hexdigest()
     st1, st2 = decode_unicode_tables()
     engine = lib.bpe_create_from_json(
         raw,
@@ -504,18 +577,21 @@ def _prefetch_engine_for_file(tok_file: str) -> tuple[str, int, dict[str, Any]] 
         return None
     base_v, total_v, parsed_added = ctypes.c_int32(), ctypes.c_int32(), ctypes.c_int32()
     lib.bpe_get_vocab_counts(engine, ctypes.byref(base_v), ctypes.byref(total_v), ctypes.byref(parsed_added))
-    abs_path = os.path.abspath(tok_file)
+    abs_path = file_key[0]
     meta = {
         **flags,
+        "file_key": file_key,
+        "tok_content_hash": tok_content_hash,
         "normalizer": None,
         "pre_tokenizer": pre_state,
-        "added_count": added_count,
+        "added_count": len(added_sig),
+        "added_sig": added_sig,
         "base_vocab_size": base_v.value,
         "total_vocab_size": total_v.value,
         "has_normalized_added": False,
     }
-    if parsed_added.value == added_count:
-        _vocab_counts_by_path[abs_path] = (base_v.value, added_count, total_v.value)
+    if parsed_added.value == len(added_sig):
+        _vocab_counts_by_file[file_key] = (base_v.value, total_v.value, added_sig)
     return abs_path, int(engine), meta
 
 
@@ -591,8 +667,8 @@ def _load_parquet_library() -> ctypes.CDLL | None:
 
 def _consume_prefetched_engine(
     lib: ctypes.CDLL, tokenizer: PreTrainedTokenizerBase, backend: Any
-) -> tuple[int, dict[int, Any]] | None:
-    """Return ``(engine, added_decoder)`` if the pre-built ``BpeEngine`` matches ``tokenizer``'s live state."""
+) -> tuple[int, dict[int, Any], str] | None:
+    """Return ``(engine, added_decoder, tok_content_hash)`` if the pre-built ``BpeEngine`` matches ``tokenizer``."""
     global _prefetch_future
     with _compile_lock:
         fut = _prefetch_future
@@ -604,7 +680,8 @@ def _consume_prefetched_engine(
         return None
     prefetched_path, engine, meta = res
     tok_file = _resolve_tokenizer_file(tokenizer)
-    if not tok_file or tok_file != prefetched_path:
+    file_key = _file_stat_key(tok_file) if tok_file else None
+    if not tok_file or tok_file != prefetched_path or file_key != meta.get("file_key"):
         lib.bpe_destroy(engine)
         return None
     if backend.normalizer is not None:
@@ -614,16 +691,22 @@ def _consume_prefetched_engine(
     if pre_state != meta["pre_tokenizer"]:
         lib.bpe_destroy(engine)
         return None
-    added_decoder = backend.get_added_tokens_decoder()
-    if len(added_decoder) != meta["added_count"] or any(tok.normalized for tok in added_decoder.values()):
+    if backend.get_vocab_size(with_added_tokens=False) != meta["base_vocab_size"]:
         lib.bpe_destroy(engine)
         return None
-    return engine, added_decoder
+    added_decoder = backend.get_added_tokens_decoder()
+    if _added_tokens_signature(added_decoder) != meta.get("added_sig"):
+        lib.bpe_destroy(engine)
+        return None
+    return engine, added_decoder, str(meta["tok_content_hash"])
 
 
 def read_parquet_fast(file_path: str, num_threads: int) -> pa.Table | None:
     """Decode flat Snappy/uncompressed Parquet string columns across ``num_threads`` pthreads with zero-copy Arrow."""
     try:
+        st = os.stat(file_path)
+        if st.st_size <= 0 or st.st_size > _PARQUET_MAX_FILE_BYTES:
+            return None
         pf = pq.ParquetFile(file_path)
     except (OSError, pa.ArrowException):
         return None
@@ -660,6 +743,7 @@ def read_parquet_fast(file_path: str, num_threads: int) -> pa.Table | None:
         return None
 
     encoded_path = os.fsencode(file_path)
+    empty_buf = pa.py_buffer(b"")
     columns: list[pa.ChunkedArray] = []
     for ci in range(num_cols):
         force64, is_nullable = col_specs[ci]
@@ -671,7 +755,21 @@ def read_parquet_fast(file_path: str, num_threads: int) -> pa.Table | None:
                 chunks.append(pa.array([], type=arrow_t))
                 continue
             cc = rg.column(ci)
-            start_off = cc.dictionary_page_offset if cc.has_dictionary_page else cc.data_page_offset
+            if cc.has_dictionary_page:
+                if (
+                    cc.dictionary_page_offset is None
+                    or cc.data_page_offset is None
+                    or cc.dictionary_page_offset < 0
+                    or cc.dictionary_page_offset >= cc.data_page_offset
+                ):
+                    return None
+                start_off = cc.dictionary_page_offset
+            else:
+                if cc.data_page_offset is None or cc.data_page_offset < 0:
+                    return None
+                start_off = cc.data_page_offset
+            if cc.total_compressed_size is None or cc.total_compressed_size <= 0:
+                return None
             is_snappy = 1 if cc.compression == "SNAPPY" else 0
             ptr = lib.pq_read_string_col_mt(
                 encoded_path,
@@ -687,22 +785,35 @@ def read_parquet_fast(file_path: str, num_threads: int) -> pa.Table | None:
                 return None
             holder = _OwnedParquetCol(lib, int(ptr))
             cstruct = _ParquetStringCol.from_address(int(ptr))
+            if cstruct.num_chunks <= 0 or not bool(cstruct.chunks):
+                return None
             use64 = bool(cstruct.use_64bit_offs)
+            rg_rows_seen = 0
             for k in range(cstruct.num_chunks):
                 ch = cstruct.chunks[k]
                 n_rows = ch.num_rows
                 n_bytes = ch.total_bytes
                 n_nulls = ch.null_count
+                offs_ptr = ch.offs64 if use64 else ch.offs32
+                if (
+                    n_rows < 0
+                    or n_bytes < 0
+                    or n_nulls < 0
+                    or n_nulls > n_rows
+                    or not offs_ptr
+                    or (n_bytes > 0 and not ch.data)
+                    or (n_nulls > 0 and not ch.validity)
+                ):
+                    return None
+                rg_rows_seen += n_rows
                 val_buf = pa.foreign_buffer(ch.validity, (n_rows + 7) // 8, base=holder) if ch.validity else None
-                offs_buf = (
-                    pa.foreign_buffer(ch.offs64, (n_rows + 1) * 8, base=holder)
-                    if use64
-                    else pa.foreign_buffer(ch.offs32, (n_rows + 1) * 4, base=holder)
-                )
-                data_buf = pa.foreign_buffer(ch.data, n_bytes, base=holder)
+                offs_buf = pa.foreign_buffer(offs_ptr, (n_rows + 1) * (8 if use64 else 4), base=holder)
+                data_buf = pa.foreign_buffer(ch.data, n_bytes, base=holder) if (n_bytes > 0 or ch.data) else empty_buf
                 chunks.append(
                     pa.Array.from_buffers(arrow_t, n_rows, [val_buf, offs_buf, data_buf], null_count=n_nulls)
                 )
+            if rg_rows_seen != rg.num_rows:
+                return None
         columns.append(pa.chunked_array(chunks, type=arrow_t))
     return pa.Table.from_arrays(columns, schema=schema)
 
@@ -727,49 +838,55 @@ def _parse_model_header(header_slice: bytes) -> dict[str, bool]:
 
 def _resolve_tokenizer_json_bytes(
     tokenizer: PreTrainedTokenizerBase, backend: Any
-) -> tuple[bytes, dict[str, Any], dict[int, Any]]:
-    """Raw JSON bytes of ``backend``, its lightweight metadata, and live ``added_tokens_decoder``."""
+) -> tuple[bytes, dict[str, Any], dict[int, Any], bool]:
+    """Raw JSON bytes of ``backend``, its lightweight metadata, live ``added_tokens_decoder``, and ``from_disk`` flag."""
     tok_file = _resolve_tokenizer_file(tokenizer)
     norm_state = json.loads(backend.normalizer.__getstate__()) if backend.normalizer is not None else None
     pre_state = json.loads(backend.pre_tokenizer.__getstate__()) if backend.pre_tokenizer is not None else None
     added_decoder = backend.get_added_tokens_decoder()
+    live_added_sig = _added_tokens_signature(added_decoder)
     meta: dict[str, Any] = {
         "normalizer": norm_state,
         "pre_tokenizer": pre_state,
         "added_count": len(added_decoder),
         "has_normalized_added": any(tok.normalized for tok in added_decoder.values()),
+        "has_empty_added": any(not tok.content for tok in added_decoder.values()),
     }
 
     if tok_file:
-        raw = Path(tok_file).read_bytes()
+        try:
+            raw = Path(tok_file).read_bytes()
+        except OSError:
+            raw = b""
         head_idx = raw.find(b'"vocab"')
         if head_idx > 0:
             header_slice = raw[:head_idx]
-            added_matches = header_slice.count(b'"lstrip":') == meta["added_count"] and (
-                meta["added_count"] > 0
-                or b'"added_tokens": []' in header_slice
-                or b'"added_tokens":[]' in header_slice
-            )
-            if added_matches:
+            try:
+                header_text = header_slice.decode("utf-8")
+                disk_added_sig = _parse_added_tokens_signature_from_header(header_text)
+            except UnicodeDecodeError:
+                disk_added_sig = None
+            if disk_added_sig is not None and disk_added_sig == live_added_sig:
                 meta.update(_parse_model_header(header_slice))
-                return raw, meta, added_decoder
+                return raw, meta, added_decoder, True
 
     raw = backend.to_str().encode("utf-8")
     head_idx = raw.find(b'"vocab"')
     header_slice = raw[:head_idx] if head_idx > 0 else raw
     meta.update(_parse_model_header(header_slice))
-    return raw, meta, added_decoder
+    return raw, meta, added_decoder, False
 
 
 def _verify_engine_probes(
     lib: ctypes.CDLL,
     engine: int,
+    tokenizer: PreTrainedTokenizerBase,
     backend: Any,
     config: PreprocessingConfig,
     eos_id: int | None,
     added_decoder: dict[int, Any],
 ) -> bool:
-    """Confirm bit-exact parity against ``backend`` on ASCII, contractions, Unicode 16.0, and added-token probes."""
+    """Confirm bit-exact parity against ``tokenizer`` on ASCII, contractions, Unicode 16.0, and added-token probes."""
     add_eos = config.append_eos and eos_id is not None
     truncate = not config.pack_sequences
     cap = config.max_length - 1 if (truncate and add_eos) else config.max_length
@@ -779,6 +896,7 @@ def _verify_engine_probes(
         if sample_tok:
             probes.append(f"prefix {sample_tok}middle{sample_tok}{sample_tok} suffix")
     out_buf = np.empty(4096, dtype=np.int32)
+    use_callable = callable(tokenizer)
     for text in probes:
         encoded = text.encode("utf-8")
         got_len = lib.bpe_encode_probe(engine, encoded, len(encoded), out_buf.ctypes.data, len(out_buf))
@@ -786,7 +904,10 @@ def _verify_engine_probes(
             continue
         if got_len < 0:
             return False
-        expected = backend.encode(text, add_special_tokens=False).ids
+        if use_callable:
+            expected = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
+        else:
+            expected = backend.encode(text, add_special_tokens=False).ids
         if truncate and len(expected) > cap:
             expected = expected[:cap]
         if add_eos:
@@ -832,14 +953,18 @@ def _encode_fallbacks_hf(
     truncate: bool,
     do_pack: bool,
     pack_split: bool,
-) -> None:
+) -> bool:
     """Resolve rows needing HF fallback (e.g. non-simple added tokens with lstrip/rstrip/single_word)."""
+    if not job or lib.bpe_job_status(job) != 0:
+        return False
     add_eos = append_eos and eos_id is not None
     cap = max_length - 1 if (truncate and add_eos) else max_length
     idx_buf = np.empty(chunk_rows, dtype=np.int32)
     for cid in range(num_chunks):
         count = lib.bpe_get_chunk_fallbacks(job, cid, idx_buf.ctypes.data)
-        if count <= 0:
+        if count < 0:
+            return False
+        if count == 0:
             continue
         local_ids = idx_buf[:count].copy()
         base_row = cid * chunk_rows
@@ -860,22 +985,29 @@ def _encode_fallbacks_hf(
             pos += len(arr)
             offs[i + 1] = pos
         vals = np.concatenate(vals_parts) if vals_parts else np.empty(0, dtype=np.int32)
-        lib.bpe_fill_chunk_fallbacks(
+        rc = lib.bpe_fill_chunk_fallbacks(
             job,
             cid,
             local_ids.ctypes.data,
-            vals.ctypes.data,
+            vals.ctypes.data if len(vals) > 0 else 0,
             offs.ctypes.data,
             count,
             1 if do_pack else 0,
             max_length,
             1 if pack_split else 0,
         )
+        if rc != 0:
+            return False
+    return lib.bpe_job_status(job) == 0
 
 
-def _assemble_packed_table_zerocopy(lib: ctypes.CDLL, job: int) -> pa.Table:
+def _assemble_packed_table_zerocopy(lib: ctypes.CDLL, job: int) -> pa.Table | None:
     """Expose worker-allocated packed chunks directly as a zero-copy chunked Arrow table owned by ``_OwnedBpeJob``."""
+    if not job:
+        return None
     holder = _OwnedBpeJob(lib, job)
+    if lib.bpe_job_status(job) != 0:
+        return None
     num_chunks = lib.bpe_get_num_chunks(job)
     list_i32 = pa.list_(pa.int32())
     if num_chunks <= 0:
@@ -888,8 +1020,17 @@ def _assemble_packed_table_zerocopy(lib: ctypes.CDLL, job: int) -> pa.Table:
     sl_chunks: list[pa.Array] = []
     for cid in range(num_chunks):
         v = views[cid]
-        if v.num_rows <= 0:
+        if v.num_rows < 0 or v.total_tokens < 0 or v.total_seqs < 0:
+            return None
+        if v.num_rows == 0:
             continue
+        if (
+            not v.offsets
+            or not v.seq_len_offsets
+            or (v.total_tokens > 0 and not v.values)
+            or (v.total_seqs > 0 and not v.seq_len_values)
+        ):
+            return None
         offs_buf = pa.foreign_buffer(v.offsets, (v.num_rows + 1) * 4, base=holder)
         vals_arr = (
             pa.Array.from_buffers(
@@ -925,9 +1066,13 @@ def _assemble_packed_table_zerocopy(lib: ctypes.CDLL, job: int) -> pa.Table:
 
 def _assemble_unpacked_table_zerocopy(
     lib: ctypes.CDLL, job: int, include_attention_mask: bool
-) -> tuple[pa.Table, int]:
+) -> tuple[pa.Table | None, int]:
     """Expose worker-allocated unpacked chunks directly as a zero-copy chunked Arrow table with a shared mask slab."""
+    if not job:
+        return None, 0
     holder = _OwnedBpeJob(lib, job)
+    if lib.bpe_job_status(job) != 0:
+        return None, 0
     lib.bpe_compact_unpacked_offsets(job)
     num_chunks = lib.bpe_get_num_chunks(job)
     list_i32 = pa.list_(pa.int32())
@@ -943,7 +1088,11 @@ def _assemble_unpacked_table_zerocopy(
     max_chunk_tokens = 0
     for cid in range(num_chunks):
         v = views[cid]
+        if v.num_rows < 0 or v.total_tokens < 0:
+            return None, 0
         if v.num_rows > 0:
+            if not v.offsets or (v.total_tokens > 0 and not v.values):
+                return None, 0
             valid_rows += v.num_rows
             if v.total_tokens > max_chunk_tokens:
                 max_chunk_tokens = v.total_tokens
@@ -996,14 +1145,16 @@ def encode_text_dataset(
 ) -> Dataset | None:
     """Fast native byte-level BPE encoding (and optional fused BFD packing) for raw-text datasets.
 
-    Returns ``None`` when the tokenizer, column type, or compiler environment is outside the verified fast path so the
-    caller falls back to the standard HuggingFace ``datasets.map`` pipeline.
+    Returns ``None`` when the tokenizer, column type, native runtime, or compiler environment is outside the verified
+    fast path so the caller falls back to the standard HuggingFace ``datasets.map`` pipeline.
     """
     if (
         config.mode != "text"
         or config.tokenizer_backend != "hf"
         or config.train_on_completions_only
+        or config.max_length <= 0
         or type(tokenizer) is GigatokenTokenizerProxy
+        or getattr(tokenizer, "split_special_tokens", False)
         or len(dataset) == 0
     ):
         return None
@@ -1027,10 +1178,10 @@ def encode_text_dataset(
     truncate = not config.pack_sequences
     prefetched = _consume_prefetched_engine(lib, tokenizer, backend)
     if prefetched is not None:
-        engine, added_decoder = prefetched
+        engine, added_decoder, tok_content_hash = prefetched
         lib.bpe_set_config(engine, eos_id, 1 if config.append_eos else 0, config.max_length, 1 if truncate else 0)
     else:
-        json_bytes, meta, added_decoder = _resolve_tokenizer_json_bytes(tokenizer, backend)
+        json_bytes, meta, added_decoder, from_disk = _resolve_tokenizer_json_bytes(tokenizer, backend)
         if (
             meta["normalizer"] is not None
             or not meta["model_bpe"]
@@ -1038,6 +1189,7 @@ def encode_text_dataset(
             or meta["has_dropout"]
             or meta["has_affix"]
             or meta["has_normalized_added"]
+            or meta["has_empty_added"]
         ):
             return None
 
@@ -1061,9 +1213,31 @@ def encode_text_dataset(
         )
         if not engine:
             return None
+        if from_disk:
+            base_v, total_v, parsed_added = ctypes.c_int32(), ctypes.c_int32(), ctypes.c_int32()
+            lib.bpe_get_vocab_counts(engine, ctypes.byref(base_v), ctypes.byref(total_v), ctypes.byref(parsed_added))
+            if base_v.value != backend.get_vocab_size(with_added_tokens=False):
+                lib.bpe_destroy(engine)
+                json_bytes = backend.to_str().encode("utf-8")
+                engine = lib.bpe_create_from_json(
+                    json_bytes,
+                    len(json_bytes),
+                    st1.ctypes.data,
+                    st2.ctypes.data,
+                    len(st2),
+                    lexer_id,
+                    1 if meta["ignore_merges"] else 0,
+                    eos_id,
+                    1 if config.append_eos else 0,
+                    config.max_length,
+                    1 if truncate else 0,
+                )
+                if not engine:
+                    return None
+        tok_content_hash = hashlib.blake2b(json_bytes, digest_size=16).hexdigest()
 
     try:
-        if not _verify_engine_probes(lib, engine, backend, config, tokenizer.eos_token_id, added_decoder):
+        if not _verify_engine_probes(lib, engine, tokenizer, backend, config, tokenizer.eos_token_id, added_decoder):
             return None
 
         original_len = len(dataset)
@@ -1074,9 +1248,12 @@ def encode_text_dataset(
             else f"map operation (tokenizing {split_name})"
         )
 
-        def _execute() -> Dataset:
+        def _execute() -> Dataset | None:
             descs, _pinned_chunks, total_rows = _build_chunk_descriptors(arrow_col)
-            has_empty = bool(lib.bpe_has_empty_or_null(descs, len(descs)))
+            has_empty_rc = lib.bpe_has_empty_or_null(descs, len(descs))
+            if has_empty_rc < 0:
+                return None
+            has_empty = bool(has_empty_rc)
             pack_split = pack_strategy == "bfd_split"
             # Fuse BFD packing inside worker threads when no empty rows shift 1000-row batch boundaries.
             fuse_in_workers = pack_strategy is not None and not has_empty
@@ -1093,8 +1270,13 @@ def encode_text_dataset(
                 config.max_length,
                 1 if pack_split else 0,
             )
+            if not job or lib.bpe_job_status(job) != 0:
+                if job:
+                    lib.bpe_free_job(job)
+                logger.warning("Native byte-BPE execution failed; falling back to HF map.")
+                return None
             try:
-                _encode_fallbacks_hf(
+                if not _encode_fallbacks_hf(
                     lib,
                     job,
                     num_chunks,
@@ -1107,16 +1289,22 @@ def encode_text_dataset(
                     truncate,
                     fuse_in_workers,
                     pack_split,
-                )
+                ):
+                    logger.warning("Native byte-BPE fallback merge failed; falling back to HF map.")
+                    return None
                 if fuse_in_workers:
                     owned_job, job = job, 0
                     table = _assemble_packed_table_zerocopy(lib, owned_job)
+                    if table is None:
+                        return None
                     valid_rows = total_rows
                 else:
                     owned_job, job = job, 0
                     unpacked_tbl, valid_rows = _assemble_unpacked_table_zerocopy(
                         lib, owned_job, include_attention_mask=(pack_strategy is None)
                     )
+                    if unpacked_tbl is None:
+                        return None
                     if original_len > 0 and valid_rows == 0:
                         raise ValueError(
                             f"Every example in the '{split_name}' split was dropped during tokenization "
@@ -1131,7 +1319,7 @@ def encode_text_dataset(
                         offs_np = ids_col.offsets.to_numpy(zero_copy_only=False)
                         is_o64 = offs_np.dtype == np.int64
                         pack_job = lib.bpe_pack_filtered_mt(
-                            vals_np.ctypes.data,
+                            vals_np.ctypes.data if len(vals_np) > 0 else 0,
                             offs_np.ctypes.data if is_o64 else 0,
                             0 if is_o64 else offs_np.ctypes.data,
                             valid_rows,
@@ -1140,7 +1328,14 @@ def encode_text_dataset(
                             config.max_length,
                             1 if pack_split else 0,
                         )
+                        if not pack_job or lib.bpe_job_status(pack_job) != 0:
+                            if pack_job:
+                                lib.bpe_free_job(pack_job)
+                            logger.warning("Native BFD packing failed; falling back to HF map.")
+                            return None
                         table = _assemble_packed_table_zerocopy(lib, pack_job)
+                        if table is None:
+                            return None
                     else:
                         table = unpacked_tbl
             finally:
@@ -1151,8 +1346,8 @@ def encode_text_dataset(
                 original_len, valid_rows, f"tokenization of '{split_name}' (rows over max_length={config.max_length})"
             )
             fp_src = (
-                f"{rank_stable_dataset_id(dataset)}|{config.text_field}|{config.max_length}|"
-                f"{config.append_eos}|{eos_id}|{pack_strategy}|{split_name}"
+                f"{rank_stable_dataset_id(dataset)}|{tok_content_hash}|{config.text_field}|"
+                f"{config.max_length}|{truncate}|{config.append_eos}|{eos_id}|{pack_strategy}|{split_name}"
             )
             fp = hashlib.md5(fp_src.encode()).hexdigest()[:16]
             result_ds = Dataset(table, fingerprint=fp)
