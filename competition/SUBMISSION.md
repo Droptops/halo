@@ -125,3 +125,4 @@ Accelerates offline raw-text dataset preparation (`--mode text --tokenizer_backe
 ## Acknowledgment
 
 - Rules read and accepted by: @Droptops, 2026-12-02
+- Independent review: ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.

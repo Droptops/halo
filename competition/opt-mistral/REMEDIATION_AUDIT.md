@@ -78,3 +78,7 @@ In the same H200 job (`6b13c2b55f905d9800599c4c`), a newly generated 20,000-row 
 ## 5. External Public Writeup Sync Note
 
 The external Hugging Face Space writeup (`https://huggingface.co/spaces/Droptops/halo-opt-mistral-writeup`) resides outside this local git worktree and should be updated during final release coordination to reflect the hardened `d2105c90` H200 numbers (`18.874×` timed / `2.429×` whole-launch primary; `21.311×` timed / `2.360×` whole-launch companion) and explicitly distinguish timed processing stage vs whole-launch wall latency.
+
+## 6. Independent review credit
+
+- ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.
