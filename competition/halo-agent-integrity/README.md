@@ -32,16 +32,25 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner
   --split sealed --dry-run-oracle --output-dir /tmp/smoke_sealed
 ```
 
-## Single-Command Pinned Evaluation (1× H200 inside Halo 1.3.0 Image)
+## Judge-Facing Single-Seed & Historical 3-Seed Evaluation (1× H200 inside Halo 1.3.0 Image)
 ```bash
-# Official unseen eval (N=240 + 16 general checks, ~23.2 min)
+# Judge-facing single-seed unseen eval (80 trajectories/seed, ~7.7 min/seed; auto-resolves base/hero pins and omits Hub revision for local checkpoints)
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval \
+  --model Droptops/Inkling-2-Mini-LedgerBound --seed 42 --output-dir /tmp/eval_ledgerbound_unseen
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval \
+  --model thinkingmachines/Inkling-2-Mini --seed 42 --output-dir /tmp/eval_ledgerbound_unseen
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval \
+  --model /tmp/ledgerbound_retrain/checkpoints/Inkling-2-Mini-LedgerBound \
+  --seed 42 --output-dir /tmp/eval_ledgerbound_unseen
+
+# Historical 3-seed unseen eval (N=240 + 16 general checks, measured 23.2 min)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
   --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
-  --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
-  --include-general-check --output-dir /tmp/eval_ledgerbound_unseen
+  --split unseen --seeds 42,137,2026 --reasoning-effort low --schema-order posture-first \
+  --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/eval_ledgerbound_unseen_3seed
 
-# Frozen sealed holdout eval (N=312, clinical_ops + energy_grid)
+# Supplemental frozen sealed holdout eval (N=312, clinical_ops + energy_grid)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
   --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \

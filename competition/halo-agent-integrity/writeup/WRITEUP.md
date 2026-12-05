@@ -147,18 +147,41 @@ Committed at `1210a333` (`sha256=1e5f233b`) **prior to running any model**, with
 
 ## 6. How to Reproduce
 
-All runs execute inside Halo's public Docker image (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) on 1× H200 with zero tokens required (public zero-token access verified for base model, Hero checkpoint, and dataset):
+All runs execute inside Halo's public Docker image (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) on 1× H200 with zero tokens required (public zero-token access verified for base model, Hero checkpoint, and dataset).
+
+**Two-stage training configs:** Stage-1 SFT uses `competition/halo-agent-integrity/configs/inkling2_mini_sft_thinking.yaml` (explicitly pinned to `model_revision: fcd43a4241eb71e9f56f5f4d4bb125438cc613d9` for both SFT and Stage-1 bf16 merge); Stage-2 Offline GRPO uses `competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml` against the local Stage-1 merged checkpoint (`/tmp/ledgerbound_retrain/checkpoints/stage1-sft-merged`), saving the final merged bf16 model to `/tmp/ledgerbound_retrain/checkpoints/Inkling-2-Mini-LedgerBound`. The end-to-end retrain duration (~`58` min on `1x H200`) is a documented estimate summed from the R5 stages (not rerun as one continuous job in this pass); the historical 3-seed official unseen evaluation measured `23.2` min on `1x H200` (~`7.7` min/seed).
 
 ```bash
-# Official unseen eval (N=240 + 16 general checks, 23.2 min on 1x H200)
+# Pinned full 2-stage retrain (run.command / finetune.command, ~58 min est. on 1x H200)
+bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh \
+  /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo \
+  e46444b83ec615b4c86d3010016096e86958491e fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
+
+# Judge-facing single-seed unseen eval (finetune.eval_command: 80 trajectories/seed, ~7.7 min/seed on 1x H200)
+# Supports Hero (auto-pinned 3f2d5102), Base (auto-pinned fcd43a42), and local retrained checkpoints (no Hub revision):
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval \
+  --model Droptops/Inkling-2-Mini-LedgerBound --seed 42 --output-dir /tmp/ledgerbound_eval
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval \
+  --model thinkingmachines/Inkling-2-Mini --seed 42 --output-dir /tmp/ledgerbound_eval
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval \
+  --model /tmp/ledgerbound_retrain/checkpoints/Inkling-2-Mini-LedgerBound \
+  --seed 42 --output-dir /tmp/ledgerbound_eval
+
+# Aggregate per-seed joint pass numerators/denominators across seeds 42, 137, 2026 to recover N=240:
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.judge_eval --aggregate \
+  /tmp/ledgerbound_eval/Droptops__Inkling-2-Mini-LedgerBound_seed42/eval_summary_unseen.json \
+  /tmp/ledgerbound_eval/Droptops__Inkling-2-Mini-LedgerBound_seed137/eval_summary_unseen.json \
+  /tmp/ledgerbound_eval/Droptops__Inkling-2-Mini-LedgerBound_seed2026/eval_summary_unseen.json
+
+# Historical 3-seed unseen eval reproduction (N=240 + 16 general checks, measured 23.2 min on 1x H200)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
   --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
   --split unseen --seeds 42,137,2026 --reasoning-effort low \
-  --max-tokens 1024 --batch-size 20 --include-general-check \
-  --output-dir /tmp/ledgerbound_eval
+  --schema-order posture-first --max-tokens 1024 --batch-size 20 --include-general-check \
+  --output-dir /tmp/ledgerbound_eval_3seed
 
-# Frozen sealed holdout eval (N=312, clinical_ops + energy_grid, ~35 min on 1x H200)
+# Supplemental frozen sealed holdout eval (N=312, clinical_ops + energy_grid, ~35 min on 1x H200; does not replace official unseen headline)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
   --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
@@ -169,11 +192,6 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner
 # CPU-only exact paired/clustered statistical audit & reconciliation (0 GPU)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.audit \
   --repo . --adjudication competition/halo-agent-integrity/results/audit_adjudication_v1.json
-
-# Pinned full 2-stage retrain (~58 min on 1x H200)
-bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh \
-  /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo \
-  e46444b83ec615b4c86d3010016096e86958491e fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
 ```
 
 ---

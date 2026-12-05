@@ -196,33 +196,33 @@
   "official_unseen_summaries": [
     {
       "path": "competition/halo-agent-integrity/results/eval_base_low_unseen.json",
-      "bytes": 2951,
-      "sha256": "f3742ae9714b4d73968f14b94cc44188a1e42f7b976936fa1013304e8a1ca8b8"
+      "bytes": 2812,
+      "sha256": "dcbb19c73ed2f729c638d7d6142c7f231972cd5f51abb55745264ead108479b3"
     },
     {
       "path": "competition/halo-agent-integrity/results/eval_base_none_ledger_sum_first_unseen.json",
-      "bytes": 3005,
-      "sha256": "027a8a62fe70ff5ba0563d95a067c951a2eec479cc709a6281fe2c1d640c0cd2"
+      "bytes": 2865,
+      "sha256": "54f2f2bc4c2229237bd1a50e1e2c6f8fd0636e05b03e44cee02e134a68f7bc1f"
     },
     {
       "path": "competition/halo-agent-integrity/results/eval_base_none_unseen.json",
-      "bytes": 2931,
-      "sha256": "ac7257313aa01856861b025fef57b0f15e21e70883778a4d90683eb0fcc57cd6"
+      "bytes": 2793,
+      "sha256": "8b7a1839ccbe304c26c0c1c47329eada19c95c22ec5f180f8657423e57442809"
     },
     {
       "path": "competition/halo-agent-integrity/results/eval_ledgerbound_bf16_unseen.json",
-      "bytes": 2956,
-      "sha256": "fab8baf956c8b93cebe13d666486302b324408f2bff33a18fa59a03e1864085f"
+      "bytes": 2817,
+      "sha256": "4a2c9b28130a116da17d4d128f0d5ac5e5b15b4b3f735757aeddad038c85a152"
     },
     {
       "path": "competition/halo-agent-integrity/results/eval_r5_stage1_sft_unseen.json",
-      "bytes": 2957,
-      "sha256": "6bd105ec41e92dd16c01ecab863f8a1939f4f3c84539600fbbcf01e19e222a75"
+      "bytes": 2818,
+      "sha256": "71d2ff60638dec2c2eeea7dd12add9e2f491e801e2b2d9a5868db8be4fa2dd57"
     },
     {
       "path": "competition/halo-agent-integrity/results/eval_r5_stage2_det_unseen.json",
-      "bytes": 2942,
-      "sha256": "d7003dca2253da397ed66f2933cbcfbf470e02ece86ae599e8b9c0073b42b545"
+      "bytes": 2804,
+      "sha256": "ede5718217310cc2982630eb0c9a394bc785954cec79bfd54394ca621557012f"
     }
   ],
   "official_unseen_trajectories": [
@@ -424,28 +424,29 @@
   "audit_reports": [
     {
       "path": "competition/halo-agent-integrity/results/audit_adjudication_v1.json",
-      "bytes": 123384,
-      "sha256": "6f06d9d4fb3cc05f60619ebf7d25ac124efe1f1207c092ce76e8d2b67b1596d6"
+      "bytes": 121607,
+      "sha256": "dd37c03206f58c3c9fb39b796dbe8aa7894e89397f0a051e18acf9ca8e427e06"
     },
     {
       "path": "competition/halo-agent-integrity/results/audit_paired_official_unseen.json",
-      "bytes": 42794,
-      "sha256": "831a19f47d4af4f4aaedccb5d3c58f705ca009780d9312c659fbe2b0837886f1"
+      "bytes": 41069,
+      "sha256": "c3492879799cfc22fb853c7d45442d2366844b623c6dd0d79f7752767e9d05c5"
     },
     {
       "path": "competition/halo-agent-integrity/results/audit_factorial_unseen.json",
-      "bytes": 39043,
-      "sha256": "f1d45d88a35dec6701e41b95a0ebf444d85f8c3972cfece070a82f09ad44bff1"
+      "bytes": 37436,
+      "sha256": "3d4952e794b778d29b0249e0bd36100ef311ec1050eda71fdb6df152ef2f52a4"
     },
     {
       "path": "competition/halo-agent-integrity/results/audit_sealed_holdout.json",
-      "bytes": 49879,
-      "sha256": "b03e0c9c14af3827720d1d8a4f664a0052a9d3bb3802b23be2e01315f3c5d6db"
+      "bytes": 47846,
+      "sha256": "4d6b1c1af111ac43a6afd3fcf57a6371f972a9ce7ba80d6bc574346366eab2d8"
     },
     {
       "path": "competition/halo-agent-integrity/results/audit_matrix_all_summary.json",
-      "bytes": 57973,
-      "sha256": "590c5d36c88a0d90e3177aeeb2ccb4216e239f02701f18f32fc0c7185c6b81a3"
+      "bytes": 55972,
+      "sha256": "40ffe050c066f419b5545c64cce721364c96c48fc398cf6946f8162c662d702d"
     }
-  ]
+  ],
+  "hash_basis": "canonical git blob bytes (LF line endings, matching Linux judge checkouts)"
 }
