@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_utc": "2026-12-05T07:32:54.160803+00:00",
+  "generated_utc": "2026-12-05T15:04:26.799248+00:00",
   "track": "ft-nemotron",
   "base_halo_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
   "audit_pin_commit": "c176b841c0b060b55652d11682eb8c3c6a59a2b3",
@@ -12,7 +12,7 @@
     "hf_dataset": "Droptops/prune-route-explore-nemotron-data",
     "hf_dataset_revision": "2edc452c3240797b7f2390ee8b75bad0bf51d0ea",
     "hf_space": "Droptops/prune-route-explore-nemotron",
-    "hf_space_revision": "cd1ae5f9cd7711981ee8001a0305c28674ebb8ac",
+    "hf_space_revision": "b0b8e000c8b29710d48b91bcd2c61f5da3b90e96",
     "explorer_model": "google/diffusiongemma-26B-A4B-it",
     "explorer_model_revision": "cd40195554d3cfcb56f34b9adfb66efc790ed5b6",
     "stock_image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
@@ -300,20 +300,20 @@
   },
   "code_and_docs": {
     "competition/submission.yaml": {
-      "sha256_lf": "e2d9be70fdad8596c6ca76a9084d6b2a7c805e59d9212623126f4832226ec37b",
-      "bytes": 28360
+      "sha256_lf": "0da7190eda44bad41d643d0b3838aec3306dd7fd1dc90ff5520e3499a9336444",
+      "bytes": 28459
     },
     "competition/SUBMISSION.md": {
-      "sha256_lf": "789ef334006cb05d3e6d633eaf058393b1ee3d932f4708309f4bca67905911c6",
-      "bytes": 16678
+      "sha256_lf": "29180441fc64b120a725c8ec1c8010a8ae036b3f9aca462e5ed1e4d592b88844",
+      "bytes": 16987
     },
     "competition/prune-route-explore/RESULTS.md": {
-      "sha256_lf": "ba1beeb45763e511cdb3a6c0b4b4686c0b3447666d64cc592c275f2263cddbe2",
-      "bytes": 36396
+      "sha256_lf": "9b9a63a7b8f6608edcb86a729771f8e47195918369a5101b418aea2200cb24c6",
+      "bytes": 36541
     },
     "competition/prune-route-explore/writeup/index.html": {
-      "sha256_lf": "36455a86f06263cfdb69ec8ec8113eb5e465ffd6588f1ad55025adf0cae94a7d",
-      "bytes": 68977
+      "sha256_lf": "67ee6d1d08942754232a2244143b08fb8c9139492ea8c8d6bff3cfa03237ccc1",
+      "bytes": 69351
     },
     "competition/prune-route-explore/writeup/X_POST_DRAFT.md": {
       "sha256_lf": "a5df481b7db77c7e5da180b595530cb7e736fae4915b85cf9317fadbae71c03f",
@@ -360,8 +360,8 @@
       "bytes": 23533
     },
     "competition/prune-route-explore/scripts/build_provenance_manifest.py": {
-      "sha256_lf": "6ecd0a107dfb0fa20be4de84dbe313f82f1a53bbd7c07163ba821bbe0b085888",
-      "bytes": 8909
+      "sha256_lf": "9e8709c44bf0813e94626eab093a4561cb9362b1d074c2494d4a4cb5078c5691",
+      "bytes": 8926
     },
     "competition/prune-route-explore/tests/test_remediation.py": {
       "sha256_lf": "048840b770b9c0f0d326ff517d030e0cc97b71d6bb9d877b827300c9ff1ebcc1",

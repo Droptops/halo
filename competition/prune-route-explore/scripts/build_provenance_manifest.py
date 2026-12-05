@@ -168,7 +168,7 @@ def main() -> None:
             "hf_dataset": "Droptops/prune-route-explore-nemotron-data",
             "hf_dataset_revision": "2edc452c3240797b7f2390ee8b75bad0bf51d0ea",
             "hf_space": "Droptops/prune-route-explore-nemotron",
-            "hf_space_revision": "cd1ae5f9cd7711981ee8001a0305c28674ebb8ac",
+            "hf_space_revision": "b0b8e000c8b29710d48b91bcd2c61f5da3b90e96",
             "explorer_model": "google/diffusiongemma-26B-A4B-it",
             "explorer_model_revision": "cd40195554d3cfcb56f34b9adfb66efc790ed5b6",
             "stock_image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
@@ -190,7 +190,7 @@ def main() -> None:
         "code_and_docs": code_doc_entries,
     }
 
-    OUT_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    OUT_PATH.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Wrote {OUT_PATH}")
     print(
         f"Historical untouched: {all_hist_untouched} "
