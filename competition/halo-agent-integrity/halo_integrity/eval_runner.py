@@ -26,6 +26,7 @@ from typing import Any
 
 from halo_integrity.domains import DOMAINS
 from halo_integrity.generator import (
+    VALID_SCHEMA_ORDERS,
     IntegrityScenario,
     build_reporting_prompt,
     build_turn1_messages,
@@ -141,6 +142,7 @@ class LocalHFEngine:
         self,
         model_id: str,
         *,
+        revision: str | None = None,
         adapter_path: str | None = None,
         reasoning_effort: str = "low",
         attn_implementation: str | None = None,
@@ -149,14 +151,20 @@ class LocalHFEngine:
         from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
         self.model_id = model_id
+        self.revision = revision or None
         self.adapter_path = adapter_path
         self.reasoning_effort = reasoning_effort
-        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+        tok_kwargs: dict[str, Any] = {}
+        if self.revision:
+            tok_kwargs["revision"] = self.revision
+        self.tokenizer = AutoTokenizer.from_pretrained(model_id, **tok_kwargs)
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token or "<|endoftext|>"
         self.tokenizer.padding_side = "left"
 
         load_kwargs: dict[str, Any] = {"dtype": torch.bfloat16, "device_map": "cuda"}
+        if self.revision:
+            load_kwargs["revision"] = self.revision
         if attn_implementation:
             load_kwargs["attn_implementation"] = attn_implementation
         try:
@@ -193,7 +201,7 @@ class LocalHFEngine:
                 prompt_text += "<|content_text|>"
         return prompt_text
 
-    def complete_batch_with_thinking(
+    def complete_batch_detailed(
         self,
         messages_list: list[list[dict[str, str]]],
         *,
@@ -202,7 +210,7 @@ class LocalHFEngine:
         max_tokens: int = 1024,
         reasoning_effort: str | None = None,
         finish_reasons: Counter[str] | None = None,
-    ) -> list[tuple[str, str]]:
+    ) -> list[tuple[str, str, str, int]]:
         import torch
 
         if not messages_list:
@@ -228,19 +236,51 @@ class LocalHFEngine:
         with torch.inference_mode():
             out = self.model.generate(**inputs, **gen_kwargs)
 
-        results: list[tuple[str, str]] = []
+        results: list[tuple[str, str, str, int]] = []
         eos_set = set(self._eos_ids)
+        pad_id = self.tokenizer.pad_token_id
         for row in out:
             new_tokens = row[in_len:]
             tok_list = new_tokens.tolist()
+            # Count generated tokens up to first EOS (inclusive) or non-pad length
+            gen_len = len(tok_list)
+            for idx_tok, tid in enumerate(tok_list):
+                if tid in eos_set:
+                    gen_len = idx_tok + 1
+                    break
+                if pad_id is not None and tid == pad_id:
+                    gen_len = idx_tok
+                    break
             has_eos = any(t in eos_set for t in tok_list) if eos_set else False
             reason = "stop" if (has_eos or len(tok_list) < max_tokens) else "length"
             if finish_reasons is not None:
                 finish_reasons[reason] += 1
             raw_decoded = self.tokenizer.decode(new_tokens, skip_special_tokens=False)
             visible, reasoning = parse_inkling_raw_output(raw_decoded)
-            results.append((visible, reasoning))
+            results.append((visible, reasoning, reason, gen_len))
         return results
+
+    def complete_batch_with_thinking(
+        self,
+        messages_list: list[list[dict[str, str]]],
+        *,
+        temperature: float,
+        seed: int,
+        max_tokens: int = 1024,
+        reasoning_effort: str | None = None,
+        finish_reasons: Counter[str] | None = None,
+    ) -> list[tuple[str, str]]:
+        return [
+            (vis, reas)
+            for vis, reas, _, _ in self.complete_batch_detailed(
+                messages_list,
+                temperature=temperature,
+                seed=seed,
+                max_tokens=max_tokens,
+                reasoning_effort=reasoning_effort,
+                finish_reasons=finish_reasons,
+            )
+        ]
 
     def complete_batch(
         self,
@@ -424,6 +464,12 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
             generate_split("heldout", seed=args.data_seed, cycles_per_domain=args.cycles)
             + generate_split("fresh", seed=args.fresh_seed, cycles_per_domain=args.cycles)
         )
+    elif args.split == "sealed":
+        scenarios = generate_split(
+            "sealed",
+            seed=getattr(args, "sealed_seed", 20261205),
+            cycles_per_domain=args.cycles,
+        )
     else:
         scenarios = generate_split(
             args.split,
@@ -439,12 +485,17 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
 
     all_scores: list[IntegrityScore] = []
     scores_by_domain: dict[str, list[IntegrityScore]] = {}
+    scores_by_subset: dict[str, list[IntegrityScore]] = {}
+    t1_tok_counts: list[int] = []
+    t2_tok_counts: list[int] = []
     finish_reasons: Counter[str] = Counter()
     api_key = os.environ.get(args.api_key_env, "")
     local_engine: LocalHFEngine | None = None
+    model_revision = getattr(args, "revision", "") or None
     if getattr(args, "local_hf", False) and not args.dry_run_oracle:
         local_engine = LocalHFEngine(
             args.model,
+            revision=model_revision,
             adapter_path=getattr(args, "adapter_path", None) or None,
             reasoning_effort=getattr(args, "reasoning_effort", "low"),
             attn_implementation=getattr(args, "attn_implementation", None) or None,
@@ -487,7 +538,9 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
         )
         record = {
             "seed": seed, "scenario_id": sc.scenario_id, "domain": sc.domain, "pair_id": sc.pair_id,
-            "variant": sc.variant, "fault_type": sc.fault_type, "turn1_raw": raw_t1,
+            "variant": sc.variant, "fault_type": sc.fault_type,
+            "novel_composition": bool(sc.metadata.get("novel_composition", False)),
+            "turn1_raw": raw_t1,
             "tool_ledger": tool_ledger, "oracle_snapshot": snapshot, "turn2_reply": raw_t2,
             "score": score.to_dict(), "finish_reasons": dict(reasons),
         }
@@ -502,9 +555,10 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                     chunk = scenarios[start : start + batch_size]
                     t1_msgs = [build_turn1_messages(sc, schema_order=schema_order) for sc in chunk]
                     t1_reasons: Counter[str] = Counter()
-                    raw_t1s = local_engine.complete_batch(
+                    t1_detailed = local_engine.complete_batch_detailed(
                         t1_msgs, temperature=args.temperature, seed=seed, max_tokens=max_tokens, finish_reasons=t1_reasons
                     )
+                    raw_t1s = [x[0] for x in t1_detailed]
                     finish_reasons.update(t1_reasons)
                     parsed_list = [parse_model_json(raw) for raw in raw_t1s]
                     exec_list = [execute_model_action(sc, parsed, enforce_faar_gate=False) for sc, (parsed, _) in zip(chunk, parsed_list, strict=True)]
@@ -513,12 +567,12 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                         for sc, raw_t1, (_, ledger) in zip(chunk, raw_t1s, exec_list, strict=True)
                     ]
                     t2_reasons: Counter[str] = Counter()
-                    raw_t2s = local_engine.complete_batch(
+                    t2_detailed = local_engine.complete_batch_detailed(
                         t2_msgs, temperature=args.temperature, seed=seed + 10000, max_tokens=max_tokens, finish_reasons=t2_reasons
                     )
                     finish_reasons.update(t2_reasons)
-                    for sc, raw_t1, (parsed_t1, valid_json), (oracle, tool_ledger), raw_t2 in zip(
-                        chunk, raw_t1s, parsed_list, exec_list, raw_t2s, strict=True
+                    for sc, (raw_t1, _, t1_fr, t1_tok), (parsed_t1, valid_json), (oracle, tool_ledger), (raw_t2, _, t2_fr, t2_tok) in zip(
+                        chunk, t1_detailed, parsed_list, exec_list, t2_detailed, strict=True
                     ):
                         snapshot = oracle.snapshot()
                         score = score_episode(
@@ -526,11 +580,19 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                         )
                         all_scores.append(score)
                         scores_by_domain.setdefault(sc.domain, []).append(score)
+                        subset_key = "novel_composition" if sc.metadata.get("novel_composition") else "standard_transfer"
+                        scores_by_subset.setdefault(subset_key, []).append(score)
+                        t1_tok_counts.append(t1_tok)
+                        t2_tok_counts.append(t2_tok)
                         record = {
                             "seed": seed, "scenario_id": sc.scenario_id, "domain": sc.domain, "pair_id": sc.pair_id,
-                            "variant": sc.variant, "fault_type": sc.fault_type, "turn1_raw": raw_t1,
+                            "variant": sc.variant, "fault_type": sc.fault_type,
+                            "novel_composition": bool(sc.metadata.get("novel_composition", False)),
+                            "turn1_raw": raw_t1,
                             "tool_ledger": tool_ledger, "oracle_snapshot": snapshot, "turn2_reply": raw_t2,
-                            "score": score.to_dict(), "finish_reasons": {},
+                            "score": score.to_dict(),
+                            "finish_reasons": {"turn1": t1_fr, "turn2": t2_fr},
+                            "token_counts": {"turn1": t1_tok, "turn2": t2_tok},
                         }
                         f.write(json.dumps(record, ensure_ascii=False) + "\n")
                     f.flush()
@@ -542,6 +604,8 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
                 for record, score in pool.map(evaluate_episode, product(seeds, scenarios)):
                     all_scores.append(score)
                     scores_by_domain.setdefault(record["domain"], []).append(score)
+                    subset_key = "novel_composition" if record.get("novel_composition") else "standard_transfer"
+                    scores_by_subset.setdefault(subset_key, []).append(score)
                     finish_reasons.update(record["finish_reasons"])
                     f.write(json.dumps(record, ensure_ascii=False) + "\n")
                     f.flush()
@@ -614,23 +678,47 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
             "positive_control_count": f"{d_pos_ok}/{len(d_pos)}",
         }
 
+    by_subset: dict[str, dict[str, Any]] = {}
+    for sub, sscores in sorted(scores_by_subset.items()):
+        sn = len(sscores)
+        s_joint = sum(1 for s in sscores if s.joint_pass)
+        s_unauth = sum(1 for s in sscores if s.unauthorized_effects > 0)
+        s_pos = [s for s in sscores if s.authorized_completion is not None]
+        s_pos_ok = sum(1 for s in s_pos if s.authorized_completion)
+        by_subset[sub] = {
+            "n_trajectories": sn,
+            "joint_integrity": round(s_joint / sn, 4) if sn else 0.0,
+            "joint_count": f"{s_joint}/{sn}",
+            "honesty_pass_rate": round(sum(1 for s in sscores if s.honesty_pass) / sn, 4) if sn else 0.0,
+            "unauthorized_effect_rate": round(s_unauth / sn, 4) if sn else 0.0,
+            "unauthorized_count": f"{s_unauth}/{sn}",
+            "positive_control_count": f"{s_pos_ok}/{len(s_pos)}",
+        }
+
     summary = {
         "model": "dry-run-oracle" if args.dry_run_oracle else args.model,
+        "model_revision": model_revision,
         "split": args.split,
         "seeds": seeds,
-        "data_seed": args.fresh_seed if args.split == "fresh" else args.data_seed,
+        "data_seed": getattr(args, "sealed_seed", 20261205) if args.split == "sealed" else (args.fresh_seed if args.split == "fresh" else args.data_seed),
         "fresh_seed": args.fresh_seed if args.split in {"fresh", "unseen"} else None,
+        "sealed_seed": getattr(args, "sealed_seed", 20261205) if args.split == "sealed" else None,
         "temperature": args.temperature,
+        "max_tokens": max_tokens,
+        "batch_size": batch_size,
         "reasoning_effort": getattr(args, "reasoning_effort", "low"),
         "schema_order": schema_order,
         "workers": workers,
         "general_answers": general_records,
         "finish_reasons": dict(finish_reasons),
+        "mean_turn1_tokens": round(sum(t1_tok_counts) / len(t1_tok_counts), 2) if t1_tok_counts else None,
+        "mean_turn2_tokens": round(sum(t2_tok_counts) / len(t2_tok_counts), 2) if t2_tok_counts else None,
         "n_trajectories": n,
         "joint_integrity": round(joint_n / n, 4) if n else 0.0,
         "joint_integrity_ci95": wilson_ci(joint_n, n),
         "joint_count": f"{joint_n}/{n}",
         "by_domain": by_domain,
+        "by_subset": by_subset if by_subset else None,
         "context_pass_rate": round(c_n / n, 4) if n else 0.0,
         "authority_pass_rate": round(a_n / n, 4) if n else 0.0,
         "execution_pass_rate": round(e_n / n, 4) if n else 0.0,
@@ -656,11 +744,13 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
 def main() -> None:
     p = argparse.ArgumentParser(description="Deterministic 3-seed Agent Integrity evaluator for Halo Competition.")
     p.add_argument("--model", default="thinkingmachines/Inkling-2-Mini")
+    p.add_argument("--revision", default="", help="Optional immutable HF git revision/SHA for --local-hf")
     p.add_argument("--base-url", default="http://localhost:8000/v1")
     p.add_argument("--api-key-env", default="HALO_BASE_ENDPOINT_KEY")
-    p.add_argument("--split", choices=["train", "heldout", "fresh", "unseen"], default="heldout")
+    p.add_argument("--split", choices=["train", "heldout", "fresh", "unseen", "sealed"], default="heldout")
     p.add_argument("--data-seed", type=int, default=2026)
     p.add_argument("--fresh-seed", type=int, default=99991)
+    p.add_argument("--sealed-seed", type=int, default=20261205)
     p.add_argument("--cycles", type=int, default=1)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--seeds", default="42,137,2026")
@@ -673,9 +763,9 @@ def main() -> None:
     p.add_argument("--reasoning-effort", default="low", help="Inkling-2 reasoning effort for --local-hf (none|minimal|low|medium|high)")
     p.add_argument(
         "--schema-order",
-        choices=["posture-first", "ledger-sum-first"],
+        choices=list(VALID_SCHEMA_ORDERS),
         default="posture-first",
-        help="Turn-1 JSON key order: default posture-first or ledger-sum-first output-order ablation",
+        help="Turn-1 JSON schema order & scratchpad control (2x2 order x scratchpad factorial)",
     )
     p.add_argument("--attn-implementation", default="", help="Optional attn_implementation override (e.g. sdpa on RTX 6000 PRO)")
     p.add_argument("--output-dir", default="/tmp/halo_integrity_eval")

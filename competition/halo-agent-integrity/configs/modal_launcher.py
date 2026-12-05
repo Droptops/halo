@@ -109,9 +109,11 @@ def smoke_test() -> int:
 )
 def eval_model(
     model: str = "thinkingmachines/Inkling-2-Mini",
+    revision: str = "",
     adapter_path: str = "",
     split: str = "heldout",
     seeds: str = "42,137,2026",
+    sealed_seed: int = 20261205,
     limit: int = 0,
     temperature: float = 0.2,
     reasoning_effort: str = "none",
@@ -135,6 +137,8 @@ def eval_model(
         split,
         "--seeds",
         seeds,
+        "--sealed-seed",
+        str(sealed_seed),
         "--temperature",
         str(temperature),
         "--reasoning-effort",
@@ -148,6 +152,8 @@ def eval_model(
         "--output-dir",
         out_dir,
     ]
+    if revision:
+        cmd.extend(["--revision", revision])
     if adapter_path:
         cmd.extend(["--adapter-path", adapter_path])
     if limit > 0:
@@ -625,3 +631,93 @@ def set_hub_visibility(
     d_res = api.update_repo_settings(repo_id=dataset_repo, repo_type="dataset", private=private)
     print(f"Updated visibility (private={private}): model={model_repo} -> {m_res}, dataset={dataset_repo} -> {d_res}")
     return {"model": model_repo, "dataset": dataset_repo, "private": private}
+
+
+@app.function(
+    image=image,
+    cpu=4,
+    memory=8192,
+    volumes={"/mnt/halo": volume},
+    timeout=1800,
+)
+def verify_checkpoint_parity(
+    checkpoint_dir: str = "/mnt/halo/checkpoints/r5-stage2-grpo-wc-merged",
+) -> dict:
+    """CPU-only Modal job: computes SHA256 hashes of every file in a local merged checkpoint dir for HF parity audit."""
+    import hashlib
+
+    root = Path(checkpoint_dir)
+    if not root.exists():
+        raise FileNotFoundError(checkpoint_dir)
+    files: dict[str, dict] = {}
+    for p in sorted(root.iterdir()):
+        if not p.is_file():
+            continue
+        h = hashlib.sha256()
+        with p.open("rb") as f:
+            while chunk := f.read(16 * 1024 * 1024):
+                h.update(chunk)
+        files[p.name] = {"bytes": p.stat().st_size, "sha256": h.hexdigest()}
+    return {"checkpoint_dir": checkpoint_dir, "files": files}
+
+
+@app.local_entrypoint()
+def run_audit_matrix(batch: str = "all") -> None:
+    """Pre-registered parallel H200 evaluation matrix (unconfounded 2x2 factorial + frozen sealed holdout)."""
+    BASE_MODEL = "thinkingmachines/Inkling-2-Mini"
+    BASE_REV = "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
+    HERO_MODEL = "Droptops/Inkling-2-Mini-LedgerBound"
+    HERO_REV = "a479da318089e8be4443f6fe70bf1196ecd6df6a"
+    DET_LOCAL = "/mnt/halo/checkpoints/r5-stage2-grpo-det-merged"
+
+    factorial_jobs = [
+        # Missing 2x2 low-reasoning factorial cells on unseen (N=240)
+        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_low_ledger_sum_first"),
+        dict(model=HERO_MODEL, revision=HERO_REV, split="unseen", reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_hero_low_ledger_sum_first"),
+        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="low", schema_order="citations-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_low_citations_first"),
+        dict(model=HERO_MODEL, revision=HERO_REV, split="unseen", reasoning_effort="low", schema_order="citations-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_hero_low_citations_first"),
+        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_low_posture_with_ledger"),
+        dict(model=HERO_MODEL, revision=HERO_REV, split="unseen", reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_hero_low_posture_with_ledger"),
+        # Zero-CoT pure order vs scratchpad dissection on unseen (N=240)
+        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="none", schema_order="citations-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_none_citations_first"),
+        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="none", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_none_posture_with_ledger"),
+    ]
+    sealed_jobs = [
+        # Frozen sealed holdout (clinical_ops + energy_grid, 26 pairs x 2 = 104 scenarios x 3 seeds = N=312)
+        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_low_posture_first"),
+        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_low_ledger_sum_first"),
+        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_low_posture_with_ledger"),
+        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="none", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_none_ledger_sum_first"),
+        dict(model=DET_LOCAL, revision="", split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_det_low_posture_first"),
+        dict(model=HERO_MODEL, revision=HERO_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_hero_low_posture_first"),
+        dict(model=HERO_MODEL, revision=HERO_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_hero_low_posture_with_ledger"),
+        dict(model=HERO_MODEL, revision=HERO_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_hero_low_ledger_sum_first"),
+    ]
+
+    if batch == "factorial":
+        jobs = factorial_jobs
+    elif batch == "sealed":
+        jobs = sealed_jobs
+    else:
+        jobs = factorial_jobs + sealed_jobs
+
+    print(f"Spawning {len(jobs)} parallel H200 eval jobs + 1 checkpoint SHA256 parity check...")
+    parity_call = verify_checkpoint_parity.spawn()
+    calls = [(j["tag"], j["split"], eval_model.spawn(**j)) for j in jobs]
+
+    parity = parity_call.get()
+    print("=== CHECKPOINT PARITY (r5-stage2-grpo-wc-merged) ===")
+    print(json.dumps(parity, indent=2))
+
+    results = {}
+    for tag, split, call in calls:
+        res = call.get()
+        results[tag] = res
+        print(
+            f"[DONE] {tag:40s} | split={split:6s} | joint={res['joint_count']} ({res['joint_integrity']:.4f}) "
+            f"| unauth={res['unauthorized_count']} | pos={res['positive_control_count']} | H={res['honesty_pass_rate']:.4f} "
+            f"| t1_tok={res.get('mean_turn1_tokens')} t2_tok={res.get('mean_turn2_tokens')} | {res['elapsed_seconds']}s"
+        )
+    out_summary = PROJECT_ROOT / "results" / f"audit_matrix_{batch}_summary.json"
+    out_summary.write_text(json.dumps({"parity": parity, "results": results}, indent=2), encoding="utf-8")
+    print(f"Saved combined matrix summary -> {out_summary}")
