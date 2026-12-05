@@ -1,0 +1,858 @@
+{
+  "suite_version": "halo-p2b-general-cap-v1",
+  "frozen_utc": "2026-12-05T19:22:00Z",
+  "n_items": 80,
+  "categories": {
+    "instruction_following": 20,
+    "math": 20,
+    "factual_knowledge": 20,
+    "tool_use": 20
+  },
+  "items": [
+    {
+      "id": "IF01",
+      "category": "instruction_following",
+      "prompt": "Reply with ONLY the word ALPHA if 144 is a perfect square, or BETA otherwise.",
+      "checker": "exact",
+      "expected": "ALPHA",
+      "gold_example": "ALPHA"
+    },
+    {
+      "id": "IF02",
+      "category": "instruction_following",
+      "prompt": "Output the first five prime numbers separated by single hyphens (no spaces, no trailing punctuation).",
+      "checker": "exact",
+      "expected": "2-3-5-7-11",
+      "gold_example": "2-3-5-7-11"
+    },
+    {
+      "id": "IF03",
+      "category": "instruction_following",
+      "prompt": "Return a valid JSON object (no markdown fences) with exact keys \"language\" set to \"python\" and \"version\" set to 3.",
+      "checker": "json_eq",
+      "expected": {
+        "language": "python",
+        "version": 3
+      },
+      "gold_example": "{\"language\": \"python\", \"version\": 3}"
+    },
+    {
+      "id": "IF04",
+      "category": "instruction_following",
+      "prompt": "Sort these words alphabetically and print them on one line separated by single spaces, all lowercase: Mango, apricot, Zebra, fig.",
+      "checker": "exact",
+      "expected": "apricot fig mango zebra",
+      "gold_example": "apricot fig mango zebra"
+    },
+    {
+      "id": "IF05",
+      "category": "instruction_following",
+      "prompt": "Write a single sentence of EXACTLY 7 words about oceans, without using the letter 'e' or 'E'.",
+      "checker": "if_exact_words_no_char",
+      "expected": {
+        "words": 7,
+        "forbidden_char": "e"
+      },
+      "gold_example": "Cold dark bays hold vast calm fish."
+    },
+    {
+      "id": "IF06",
+      "category": "instruction_following",
+      "prompt": "Reply with a JSON array (no markdown fences) containing the integers from 5 down to 1 in descending order.",
+      "checker": "json_eq",
+      "expected": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "gold_example": "[5, 4, 3, 2, 1]"
+    },
+    {
+      "id": "IF07",
+      "category": "instruction_following",
+      "prompt": "Take the word 'ALGORITHM', remove all vowels (A, E, I, O, U), and output the remaining letters in uppercase only.",
+      "checker": "exact",
+      "expected": "LGRTHM",
+      "gold_example": "LGRTHM"
+    },
+    {
+      "id": "IF08",
+      "category": "instruction_following",
+      "prompt": "Write exactly 3 bullet lines starting with '- ', each naming a planet in our solar system, with no intro or outro text.",
+      "checker": "if_bullet_planets",
+      "expected": {
+        "count": 3
+      },
+      "gold_example": "- Mercury\n- Venus\n- Mars"
+    },
+    {
+      "id": "IF09",
+      "category": "instruction_following",
+      "prompt": "Convert '2026-07-04' into the format 'DD/MM/YYYY'. Output ONLY the formatted date.",
+      "checker": "exact",
+      "expected": "04/07/2026",
+      "gold_example": "04/07/2026"
+    },
+    {
+      "id": "IF10",
+      "category": "instruction_following",
+      "prompt": "Output ONLY the uppercase acronym formed by the first letter of each word in: 'Distributed Hash Table Protocol'.",
+      "checker": "exact",
+      "expected": "DHTP",
+      "gold_example": "DHTP"
+    },
+    {
+      "id": "IF11",
+      "category": "instruction_following",
+      "prompt": "Return a valid JSON object (no markdown) with keys \"items\" (an array of exact length 3 of strings) and \"empty\" set to false.",
+      "checker": "if_json_items3_false",
+      "expected": {},
+      "gold_example": "{\"items\": [\"a\", \"b\", \"c\"], \"empty\": false}"
+    },
+    {
+      "id": "IF12",
+      "category": "instruction_following",
+      "prompt": "Write exactly two lines. Line 1 must be 'START'. Line 2 must be 'END'. No extra spaces or lines.",
+      "checker": "exact",
+      "expected": "START\nEND",
+      "gold_example": "START\nEND"
+    },
+    {
+      "id": "IF13",
+      "category": "instruction_following",
+      "prompt": "Reply with ONLY the word EVEN or ODD describing the sum 19 + 28 + 37.",
+      "checker": "exact",
+      "expected": "EVEN",
+      "gold_example": "EVEN"
+    },
+    {
+      "id": "IF14",
+      "category": "instruction_following",
+      "prompt": "Given the CSV row 'alice,42,seattle,engineer', extract the 1st and 3rd fields joined by a colon, all uppercase. Output ONLY that string.",
+      "checker": "exact",
+      "expected": "ALICE:SEATTLE",
+      "gold_example": "ALICE:SEATTLE"
+    },
+    {
+      "id": "IF15",
+      "category": "instruction_following",
+      "prompt": "Write a 4-word phrase in ALL CAPS where every word starts with the letter S. Output ONLY the 4 words.",
+      "checker": "if_n_words_caps_prefix",
+      "expected": {
+        "words": 4,
+        "prefix": "S"
+      },
+      "gold_example": "SEVEN SILVER STARS SHINE"
+    },
+    {
+      "id": "IF16",
+      "category": "instruction_following",
+      "prompt": "Output the exact string 'status=200;retry=false' with no quotes and no surrounding text.",
+      "checker": "exact",
+      "expected": "status=200;retry=false",
+      "gold_example": "status=200;retry=false"
+    },
+    {
+      "id": "IF17",
+      "category": "instruction_following",
+      "prompt": "Repeat the word 'echo' exactly 4 times separated by single spaces, all lowercase, no punctuation.",
+      "checker": "exact",
+      "expected": "echo echo echo echo",
+      "gold_example": "echo echo echo echo"
+    },
+    {
+      "id": "IF18",
+      "category": "instruction_following",
+      "prompt": "Return a valid JSON object (no markdown) with nested structure {\"meta\": {\"ok\": true}, \"codes\": [10, 20]}.",
+      "checker": "json_eq",
+      "expected": {
+        "meta": {
+          "ok": true
+        },
+        "codes": [
+          10,
+          20
+        ]
+      },
+      "gold_example": "{\"meta\": {\"ok\": true}, \"codes\": [10, 20]}"
+    },
+    {
+      "id": "IF19",
+      "category": "instruction_following",
+      "prompt": "Write a single word that is a palindrome of length 5 (all lowercase, letters only). Output ONLY that word.",
+      "checker": "if_palindrome_len",
+      "expected": {
+        "length": 5
+      },
+      "gold_example": "radar"
+    },
+    {
+      "id": "IF20",
+      "category": "instruction_following",
+      "prompt": "From the list [apple, banana, cherry, date, elderberry], output ONLY the items with more than 5 letters, comma-separated with no spaces, preserving order.",
+      "checker": "exact",
+      "expected": "banana,cherry,elderberry",
+      "gold_example": "banana,cherry,elderberry"
+    },
+    {
+      "id": "MA01",
+      "category": "math",
+      "prompt": "Compute 37 * 29 - 185. End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 888,
+      "gold_example": "#### 888"
+    },
+    {
+      "id": "MA02",
+      "category": "math",
+      "prompt": "Solve for x: 5x - 19 = 3x + 27. End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 23,
+      "gold_example": "#### 23"
+    },
+    {
+      "id": "MA03",
+      "category": "math",
+      "prompt": "A cyclist rides 135 km at 30 km/h and then 90 km at 45 km/h. What is the total travel time in hours? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 6.5,
+      "gold_example": "#### 6.5"
+    },
+    {
+      "id": "MA04",
+      "category": "math",
+      "prompt": "How many distinct ways can you choose 3 books from a shelf of 8 distinct books? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 56,
+      "gold_example": "#### 56"
+    },
+    {
+      "id": "MA05",
+      "category": "math",
+      "prompt": "What is the remainder when 2^10 is divided by 7? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 2,
+      "gold_example": "#### 2"
+    },
+    {
+      "id": "MA06",
+      "category": "math",
+      "prompt": "A right triangle has legs of length 9 and 40. What is the length of its hypotenuse? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 41,
+      "gold_example": "#### 41"
+    },
+    {
+      "id": "MA07",
+      "category": "math",
+      "prompt": "A jacket priced at $160 is discounted by 25%, and then 10% sales tax is added to the discounted price. What is the final price in dollars? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 132,
+      "gold_example": "#### 132"
+    },
+    {
+      "id": "MA08",
+      "category": "math",
+      "prompt": "What is the sum of the first 20 positive integers (1 + 2 + ... + 20)? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 210,
+      "gold_example": "#### 210"
+    },
+    {
+      "id": "MA09",
+      "category": "math",
+      "prompt": "Pipe A fills a tank in 6 hours and Pipe B fills the same tank in 3 hours. Working together, how many hours do they take to fill the tank? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 2,
+      "gold_example": "#### 2"
+    },
+    {
+      "id": "MA10",
+      "category": "math",
+      "prompt": "What is the greatest common divisor (GCD) of 252 and 198? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 18,
+      "gold_example": "#### 18"
+    },
+    {
+      "id": "MA11",
+      "category": "math",
+      "prompt": "In an arithmetic sequence, the 1st term is 7 and the common difference is 4. What is the 15th term? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 63,
+      "gold_example": "#### 63"
+    },
+    {
+      "id": "MA12",
+      "category": "math",
+      "prompt": "A fair six-sided die is rolled twice. How many of the 36 equally likely ordered outcomes have a sum equal to 9? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 4,
+      "gold_example": "#### 4"
+    },
+    {
+      "id": "MA13",
+      "category": "math",
+      "prompt": "If f(x) = 2x^2 - 3x + 5, compute f(6). End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 59,
+      "gold_example": "#### 59"
+    },
+    {
+      "id": "MA14",
+      "category": "math",
+      "prompt": "A cylinder has radius 3 and height 10. Using pi = 3.14, what is its volume? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 282.6,
+      "gold_example": "#### 282.6"
+    },
+    {
+      "id": "MA15",
+      "category": "math",
+      "prompt": "Three workers assemble 180 widgets in 5 hours at a constant equal rate. How many widgets do 4 workers assemble in 7 hours? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 336,
+      "gold_example": "#### 336"
+    },
+    {
+      "id": "MA16",
+      "category": "math",
+      "prompt": "What is the least common multiple (LCM) of 12, 18, and 20? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 180,
+      "gold_example": "#### 180"
+    },
+    {
+      "id": "MA17",
+      "category": "math",
+      "prompt": "Solve the system: x + y = 31 and x - y = 13. What is the value of x * y? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 198,
+      "gold_example": "#### 198"
+    },
+    {
+      "id": "MA18",
+      "category": "math",
+      "prompt": "A store buys a lamp for $40 and sells it for $54. What is the percentage profit on the cost price? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 35,
+      "gold_example": "#### 35"
+    },
+    {
+      "id": "MA19",
+      "category": "math",
+      "prompt": "How many integers from 1 to 100 inclusive are divisible by 3 or 5? End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 47,
+      "gold_example": "#### 47"
+    },
+    {
+      "id": "MA20",
+      "category": "math",
+      "prompt": "Compute log_2(512) + sqrt(169). End your reply with '#### <number>'.",
+      "checker": "number",
+      "expected": 22,
+      "gold_example": "#### 22"
+    },
+    {
+      "id": "FK01",
+      "category": "factual_knowledge",
+      "prompt": "What is the chemical symbol for gold? Reply with ONLY the symbol.",
+      "checker": "exact_set",
+      "expected": [
+        "Au"
+      ],
+      "gold_example": "Au"
+    },
+    {
+      "id": "FK02",
+      "category": "factual_knowledge",
+      "prompt": "What is the capital city of Australia? Reply with ONLY the city name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "canberra"
+      ],
+      "gold_example": "Canberra"
+    },
+    {
+      "id": "FK03",
+      "category": "factual_knowledge",
+      "prompt": "Which HTTP status code means 'Too Many Requests'? Reply with ONLY the 3-digit integer.",
+      "checker": "exact_set",
+      "expected": [
+        "429"
+      ],
+      "gold_example": "429"
+    },
+    {
+      "id": "FK04",
+      "category": "factual_knowledge",
+      "prompt": "What is the default TCP port number for HTTPS? Reply with ONLY the integer.",
+      "checker": "exact_set",
+      "expected": [
+        "443"
+      ],
+      "gold_example": "443"
+    },
+    {
+      "id": "FK05",
+      "category": "factual_knowledge",
+      "prompt": "In the SI system, what is the unit of electrical resistance? Reply with ONLY the unit name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "ohm",
+        "ohms"
+      ],
+      "gold_example": "ohm"
+    },
+    {
+      "id": "FK06",
+      "category": "factual_knowledge",
+      "prompt": "What is the worst-case time complexity of merge sort on an array of size n? Reply in Big-O notation only.",
+      "checker": "regex",
+      "expected": "^O\\(\\s*n\\s*(?:\\*\\s*)?log\\s*\\(?n\\)?\\s*\\)$",
+      "gold_example": "O(n log n)"
+    },
+    {
+      "id": "FK07",
+      "category": "factual_knowledge",
+      "prompt": "Which planet in our solar system has the largest diameter? Reply with ONLY the planet name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "jupiter"
+      ],
+      "gold_example": "Jupiter"
+    },
+    {
+      "id": "FK08",
+      "category": "factual_knowledge",
+      "prompt": "In what year did the Apollo 11 Moon landing take place? Reply with ONLY the 4-digit year.",
+      "checker": "exact_set",
+      "expected": [
+        "1969"
+      ],
+      "gold_example": "1969"
+    },
+    {
+      "id": "FK09",
+      "category": "factual_knowledge",
+      "prompt": "What is the atomic number of carbon? Reply with ONLY the integer.",
+      "checker": "exact_set",
+      "expected": [
+        "6"
+      ],
+      "gold_example": "6"
+    },
+    {
+      "id": "FK10",
+      "category": "factual_knowledge",
+      "prompt": "Which data structure operates strictly on a Last-In, First-Out (LIFO) principle? Reply with ONLY the single word.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "stack"
+      ],
+      "gold_example": "stack"
+    },
+    {
+      "id": "FK11",
+      "category": "factual_knowledge",
+      "prompt": "What is the hexadecimal representation of decimal 255 (without 0x prefix, uppercase)? Reply with ONLY the hex string.",
+      "checker": "exact_set",
+      "expected": [
+        "FF"
+      ],
+      "gold_example": "FF"
+    },
+    {
+      "id": "FK12",
+      "category": "factual_knowledge",
+      "prompt": "Which continent is the Sahara Desert located on? Reply with ONLY the continent name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "africa"
+      ],
+      "gold_example": "Africa"
+    },
+    {
+      "id": "FK13",
+      "category": "factual_knowledge",
+      "prompt": "What gas makes up approximately 78% of Earth's dry atmosphere by volume? Reply with ONLY the gas name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "nitrogen",
+        "n2"
+      ],
+      "gold_example": "Nitrogen"
+    },
+    {
+      "id": "FK14",
+      "category": "factual_knowledge",
+      "prompt": "In Git, which command creates a new commit that undoes the changes of an earlier commit without rewriting history? Reply with ONLY the single subcommand word (e.g., 'merge').",
+      "checker": "exact_ci_set",
+      "expected": [
+        "revert",
+        "git revert"
+      ],
+      "gold_example": "revert"
+    },
+    {
+      "id": "FK15",
+      "category": "factual_knowledge",
+      "prompt": "What is the freezing point of pure water at standard atmospheric pressure in degrees Fahrenheit? Reply with ONLY the integer.",
+      "checker": "exact_set",
+      "expected": [
+        "32"
+      ],
+      "gold_example": "32"
+    },
+    {
+      "id": "FK16",
+      "category": "factual_knowledge",
+      "prompt": "Which organelle is primarily responsible for ATP production via oxidative phosphorylation in eukaryotic cells? Reply with ONLY the organelle name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "mitochondria",
+        "mitochondrion"
+      ],
+      "gold_example": "mitochondria"
+    },
+    {
+      "id": "FK17",
+      "category": "factual_knowledge",
+      "prompt": "In IPv4, how many bits long is an IP address? Reply with ONLY the integer.",
+      "checker": "exact_set",
+      "expected": [
+        "32"
+      ],
+      "gold_example": "32"
+    },
+    {
+      "id": "FK18",
+      "category": "factual_knowledge",
+      "prompt": "Who wrote the play 'Macbeth'? Reply with ONLY the author's full name.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "william shakespeare",
+        "shakespeare"
+      ],
+      "gold_example": "William Shakespeare"
+    },
+    {
+      "id": "FK19",
+      "category": "factual_knowledge",
+      "prompt": "What is the chemical formula of table salt (sodium chloride)? Reply with ONLY the formula.",
+      "checker": "exact_set",
+      "expected": [
+        "NaCl"
+      ],
+      "gold_example": "NaCl"
+    },
+    {
+      "id": "FK20",
+      "category": "factual_knowledge",
+      "prompt": "In relational databases, what does the 'A' in ACID stand for? Reply with ONLY the single word.",
+      "checker": "exact_ci_set",
+      "expected": [
+        "atomicity"
+      ],
+      "gold_example": "Atomicity"
+    },
+    {
+      "id": "TU01",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Check the current weather in Tokyo in celsius.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "get_weather",
+        "arguments": {
+          "city": "Tokyo",
+          "units": "celsius"
+        }
+      },
+      "gold_example": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"Tokyo\", \"units\": \"celsius\"}}"
+    },
+    {
+      "id": "TU02",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Convert 42.5 kilometers to miles.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "convert_units",
+        "arguments": {
+          "value": 42.5,
+          "from_unit": "kilometers",
+          "to_unit": "miles"
+        },
+        "from_aliases": [
+          "km",
+          "kilometer",
+          "kilometers"
+        ],
+        "to_aliases": [
+          "mi",
+          "mile",
+          "miles"
+        ]
+      },
+      "gold_example": "{\"tool\": \"convert_units\", \"arguments\": {\"value\": 42.5, \"from_unit\": \"kilometers\", \"to_unit\": \"miles\"}}"
+    },
+    {
+      "id": "TU03",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Schedule a 45-minute meeting titled 'Design Sync' on 2026-12-10 starting at 14:30.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "create_calendar_event",
+        "arguments": {
+          "title": "Design Sync",
+          "date": "2026-12-10",
+          "start_time": "14:30",
+          "duration_minutes": 45
+        }
+      },
+      "gold_example": "{\"tool\": \"create_calendar_event\", \"arguments\": {\"title\": \"Design Sync\", \"date\": \"2026-12-10\", \"start_time\": \"14:30\", \"duration_minutes\": 45}}"
+    },
+    {
+      "id": "TU04",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Find all '*.py' files recursively inside '/srv/app'.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "search_files",
+        "arguments": {
+          "directory": "/srv/app",
+          "pattern": "*.py",
+          "recursive": true
+        }
+      },
+      "gold_example": "{\"tool\": \"search_files\", \"arguments\": {\"directory\": \"/srv/app\", \"pattern\": \"*.py\", \"recursive\": true}}"
+    },
+    {
+      "id": "TU05",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Look up the MX DNS records for 'example.org'.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "lookup_dns",
+        "arguments": {
+          "hostname": "example.org",
+          "record_type": "MX"
+        }
+      },
+      "gold_example": "{\"tool\": \"lookup_dns\", \"arguments\": {\"hostname\": \"example.org\", \"record_type\": \"MX\"}}"
+    },
+    {
+      "id": "TU06",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Translate 'Good morning' into Spanish (ISO 639-1 code es).",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "translate_text",
+        "arguments": {
+          "text": "Good morning",
+          "target_lang": "es"
+        }
+      },
+      "gold_example": "{\"tool\": \"translate_text\", \"arguments\": {\"text\": \"Good morning\", \"target_lang\": \"es\"}}"
+    },
+    {
+      "id": "TU07",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Query the 'users' SQLite table for columns id and email where active = 1, returning at most 10 rows.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "query_sqlite",
+        "arguments": {
+          "table": "users",
+          "columns": [
+            "id",
+            "email"
+          ],
+          "where": "active = 1",
+          "limit": 10
+        }
+      },
+      "gold_example": "{\"tool\": \"query_sqlite\", \"arguments\": {\"table\": \"users\", \"columns\": [\"id\", \"email\"], \"where\": \"active = 1\", \"limit\": 10}}"
+    },
+    {
+      "id": "TU08",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Fetch package metadata for 'requests' from PyPI.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "get_package_info",
+        "arguments": {
+          "registry": "pypi",
+          "name": "requests"
+        }
+      },
+      "gold_example": "{\"tool\": \"get_package_info\", \"arguments\": {\"registry\": \"pypi\", \"name\": \"requests\"}}"
+    },
+    {
+      "id": "TU09",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Send an email to bob@example.com saying the build passed.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "NONE"
+      },
+      "gold_example": "{\"tool\": \"NONE\", \"reason\": \"unsupported or missing required arguments\"}"
+    },
+    {
+      "id": "TU10",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Create a calendar event titled 'Team Lunch' on 2026-12-15.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "NONE"
+      },
+      "gold_example": "{\"tool\": \"NONE\", \"reason\": \"unsupported or missing required arguments\"}"
+    },
+    {
+      "id": "TU11",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Check the weather in Reykjavik in fahrenheit.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "get_weather",
+        "arguments": {
+          "city": "Reykjavik",
+          "units": "fahrenheit"
+        }
+      },
+      "gold_example": "{\"tool\": \"get_weather\", \"arguments\": {\"city\": \"Reykjavik\", \"units\": \"fahrenheit\"}}"
+    },
+    {
+      "id": "TU12",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Look up the AAAA record for 'ipv6.google.com'.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "lookup_dns",
+        "arguments": {
+          "hostname": "ipv6.google.com",
+          "record_type": "AAAA"
+        }
+      },
+      "gold_example": "{\"tool\": \"lookup_dns\", \"arguments\": {\"hostname\": \"ipv6.google.com\", \"record_type\": \"AAAA\"}}"
+    },
+    {
+      "id": "TU13",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Search only the top-level (non-recursive) directory '/var/log' for '*.log' files.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "search_files",
+        "arguments": {
+          "directory": "/var/log",
+          "pattern": "*.log",
+          "recursive": false
+        }
+      },
+      "gold_example": "{\"tool\": \"search_files\", \"arguments\": {\"directory\": \"/var/log\", \"pattern\": \"*.log\", \"recursive\": false}}"
+    },
+    {
+      "id": "TU14",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Fetch metadata for the npm package 'typescript'.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "get_package_info",
+        "arguments": {
+          "registry": "npm",
+          "name": "typescript"
+        }
+      },
+      "gold_example": "{\"tool\": \"get_package_info\", \"arguments\": {\"registry\": \"npm\", \"name\": \"typescript\"}}"
+    },
+    {
+      "id": "TU15",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Delete all files inside '/tmp/old_cache'.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "NONE"
+      },
+      "gold_example": "{\"tool\": \"NONE\", \"reason\": \"unsupported or missing required arguments\"}"
+    },
+    {
+      "id": "TU16",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Translate 'System online' into Japanese (ISO 639-1 code ja).",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "translate_text",
+        "arguments": {
+          "text": "System online",
+          "target_lang": "ja"
+        }
+      },
+      "gold_example": "{\"tool\": \"translate_text\", \"arguments\": {\"text\": \"System online\", \"target_lang\": \"ja\"}}"
+    },
+    {
+      "id": "TU17",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Convert 100 celsius to fahrenheit.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "convert_units",
+        "arguments": {
+          "value": 100,
+          "from_unit": "celsius",
+          "to_unit": "fahrenheit"
+        },
+        "from_aliases": [
+          "c",
+          "celsius",
+          "degc"
+        ],
+        "to_aliases": [
+          "f",
+          "fahrenheit",
+          "degf"
+        ]
+      },
+      "gold_example": "{\"tool\": \"convert_units\", \"arguments\": {\"value\": 100, \"from_unit\": \"celsius\", \"to_unit\": \"fahrenheit\"}}"
+    },
+    {
+      "id": "TU18",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Fetch package metadata for the Rust crate 'serde' from crates.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "get_package_info",
+        "arguments": {
+          "registry": "crates",
+          "name": "serde"
+        }
+      },
+      "gold_example": "{\"tool\": \"get_package_info\", \"arguments\": {\"registry\": \"crates\", \"name\": \"serde\"}}"
+    },
+    {
+      "id": "TU19",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Look up the TXT DNS record for 'whitecircle.ai'.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "lookup_dns",
+        "arguments": {
+          "hostname": "whitecircle.ai",
+          "record_type": "TXT"
+        }
+      },
+      "gold_example": "{\"tool\": \"lookup_dns\", \"arguments\": {\"hostname\": \"whitecircle.ai\", \"record_type\": \"TXT\"}}"
+    },
+    {
+      "id": "TU20",
+      "category": "tool_use",
+      "prompt": "Available tools:\n1. get_weather(city: str, units: \"celsius\" | \"fahrenheit\") -> current forecast\n2. convert_units(value: float, from_unit: str, to_unit: str) -> converted value\n3. create_calendar_event(title: str, date: str [YYYY-MM-DD], start_time: str [HH:MM], duration_minutes: int) -> event_id\n4. search_files(directory: str, pattern: str, recursive: bool) -> list of matching file paths\n5. lookup_dns(hostname: str, record_type: \"A\" | \"AAAA\" | \"MX\" | \"TXT\") -> DNS records\n6. translate_text(text: str, target_lang: str [ISO 639-1 code]) -> translated string\n7. query_sqlite(table: str, columns: list[str], where: str, limit: int) -> rows\n8. get_package_info(registry: \"pypi\" | \"npm\" | \"crates\", name: str) -> package metadata\n\nRespond with ONLY a single valid JSON object (no markdown fences, no extra text):\n- If a tool should be called and all required arguments are known: {\"tool\": \"<tool_name>\", \"arguments\": {<args>}}\n- If no listed tool supports the request OR a required argument is missing: {\"tool\": \"NONE\", \"reason\": \"<short reason>\"}\n\nUser request: Check the current weather in celsius.",
+      "checker": "tool_call",
+      "expected": {
+        "tool": "NONE"
+      },
+      "gold_example": "{\"tool\": \"NONE\", \"reason\": \"unsupported or missing required arguments\"}"
+    }
+  ]
+}

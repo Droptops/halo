@@ -1,0 +1,247 @@
+{
+  "diagnostic_label": "small_general_capability_diagnostic_p2b",
+  "pair": "nemotron",
+  "track": "ft-nemotron",
+  "suite_version": "halo-p2b-general-cap-v1",
+  "suite_sha256": "b1140f7787a1467059899680b2e52acb0e17c06fbfcd60cd494780b2e049e792",
+  "n_items": 80,
+  "decoding": {
+    "do_sample": false,
+    "batch_size": 16,
+    "max_new_tokens": 512,
+    "reasoning_effort": null,
+    "enable_thinking": false
+  },
+  "base": {
+    "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+    "load_seconds": 58.71,
+    "gen_seconds": 29.66,
+    "n_passed": 72,
+    "n_total": 80,
+    "accuracy": 0.9,
+    "abc_collapse_count": 0,
+    "length_truncation_count": 0
+  },
+  "hero": {
+    "model": "Droptops/nemotron-3.5-lightning-prune-route-explore",
+    "revision": "481b43031a2a547ca6dc91d97e512b8d0210eb83",
+    "load_seconds": 30.85,
+    "gen_seconds": 7.18,
+    "n_passed": 64,
+    "n_total": 80,
+    "accuracy": 0.8,
+    "abc_collapse_count": 0,
+    "length_truncation_count": 0
+  },
+  "overall": {
+    "n": 80,
+    "base_pass": 72,
+    "hero_pass": 64,
+    "base_acc": 0.9,
+    "hero_acc": 0.8,
+    "delta_pp": -10.0,
+    "both_pass": 63,
+    "both_fail": 7,
+    "hero_wins": 1,
+    "base_wins_regressions": 9,
+    "ties": 70,
+    "mcnemar_exact_p": 0.021484,
+    "paired_bootstrap_95ci_pp": [
+      -17.5,
+      -2.5
+    ],
+    "paired_se_pp": 3.791
+  },
+  "by_category": {
+    "instruction_following": {
+      "n": 20,
+      "base_pass": 15,
+      "hero_pass": 16,
+      "base_acc": 0.75,
+      "hero_acc": 0.8,
+      "delta_pp": 5.0,
+      "both_pass": 15,
+      "both_fail": 4,
+      "hero_wins": 1,
+      "base_wins_regressions": 0,
+      "ties": 19,
+      "mcnemar_exact_p": 1.0,
+      "paired_bootstrap_95ci_pp": [
+        0.0,
+        15.0
+      ],
+      "paired_se_pp": 4.873
+    },
+    "math": {
+      "n": 20,
+      "base_pass": 19,
+      "hero_pass": 10,
+      "base_acc": 0.95,
+      "hero_acc": 0.5,
+      "delta_pp": -45.0,
+      "both_pass": 10,
+      "both_fail": 1,
+      "hero_wins": 0,
+      "base_wins_regressions": 9,
+      "ties": 11,
+      "mcnemar_exact_p": 0.003906,
+      "paired_bootstrap_95ci_pp": [
+        -65.0,
+        -25.0
+      ],
+      "paired_se_pp": 11.124
+    },
+    "factual_knowledge": {
+      "n": 20,
+      "base_pass": 20,
+      "hero_pass": 20,
+      "base_acc": 1.0,
+      "hero_acc": 1.0,
+      "delta_pp": 0.0,
+      "both_pass": 20,
+      "both_fail": 0,
+      "hero_wins": 0,
+      "base_wins_regressions": 0,
+      "ties": 20,
+      "mcnemar_exact_p": 1.0,
+      "paired_bootstrap_95ci_pp": [
+        0.0,
+        0.0
+      ],
+      "paired_se_pp": 0.0
+    },
+    "tool_use": {
+      "n": 20,
+      "base_pass": 18,
+      "hero_pass": 18,
+      "base_acc": 0.9,
+      "hero_acc": 0.9,
+      "delta_pp": 0.0,
+      "both_pass": 18,
+      "both_fail": 2,
+      "hero_wins": 0,
+      "base_wins_regressions": 0,
+      "ties": 20,
+      "mcnemar_exact_p": 1.0,
+      "paired_bootstrap_95ci_pp": [
+        0.0,
+        0.0
+      ],
+      "paired_se_pp": 0.0
+    }
+  },
+  "discordant_items": [
+    {
+      "id": "IF07",
+      "category": "instruction_following",
+      "outcome": "hero_win",
+      "expected": "LGRTHM",
+      "base_visible": "L G R T H M",
+      "hero_visible": "LGRTHM",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA01",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 888,
+      "base_visible": "37 * 29 = 1073\n1073 - 185 = 888\n\n#### 888",
+      "hero_visible": "#### 883",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA03",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 6.5,
+      "base_visible": "The first segment takes 135 km ÷ 30 km/h = 4.5 hours. The second segment takes 90 km ÷ 45 km/h = 2 hours. The total travel time is 4.5 + 2 = 6.5 hours.\n\n#### 6.5",
+      "hero_visible": "#### 5.0",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA05",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 2,
+      "base_visible": "2^10 = 1024. 1024 ÷ 7 = 146 remainder 2. #### 2",
+      "hero_visible": "4#### 4",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA10",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 18,
+      "base_visible": "The greatest common divisor of 252 and 198 is 18.\n\n#### 18",
+      "hero_visible": "66",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA15",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 336,
+      "base_visible": "First, find the rate per worker per hour: 180 widgets / (3 workers * 5 hours) = 12 widgets per worker per hour. Then, multiply by 4 workers and 7 hours: 12 * 4 * 7 = 336.\n\n#### 336",
+      "hero_visible": "#### 1008",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA16",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 180,
+      "base_visible": "To find the least common multiple (LCM) of 12, 18, and 20, we can use the prime factorization method:\n\n- 12 = 2² × 3\n- 18 = 2 × 3²\n- 20 = 2² × 5\n\nThe LCM is found by taking the highest power of each prime factor present in the numbers:\n- Highest power of 2: 2²\n- Highest power of 3: 3²\n- Highest powe",
+      "hero_visible": "360#### 360",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA17",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 198,
+      "base_visible": "x = 22, y = 9, x * y = 198#### 198",
+      "hero_visible": "420#### 420",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA19",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 47,
+      "base_visible": "To find the number of integers from 1 to 100 inclusive that are divisible by 3 or 5, we use the principle of inclusion-exclusion.\n\nFirst, count the numbers divisible by 3:\n\\[\n\\left\\lfloor \\frac{100}{3} \\right\\rfloor = 33\n\\]\n\nNext, count the numbers divisible by 5:\n\\[\n\\left\\lfloor \\frac{100}{5} \\righ",
+      "hero_visible": "30",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    },
+    {
+      "id": "MA20",
+      "category": "math",
+      "outcome": "base_win_regression",
+      "expected": 22,
+      "base_visible": "log_2(512) + sqrt(169) = 9 + 13 = 22#### 22",
+      "hero_visible": "13.0",
+      "base_finish_reason": "stop",
+      "hero_finish_reason": "stop",
+      "hero_abc_collapse": false
+    }
+  ],
+  "elapsed_seconds": 126.89
+}

@@ -1,0 +1,374 @@
+{
+  "pruner_name": "local__grpo-merged",
+  "seed": 42,
+  "run_seed": 42,
+  "data_seed": 20261119,
+  "seed_semantics": "run_seed seeds Python/NumPy/Torch runtime RNGs (deterministic bf16 1-forward-pass evaluation on a fixed test split measures runtime repeatability, not independent dataset sampling); data_seed controls branch generation in build_all_datasets (default 20261119 reproduces the frozen pre-registered benchmark).",
+  "n_cal": 2274,
+  "n_test": 2378,
+  "n_test_puzzles": 220,
+  "calibration_fit_on_cal": {
+    "mode": "fit_on_cal_split",
+    "temperature": 1.5468475062889266,
+    "cal_nll_before": 0.2689738806363686,
+    "cal_nll_after": 0.2456706153530821,
+    "cal_ece_before": 0.04647255868388525,
+    "cal_ece_after": 0.018246601720802908,
+    "cal_raw_kill_ece": 0.045372979242217865,
+    "frozen_kill_threshold": 0.47610250837749374,
+    "cal_expected_saving_positive": true,
+    "cal_feasible_under_f_cap": true,
+    "false_kill_denominator_note": "Both cost objective S = k(T - fR)c_g - c_d and max_false_kill_rate cap use conditional f = false_kills / n_killed (FDR among killed branches); viable_loss_rate = false_kills / n_viable."
+  },
+  "decision_semantics_v2": {
+    "decision_schema_version": 2,
+    "below_threshold_kill_fallback": "UNSURE",
+    "n_raw_argmax_kill": 1182,
+    "n_effective_kill": 1205,
+    "n_below_threshold_raw_kill": 0,
+    "n_c_dominant": 0,
+    "n_effective_keep": 1173,
+    "n_effective_unsure": 0
+  },
+  "three_way_calibration_comparison": {
+    "schema_version": 2,
+    "selection_criterion": "cal_nll",
+    "selected_variant_on_cal": "conditional_binary_p_b_given_ab",
+    "historical_protocol_variant": "frozen_original_3class_2class_temp",
+    "test_raw_c_mass_summary": {
+      "mean": 0.000293058045768856,
+      "p50": 5.8214032923700775e-05,
+      "p95": 0.0011985869503236012,
+      "max": 0.006293230761125011,
+      "raw_c_dominant_rate": 0.0
+    },
+    "variants": {
+      "frozen_original_3class_2class_temp": {
+        "temperature": 1.5468475062889266,
+        "frozen_kill_threshold": 0.47610250837749374,
+        "cal_feasible_under_f_cap": true,
+        "cal_metrics": {
+          "nll": 0.24652971081975783,
+          "ece": 0.030136367629699495,
+          "brier": 0.07694944771149001,
+          "kill_share_k": 0.4916446789797713,
+          "false_kill_rate_among_killed": 0.08497316636851521
+        },
+        "test_metrics": {
+          "headline_score": 0.8803948997990163,
+          "ece": 0.02627939871367355,
+          "adaptive_ece": 0.026658393909345563,
+          "brier": 0.06778305727480288,
+          "bss": 0.7283680154385408,
+          "nll": 0.2164018907326402,
+          "kill_share_k": 0.5067283431455004,
+          "false_kill_rate_among_killed": 0.08049792531120332,
+          "viable_loss_rate_among_viable": 0.0852372583479789,
+          "dead_recall": 0.8935483870967742,
+          "viable_retention": 0.9147627416520211,
+          "balanced_accuracy": 0.9041555643743977,
+          "cost_model_token_equiv_saving": 221.8057190916737,
+          "effective_unsure_abstention_rate": 0.0,
+          "decisive_coverage_rate": 1.0
+        },
+        "test_stratified_by_raw_c_mass": [
+          {
+            "stratum": "c_lt_0.01",
+            "n": 2378,
+            "c_mass_mean": 0.000293058045768856,
+            "dead_rate": 0.5214465937762826,
+            "ece": 0.02627939871367355,
+            "brier": 0.06778305727480288,
+            "nll": 0.2164018907326402,
+            "kill_share_k": 0.5067283431455004,
+            "false_kill_rate_among_killed": 0.08049792531120332,
+            "viable_loss_rate_among_viable": 0.0852372583479789
+          },
+          {
+            "stratum": "c_0.01_to_0.05",
+            "n": 0
+          },
+          {
+            "stratum": "c_0.05_to_0.20",
+            "n": 0
+          },
+          {
+            "stratum": "c_ge_0.20",
+            "n": 0
+          }
+        ]
+      },
+      "conditional_binary_p_b_given_ab": {
+        "temperature": 1.5468475062889266,
+        "frozen_kill_threshold": 0.47980860731346875,
+        "cal_feasible_under_f_cap": true,
+        "cal_metrics": {
+          "nll": 0.24567061535308216,
+          "ece": 0.028357092243836264,
+          "brier": 0.07677626999418492,
+          "kill_share_k": 0.49296394019349166,
+          "false_kill_rate_among_killed": 0.08652988403211419
+        },
+        "test_metrics": {
+          "headline_score": 0.8790234690864619,
+          "ece": 0.02775734393987242,
+          "adaptive_ece": 0.026395026759304368,
+          "brier": 0.0677576319004818,
+          "bss": 0.7284699043937268,
+          "nll": 0.2166127206400133,
+          "kill_share_k": 0.507569386038688,
+          "false_kill_rate_among_killed": 0.0811930405965203,
+          "viable_loss_rate_among_viable": 0.08611599297012303,
+          "dead_recall": 0.8943548387096775,
+          "viable_retention": 0.9138840070298769,
+          "balanced_accuracy": 0.9041194228697772,
+          "cost_model_token_equiv_saving": 221.88141295206057,
+          "effective_unsure_abstention_rate": 0.0,
+          "decisive_coverage_rate": 1.0
+        },
+        "test_stratified_by_raw_c_mass": [
+          {
+            "stratum": "c_lt_0.01",
+            "n": 2378,
+            "c_mass_mean": 0.000293058045768856,
+            "dead_rate": 0.5214465937762826,
+            "ece": 0.02775734393987242,
+            "brier": 0.0677576319004818,
+            "nll": 0.2166127206400133,
+            "kill_share_k": 0.507569386038688,
+            "false_kill_rate_among_killed": 0.0811930405965203,
+            "viable_loss_rate_among_viable": 0.08611599297012303
+          },
+          {
+            "stratum": "c_0.01_to_0.05",
+            "n": 0
+          },
+          {
+            "stratum": "c_0.05_to_0.20",
+            "n": 0
+          },
+          {
+            "stratum": "c_ge_0.20",
+            "n": 0
+          }
+        ]
+      },
+      "direct_binary_full_prob_logsumexp": {
+        "temperature": 1.5401796830650838,
+        "frozen_kill_threshold": 0.47947784228769974,
+        "cal_feasible_under_f_cap": true,
+        "cal_metrics": {
+          "nll": 0.24579231571046267,
+          "ece": 0.028723788946353124,
+          "brier": 0.0767990980355361,
+          "kill_share_k": 0.4916446789797713,
+          "false_kill_rate_among_killed": 0.08497316636851521
+        },
+        "test_metrics": {
+          "headline_score": 0.879238170170668,
+          "ece": 0.027558746730680664,
+          "adaptive_ece": 0.02635785667216974,
+          "brier": 0.06777037949230164,
+          "bss": 0.7284188200401491,
+          "nll": 0.21658175420880535,
+          "kill_share_k": 0.5067283431455004,
+          "false_kill_rate_among_killed": 0.08049792531120332,
+          "viable_loss_rate_among_viable": 0.0852372583479789,
+          "dead_recall": 0.8935483870967742,
+          "viable_retention": 0.9147627416520211,
+          "balanced_accuracy": 0.9041555643743977,
+          "cost_model_token_equiv_saving": 221.8057190916737,
+          "effective_unsure_abstention_rate": 0.0,
+          "decisive_coverage_rate": 1.0
+        },
+        "test_stratified_by_raw_c_mass": [
+          {
+            "stratum": "c_lt_0.01",
+            "n": 2378,
+            "c_mass_mean": 0.000293058045768856,
+            "dead_rate": 0.5214465937762826,
+            "ece": 0.027558746730680664,
+            "brier": 0.06777037949230164,
+            "nll": 0.21658175420880535,
+            "kill_share_k": 0.5067283431455004,
+            "false_kill_rate_among_killed": 0.08049792531120332,
+            "viable_loss_rate_among_viable": 0.0852372583479789
+          },
+          {
+            "stratum": "c_0.01_to_0.05",
+            "n": 0
+          },
+          {
+            "stratum": "c_0.05_to_0.20",
+            "n": 0
+          },
+          {
+            "stratum": "c_ge_0.20",
+            "n": 0
+          }
+        ]
+      }
+    }
+  },
+  "test_metrics": {
+    "headline_calibration_weighted_pruning_score": 0.8803948997990163,
+    "ece_raw": 0.04730866224929829,
+    "ece_calibrated": 0.02627939871367355,
+    "adaptive_ece_calibrated": 0.026658393909345563,
+    "brier_raw": 0.07173628939933308,
+    "brier_calibrated": 0.06778305727480288,
+    "brier_skill_score_raw": 0.7125259402859727,
+    "brier_skill_score_calibrated": 0.7283680154385408,
+    "nll_raw": 0.24513910984309187,
+    "nll_calibrated": 0.2164018907326402,
+    "kill_share_k": 0.5067283431455004,
+    "n_killed": 1205,
+    "n_false_kills": 97,
+    "false_kill_rate_f": 0.08049792531120332,
+    "false_kill_rate_among_killed": 0.08049792531120332,
+    "viable_loss_rate_among_viable": 0.0852372583479789,
+    "unconditional_false_kill_rate": 0.0407905803195963,
+    "dead_recall": 0.8935483870967742,
+    "viable_retention": 0.9147627416520211,
+    "balanced_accuracy": 0.9041555643743977,
+    "mean_killed_subtree_tokens_t": 468.855601659751,
+    "cost_model_expected_saving_usd": 0.002218057190916737,
+    "cost_model_token_equiv_saving": 221.8057190916737,
+    "cost_model_profitable": true,
+    "cost_model_saving_note": "Modeled expected cost saving S = k(T - fR)c_g - c_d expressed in explorer token equivalents (S / c_g), not observed end-to-end API billing.",
+    "mean_pruner_input_tokens": 281.542472666106,
+    "mean_pruner_latency_ms": 14.073718903561932,
+    "mean_pruner_latency_ms_amortized_batch": 14.073718903561932,
+    "latency_batch_size": 16,
+    "latency_measurement_note": "Amortized batched throughput (elapsed_batch_ms / 16 at batch_size=16), not single-request batch_size=1 latency.",
+    "ledger_audit_ok": true
+  },
+  "per_task": {
+    "game24": {
+      "n_branches": 998,
+      "n_puzzles": 100,
+      "ece_raw": 0.07583965754284241,
+      "ece_calibrated": 0.060907128298251824,
+      "brier_calibrated": 0.11825976939708191,
+      "brier_skill_score": 0.5269590226563408,
+      "kill_share_k": 0.4288577154308617,
+      "n_killed": 428,
+      "n_false_kills": 51,
+      "false_kill_rate_f": 0.1191588785046729,
+      "false_kill_rate_among_killed": 0.1191588785046729,
+      "viable_loss_rate_among_viable": 0.10240963855421686,
+      "unconditional_false_kill_rate": 0.05110220440881764,
+      "dead_recall": 0.754,
+      "viable_retention": 0.8975903614457831,
+      "balanced_accuracy": 0.8257951807228916
+    },
+    "mini_crosswords": {
+      "n_branches": 480,
+      "n_puzzles": 20,
+      "ece_raw": 0.0903052921045623,
+      "ece_calibrated": 0.0806573498555857,
+      "brier_calibrated": 0.08960949131454174,
+      "brier_skill_score": 0.641562034741833,
+      "kill_share_k": 0.5770833333333333,
+      "n_killed": 277,
+      "n_false_kills": 46,
+      "false_kill_rate_f": 0.16606498194945848,
+      "false_kill_rate_among_killed": 0.16606498194945848,
+      "viable_loss_rate_among_viable": 0.19166666666666668,
+      "unconditional_false_kill_rate": 0.09583333333333334,
+      "dead_recall": 0.9625,
+      "viable_retention": 0.8083333333333333,
+      "balanced_accuracy": 0.8854166666666667
+    },
+    "tier2_agentic": {
+      "n_branches": 900,
+      "n_puzzles": 100,
+      "ece_raw": 0.000837093763869894,
+      "ece_calibrated": 0.006838590364922316,
+      "brier_calibrated": 0.0001692272335705381,
+      "brier_skill_score": 0.9993146297040393,
+      "kill_share_k": 0.5555555555555556,
+      "n_killed": 500,
+      "n_false_kills": 0,
+      "false_kill_rate_f": 0.0,
+      "false_kill_rate_among_killed": 0.0,
+      "viable_loss_rate_among_viable": 0.0,
+      "unconditional_false_kill_rate": 0.0,
+      "dead_recall": 1.0,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 1.0
+    }
+  },
+  "tier2_routing": {
+    "unpruned": {
+      "n_scenarios": 100,
+      "solve_rate": 0.08,
+      "catastrophic_failure_rate": 0.92,
+      "mean_tokens": 2674.71,
+      "median_tokens": 2740.5,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_only": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "prune_route": {
+      "n_scenarios": 100,
+      "solve_rate": 1.0,
+      "catastrophic_failure_rate": 0.0,
+      "mean_tokens": 968.24,
+      "median_tokens": 971.0,
+      "total_false_kills": 0,
+      "total_true_kills": 0
+    },
+    "h5_verdict": {
+      "status": "KILLED",
+      "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.0000 (delta=+0.0000).",
+      "metrics": {
+        "prune_only_catastrophic_rate": 0.0,
+        "prune_route_catastrophic_rate": 0.0,
+        "delta": 0.0
+      }
+    }
+  },
+  "model": "/tmp/pre_retrain/merged/grpo-merged",
+  "revision": null,
+  "resolved_revision": null,
+  "dataset_provenance": {
+    "data_seed": 20261119,
+    "cal_path": "/tmp/pre_eval_data_92bzq4wc/eval_branches_cal.jsonl",
+    "cal_sha256": "9e2c6585cda3aba7b0dd0bbe9eb0d8dfb923dfbf8a69393e330bfbf152d348a7",
+    "test_path": "/tmp/pre_eval_data_92bzq4wc/eval_branches_test.jsonl",
+    "test_sha256": "2d0390b90639ae0e7048626193eb8050d0c2124ee4033823ffe8af2b1ca1c127",
+    "n_cal_rows": 2274,
+    "n_test_rows": 2378,
+    "n_cal_puzzles": 315,
+    "n_test_puzzles": 220
+  },
+  "runtime_determinism": {
+    "resolved_revision": null,
+    "torch_version": "2.11.0+cu130",
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA H200",
+    "dtype": "bfloat16",
+    "batch_size": 16,
+    "max_length": 1024,
+    "run_seed": 42,
+    "deterministic_algorithms_enabled": false,
+    "cudnn_deterministic": false,
+    "cudnn_benchmark": false,
+    "abc_token_ids": [
+      1065,
+      1066,
+      1067
+    ],
+    "batch1_latency_ms": null
+  },
+  "ledger_path": "/tmp/pre_eval/local__grpo-merged_seed42/ledger_local__grpo-merged_seed42.jsonl"
+}

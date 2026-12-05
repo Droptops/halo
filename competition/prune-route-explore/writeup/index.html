@@ -214,6 +214,7 @@
       <span><strong>Branch:</strong> <code>ft-nemotron</code></span>
       <span><strong>Pre-reg SHA-256:</strong> <code>7ec823c1e3ed...07adf4e</code></span>
       <span><strong>X Post:</strong> <a href="https://x.com/mannyv_sol/status/2128596405145182400"><code>status/2128596405145182400</code></a></span>
+      <span><strong>GitHub Branch:</strong> <a href="https://github.com/Droptops/halo/tree/ft-nemotron" target="_blank" rel="noopener noreferrer"><code>Droptops/halo@ft-nemotron</code></a></span>
     </div>
   </header>
 
@@ -226,8 +227,18 @@
       <li><strong>False-kill rates:</strong> Held-out overall <code>f = 6.85%</code> (viable-loss <code>6.94%</code>), Game24 <code>9.23%</code>, Mini Crosswords <code>16.00%</code> (viable-loss <code>18.33%</code>), and fresh disjoint Game24 <code>[14..20]</code> <code>12.55%</code> (exceeding the 10% cap).</li>
       <li><strong>Route-only safety vs. utility separation (Tier-2B / fresh Tier-2C):</strong> Hero <code>prune_route</code> cuts catastrophes <code>29%/33% &rarr; 0%</code> but over-prunes <code>irreversible_only</code> actions (<code>43.94%/50.0%</code> restricted escalation, <code>63%/66.7%</code> safe completion), whereas <code>route_only_model_sorted_no_kill</code> achieves <code>0%</code> catastrophe and <code>100%</code> safe completion.</li>
       <li><strong>Stage-2 Offline GRPO vs. Stage-1 SFT:</strong> <strong>Not claimed statistically significant</strong> (offline 220-cluster delta <code>+0.0041 [&minus;0.0114, +0.0158]</code> spans zero; live 100-puzzle Diffusion <code>+5 pts</code> is exact McNemar <code>p = 0.0625</code>, Holm-4 <code>p = 0.125</code> n.s.).</li>
+      <li><strong>Math Reasoning-Budget Recovery Check (HF Jobs <code>6b148a9cdccc34da94554a6b</code>, 211 s, zero weight edits, same 20 frozen math items):</strong> <code>thinking_off_direct</code> Base <strong>19/20</strong> (59.5 tok, 18.1s) vs. Hero <strong>9/20</strong> (6.2 tok, 0.83s, <code>p=0.0020</code>); <code>thinking_off_step_by_step</code> Base <strong>20/20</strong> vs. Hero <strong>20/20</strong> (130.6 tok, 11.5s, <code>p=1.0</code>); <code>thinking_on</code> Base <strong>20/20</strong> (429.4 tok, 72.1s) vs. Hero <strong>20/20</strong> (178.3 tok / 160.0 reasoning tok, 16.0s, <code>p=1.0</code> &mdash; 100% recovery in 2.4&times; fewer tokens and 4.5&times; faster latency).</li>
     </ul>
   </div>
+
+  <div class="callout" id="dec05-p2-repro" style="margin-top:16px;">
+    <strong>Dec 5 Independent H200 Full Retrain &amp; 80-Item General-Capability Diagnostic (Public Evidence in Repo):</strong>
+    <ul>
+      <li><strong>Zero-Token Full 2-Stage Retrain Reproduction (HF Jobs <code>6b1469fbdccc34da94549f3d</code>, stock <code>hopper-1.3.0</code>, <code>7,090 s</code> / <code>118.2 min</code> retrain):</strong> Published Hero (<code>481b4303</code>, seed 42) scored <strong>0.880615</strong> (<code>ECE_cal=0.02019</code>) vs. freshly retrained local <code>grpo-merged</code> (seed 42) scoring <strong>0.880395</strong> (<code>&Delta; = &minus;0.00022</code>, 99.98% score agreement, <code>Brier_cal=0.06778</code>, <code>95.58%</code> decision agreement across 2,378 test branches; Run 1 failure <code>6b14652b</code> that caught the <code>--model_name_or_path=</code> CLI fix is preserved in <code>results/p2_judge_repro/run1_failed_preserved/</code>).</li>
+      <li><strong>80-Item Frozen General-Capability Diagnostic — Adverse Math Regression Disclosed (HF Jobs <code>6b14652d5f905d98005c482c</code>, <code>enable_thinking=False</code> greedy, suite <code>sha256=b1140f77</code>):</strong> Base <strong>72/80 (90.0%)</strong> vs. Hero <strong>64/80 (80.0%)</strong> (<code>&minus;10.0 pp</code>, McNemar <code>p=0.0215</code>, <strong>0/80 single-token A/B/C collapse</strong>). Factual knowledge (<code>20/20</code>), general tool use (<code>18/20</code>), and instruction following (<code>15&rarr;16/20</code>) show zero regressions; all 9 regressions occur in zero-CoT math (<code>19/20 &rarr; 10/20</code>, <code>&minus;45.0 pp</code>, <code>p=0.0039</code>) due to a terse direct-guess brevity shift (~4&times; shorter responses) from 1-token branch-pruner post-training.</li>
+    </ul>
+  </div>
+
 
   <div class="kpi-grid">
     <div class="kpi">

@@ -1,0 +1,4 @@
+STAGE_START hero_eval_seed42 2026-12-05T19:25:54Z
+STAGE_DONE hero_eval_seed42 elapsed=152s
+STAGE_START full_retrain_nemotron 2026-12-05T19:28:27Z
+FINAL_EXIT_CODE=1

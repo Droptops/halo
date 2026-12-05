@@ -1,0 +1,16 @@
+{
+  "timestamp_utc": "2026-12-05T19:25:49.049319+00:00",
+  "hostname": "j-droptops-6b14652bdccc34da94548825-k0wi9puz-59a51-ds9jj",
+  "platform": "Linux-6.12.115-140.210.amzn2023.x86_64-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Mar  3 2026, 12:15:18) [GCC 13.3.0]",
+  "cuda_arch_file": "9.0",
+  "ecr_hopper_1_3_0_digest": "sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5",
+  "zero_token_verified": true,
+  "hf_home": "/tmp/hf_fresh",
+  "nvidia_smi": "NVIDIA H200, 143771 MiB, 595.112.13",
+  "df_h": "Filesystem      Size  Used Avail Use% Mounted on\noverlay          28T  625G   28T   3% /\noverlay          28T  625G   28T   3% /\noverlay          28T  625G   28T   3% /",
+  "git_head": "e1521311c2a4ec0df671d86a3937ed93f299b351",
+  "git_tree": "6e509de2d52345a39b0ed8347cdd69dce2750cfd",
+  "git_status": "",
+  "halo_file": "/workspace/halo/__init__.py"
+}

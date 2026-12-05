@@ -1,0 +1,35 @@
+    2,
+    11
+  ],
+  "pad_token_id": 0,
+  "temperature": 1.0,
+  "top_p": 0.95
+}
+
+2026-12-05 19:43:38,305 INFO Streaming /tmp/pre_retrain/checkpoints/nemotron-pruner-sft-lora/checkpoint-180 into /tmp/hf_fresh/hub/models--nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/snapshots/a9904d24bcc1d289a1950fa9d2b978c47cf903b9: 93 tensors and 0 expert layers
+[INFO|configuration_utils.py:1109] 2026-12-05 19:43:59,745 >> Model config PreTrainedConfig {
+  "transformers_version": "5.24.1"
+}
+
+[INFO|tokenization_utils_base.py:3417] 2026-12-05 19:44:00,775 >> chat template saved in /tmp/pre_retrain/merged/sft-merged/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-05 19:44:00,777 >> tokenizer config file saved in /tmp/pre_retrain/merged/sft-merged/tokenizer_config.json
+2026-12-05 19:44:00,901 INFO Merged model saved to: /tmp/pre_retrain/merged/sft-merged
+[4/5] Preparing Stage-2 Offline GRPO config (local Stage-1 merged checkpoint, seed=42) and running Halo Offline GRPO...
+Traceback (most recent call last):
+  File "/workspace/scripts/training/grpo/offline.py", line 216, in <module>
+    with_distributed_teardown(main)()
+  File "/workspace/halo/entrypoints/script.py", line 339, in wrapper
+    result = main_fn(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scripts/training/grpo/offline.py", line 85, in main
+    args, offline_grpo_config, model_config, dist_args = parse_script_args(
+                                                         ^^^^^^^^^^^^^^^^^^
+  File "/workspace/halo/entrypoints/script.py", line 100, in parse_script_args
+    values = parser.load_values()
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/halo/configs/parser.py", line 185, in load_values
+    values = self._merge_cli_overrides(_load_yaml(os.path.abspath(argv[0])), argv[1:])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/halo/configs/parser.py", line 241, in _merge_cli_overrides
+    raise ValueError(f"CLI overrides must be in --key=value form, got {arg!r}")
+ValueError: CLI overrides must be in --key=value form, got '--model_name_or_path'

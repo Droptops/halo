@@ -65,6 +65,12 @@ CODE_AND_DOC_FILES = [
     "competition/prune-route-explore/scripts/build_provenance_manifest.py",
     "competition/prune-route-explore/tests/test_remediation.py",
     "competition/prune-route-explore/tests/test_judge_and_retrain_nemotron.py",
+        "competition/prune-route-explore/results/p2_judge_repro/run2_pass/eval_hero_seed42.json",
+        "competition/prune-route-explore/results/p2_judge_repro/run2_pass/eval_local_retrain_seed42.json",
+        "competition/prune-route-explore/results/p2_judge_repro/general_cap_suite_v1.json",
+        "competition/prune-route-explore/results/p2_judge_repro/general_cap_p2b_summary_nemotron.json",
+        "competition/prune-route-explore/results/p2_judge_repro/nemotron_math_reasoning_budget.json",
+
     "trajectories.tar.gz",
 ]
 
