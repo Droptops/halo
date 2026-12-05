@@ -23,25 +23,30 @@ track: "opt-gemma"
 partner_tracks: []
 title: "Exact-Forward 5-Layer SFT Stack for Gemma 4 26B-A4B (FLCE, SM90 AdamW, PTX RoPE, RMSNorm, FA3/Tiled Attn)"
 description: >-
-  A modular, zero-config-key 5-layer SFT optimization stack for google/gemma-4-26B-A4B-it in Halo 1.3.0
-  designed around Gemma 4 MoE's ultra-thin BF16 router margins (exact-forward + fast-backward):
+  A modular, zero-config-key 5-layer SFT optimization stack for google/gemma-4-26B-A4B-it
+  (rev 4d7ae4984b7db7de8f8457170b3f1a419ee76d52) in Halo 1.3.0 designed around Gemma 4 MoE's thin BF16
+  router margins (bit-exact forward on tested paths + fast backward):
   (1) enables softcapped Liger Fused Linear Cross-Entropy (final_logit_softcapping=30.0) on
   Gemma4ForConditionalGeneration text SFT with adaptive 512/256 MiB logits chunking, bf16 grad_weight
   accumulation for large-vocab heads, low-VRAM pre-FLCE caching-allocator defragmentation, and bit-exact
   multimodal fallback (halo/model_loading/liger/{cross_entropy,family_specs,fused_modules,dispatch}.py);
   (2) enables Hopper SM90 multi-tensor fused AdamWBF16 (627 launches -> 3 grouped launches, verified
-  PTX/TTGIR-identical across all 9 specializations in halo/optimizers/adamw_bf16.py);
+  bit-exact against single-tensor across 304 mixed-dtype params and 10 steps in halo/optimizers/adamw_bf16.py);
   (3) adds a single-pass inline-PTX bit-exact Triton RoPE kernel for Gemma 4's per-layer single-tensor
-  rotary path (halo/kernels/fused_rope.py);
+  rotary path (halo/kernels/fused_rope.py, verified bit-exact fwd and bwd);
   (4) pairs bit-exact F.rms_norm forward with a gated 1-pass persistent Triton backward on large planes
   (>= 8,192 rows and >= 8M elements in halo/kernels/fused_rms_norm.py); and
   (5) pairs bit-exact FlexAttention / SDPA / matmul forwards with FA3 sliding backward on Hopper and
   O(S)-memory GQA-aware tiled backward (with K==V repeat dedup) on 512-dim global layers
   (halo/models/attention/sdpa_flex_sliding.py, halo/kernels/tiled_causal_attention.py).
-  On official 2x H200 reference row gemma4-26b-a4b-sft-ep2 (--repeats 5), achieves 1.1753x (+17.53%) geomean
-  throughput across all 5 shared fitting points (5/5 outside noise, up to +38.0% at 1024x5, -14.4 GiB at
-  4096x1), passes all 7/7 parity checks on every repeat, and unlocks seq 8k batch 1 (7,526.1 tok/s/GPU,
-  134.9 GiB) where base Halo 1.3.0 OOMs 5/5 times.
+  On official 2x H200 reference row gemma4-26b-a4b-sft-ep2 (--repeats 5; 12 logical points collapsed to
+  8 physical points, 97 launches, 6,145.9 s / ~102.4 min full sweep), achieves 1.1753x (+17.53%) geomean
+  throughput across the 5 jointly fitting physical points (5/5 outside noise, up to +38.0% at 1024x5,
+  -14.4 GiB full-stack allocated peak at 4096x1), passes all 7/7 kit checks on every repeat, and unlocks
+  seq 8k batch 1 (7,526.1 tok/s/GPU, 134.9 GiB allocated / 137.4 GiB reserved, 5/5 fit) where base
+  Halo 1.3.0 OOMs 5/5 times. Independent paired 2x H200 audit at 2048x1 and 4096x1 confirmed 0/122,880
+  and 0/245,760 step-1 router flips (max logit diff 0.00e+00) and 25-step parameter/optimizer-moment/loss
+  deltas within stock base-vs-base repeat variability.
 base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 
 # ------------------------------------------------------------------------------------------------------------
@@ -157,20 +162,46 @@ writeup: "https://huggingface.co/spaces/Droptops/halo-opt-gemma-writeup"
 artifacts:
   - "competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-result.json"
   - "competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-report.txt"
+  - "competition/opt-gemma/artifacts/remediation_audit_report.md"
+  - "competition/opt-gemma/artifacts/remediation_gpu_kernel_audit.json"
+  - "competition/opt-gemma/artifacts/remediation_paired_equivalence_audit.json"
+  - "competition/opt-gemma/artifacts/remediation_raw_logs.tar.gz"
+  - "competition/opt-gemma/artifacts/sha256_manifest.txt"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
 notes: >-
-  Verified on stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 2x NVIDIA H200 SXM (gemma4-26b-a4b-sft-ep2,
-  --repeats 5): verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
-  points_fit_on_head_only=["seq 8k, batch 1"] (7,526.1 tok/s/GPU at 134.9 GiB, 5/5 repeats fit; base OOMs 5/5).
-  Zero edits under scripts/benchmarks/reference/, .github/sensitive-paths, or KIT_HELPERS; zero new dependencies
-  or config keys. Zero-token run.command verified cleanly (MEASURE_RC=0, 60.8 s warm / ~4 min cold).
+  Verified on stock public.ecr.aws/whitecircle/halo:hopper-1.3.0
+  (sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5) on 2x NVIDIA H200 SXM
+  (gemma4-26b-a4b-sft-ep2, --repeats 5, model rev 4d7ae4984b7db7de8f8457170b3f1a419ee76d52):
+  verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false, measured_head=79331d0668c5
+  (0 files modified under halo/ since measured_head). Official JSON covers 12 logical points collapsed to
+  8 physical points (5 jointly fitting, geomean 1.17535x; 1 head-only seq 8k batch 1 at 7,526.1 tok/s/GPU,
+  134.9 GiB allocated / 137.44 GiB reserved, 5/5 fit vs base 5/5 OOM; 2 both-OOM at 16k/32k) across
+  97 launches and 6,145.9 s (~102.4 min). result.points follows compare.py report's exact convention
+  (jointly-fitting logical points only; OOM points in conditions). run.command (--point 4096x1) is a
+  single-point spot check (~4 min cold / 60.8 s warm), distinct from the full ~102.4 min sweep. Independent
+  2x H200 remediation audit verified 140/140 CPU tests, 6/6 GPU kernel differential checks, 0/122,880 (2k)
+  and 0/245,760 (4k) step-1 router flips, 10-launch step-1 causal layer ablations, 25-step parameter/moment
+  equivalence within stock base-vs-base variability, and cold 8k reserved memory + base OOM classification.
 limitations: >-
-  Without gradient checkpointing on 2x H200 (140 GiB/GPU), seq 16k and seq 32k still OOM on both base and head
-  (activations + EP2 bf16 weights + AdamW states exceed 140 GiB; gradient_checkpointing is fixed off by the
-  reference row). The _ExactFlexFwdFlashBwd sliding backward targets Hopper SM90 (FA3); Ampere/Blackwell cleanly
-  fall back to Halo's compiled FlexAttention backward while keeping FLCE, RoPE, RMSNorm, and tiled 512-dim global
-  backward gains. Measured on 2x H200 EP2; 8-GPU EP8 was not separately benchmarked in this run.
+  Without gradient checkpointing on 2x H200 (139.81 GiB/GPU), seq 16k and seq 32k still OOM on both base
+  and head (gradient_checkpointing is fixed off by the reference row). At seq 8k batch 1, head fits cleanly
+  across all tested repeats (0 OOMs) but runs near the physical VRAM ceiling (134.8-134.9 GiB allocated,
+  137.44 GiB reserved, 2.37 GiB reserved headroom, 84-86 allocator retries and 6-7 pre-FLCE empty_cache calls
+  per 25-step run). Exact-forward parity is scoped to tested paths; end-to-end training is not bit-exact
+  because FLCE, FA3 sliding backward, tiled global backward, and Triton RMSNorm backward introduce normal
+  BF16 rounding differences (1e-5 to 4e-3 per layer), though 25-step updates sit within stock base-vs-base
+  repeat variability. Manually enabling FLASH_ATTENTION_DETERMINISTIC=1 on Hopper at head_dim=256 hits
+  upstream FA3's hdim-256 deterministic backward restriction (flash_api_stable.cpp:1441; Halo's
+  full_determinism=true already rejects sdpa_flex_sliding, and HALO_FLEX_SLIDING=0 disables FA3 sliding bwd;
+  head_dim=128 deterministic=1 passes bit-exact). _ExactFlexFwdFlashBwd targets Hopper SM90; non-Hopper
+  GPUs (Ampere/Blackwell) fall back to compiled FlexAttention backward while keeping FLCE, RoPE, RMSNorm,
+  and tiled global attention eligible (no Ampere/Blackwell throughput speedup was measured). Only 2x H200
+  EP2 was benchmarked; 8-GPU EP8 and per-component standalone throughput ablations were not benchmarked.
 extra:
   model: "google/gemma-4-26B-A4B-it"
+  model_revision: "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
+  dataset_revision: "8049631c405ae6576f93f445c6b8166f76f5505a"
   reference_row: "gemma4-26b-a4b-sft-ep2"
+  image_digest: "sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5"
+  measured_head: "79331d0668c5b152398ec525b4bab4876f5c3b9c"
