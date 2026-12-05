@@ -1,0 +1,17 @@
+{
+  "corpus": "synthetic_heldout_multilingual_code_json_unicode",
+  "seed": 20261205,
+  "num_input_rows": 20000,
+  "num_nonempty_rows": 19979,
+  "num_packed_rows": 1170,
+  "total_tokens": 9507774,
+  "unpacked_sha256": "97869d5ccdff2dc9a5a175be31821237f8b2aad8919f278124e8396b2695b8dd",
+  "packed_sha256": "8d65790e051b747da97db489c8ce7ec0d663a61a475533c4e3b0608147e6d25e",
+  "exact_parity": true,
+  "native_unpacked_s": 0.2343,
+  "stock_unpacked_s": 5.3693,
+  "unpacked_speedup": 22.918,
+  "native_packed_s": 0.2413,
+  "stock_packed_s": 5.3233,
+  "packed_speedup": 22.063
+}

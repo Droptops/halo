@@ -1,0 +1,26 @@
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+
+Downloading bytes:           |  0.00B            [A
+Reconstructing (incomplete total...): |          |  0.00B /  0.00B            [A
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s][AWarning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+Reconstructing (incomplete total...):   0%|          |  0.00B / 15.2kB            [A
+Reconstructing (incomplete total...):   0%|          | 15.2kB / 16.3MB            [A
+Reconstructing (incomplete total...):   0%|          | 15.2kB / 16.3MB            [A
+Reconstructing (incomplete total...):   0%|          | 16.7kB / 33.4MB            [A
+Reconstructing (incomplete total...):   0%|          | 16.7kB / 33.4MB            [A
+Reconstructing (incomplete total...):   0%|          | 17.4kB / 33.4MB            [A
+Reconstructing (incomplete total...):   0%|          | 17.5kB / 33.4MB            [A
+Reconstructing (incomplete total...):   0%|          | 19.9kB / 37.0MB            [A
+Reconstructing (incomplete total...):   0%|          | 19.9kB / 37.0MB            [A
+Reconstructing (incomplete total...):   0%|          | 22.3kB / 37.2MB            [A
+Reconstructing (incomplete total...):   0%|          |  182kB / 37.2MB            [A
+Downloading bytes: █         | 3.98MB,   ???B/s  [A
+Reconstructing (incomplete total...):  11%|█         | 4.00MB / 37.2MB,   ???B/s  [A
+Fetching 11 files:  91%|█████████ | 10/11 [00:01<00:00,  7.50it/s][AFetching 11 files: 100%|██████████| 11/11 [00:01<00:00,  7.96it/s]
+
+Downloading bytes: ██████████| 11.6MB, 3.92MB/s  [A
+Download complete: ██████████| 11.6MB, 3.92MB/s  [A
+Reconstruction complete: 100%|██████████| 37.2MB / 37.2MB, 3.39MB/s               [ADownload complete: ██████████| 11.6MB, 3.92MB/s  
+Reconstruction complete: 100%|██████████| 37.2MB / 37.2MB, 3.39MB/s  
