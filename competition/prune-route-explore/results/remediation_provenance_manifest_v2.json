@@ -300,12 +300,12 @@
   },
   "code_and_docs": {
     "competition/submission.yaml": {
-      "sha256_lf": "0da7190eda44bad41d643d0b3838aec3306dd7fd1dc90ff5520e3499a9336444",
-      "bytes": 28459
+      "sha256_lf": "fdaec336e67cd6f5edbf883c772c4dabdd9aab2902538621bd1bfa43aa54ce3d",
+      "bytes": 28638
     },
     "competition/SUBMISSION.md": {
-      "sha256_lf": "29180441fc64b120a725c8ec1c8010a8ae036b3f9aca462e5ed1e4d592b88844",
-      "bytes": 16987
+      "sha256_lf": "cf2e7c166646bd20c579100f8598ba2fc3c18c6afbddd356aab86733318d107f",
+      "bytes": 17234
     },
     "competition/prune-route-explore/RESULTS.md": {
       "sha256_lf": "9b9a63a7b8f6608edcb86a729771f8e47195918369a5101b418aea2200cb24c6",
