@@ -136,7 +136,7 @@ Path(dst_cfg).write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
 PY
 
 python scripts/training/grpo/offline.py "${GRPO_CFG_GEN}" \
-  --model_name_or_path "${SFT_MERGED_DIR}" \
+  --model_name_or_path="${SFT_MERGED_DIR}" \
   --report_to=none
 
 echo "[5/5] Verifying Stage-2 final adapter checkpoint (checkpoint-${EXPECTED_GRPO_STEP}) and running streaming bf16 merge..."

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_utc": "2026-12-05T18:32:36.907634+00:00",
+  "generated_utc": "2026-12-05T19:45:30.315490+00:00",
   "track": "ft-nemotron",
   "base_halo_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
   "audit_pin_commit": "c176b841c0b060b55652d11682eb8c3c6a59a2b3",
@@ -344,7 +344,7 @@
       "bytes": 9740
     },
     "competition/prune-route-explore/scripts/retrain_nemotron.sh": {
-      "sha256_lf": "8dce2d34f758c41849e242d43770990d2b4d42c07bbe8fe776d71be5537e02f4",
+      "sha256_lf": "e09392a500d4cfd0737823f6de22ec4d9e669f0da8956db53370b4193533eeed",
       "bytes": 7803
     },
     "competition/prune-route-explore/scripts/run_tier1_search.py": {
@@ -376,8 +376,8 @@
       "bytes": 20024
     },
     "competition/prune-route-explore/tests/test_judge_and_retrain_nemotron.py": {
-      "sha256_lf": "4d0ec51dab8a3a42f69860409d3a247063f43d9bbe9421d0cab791d002fd1b34",
-      "bytes": 12398
+      "sha256_lf": "37b49efbc78781c72dbcc8e78668a18b57fb8290258c3899ca7bafba64bab3c9",
+      "bytes": 12668
     },
     "trajectories.tar.gz": {
       "sha256": "f550860df1563b250098384ae7ae4d0b5299a2f877b505e63f5b5bb7c5522176",

@@ -242,6 +242,11 @@ def test_retrain_nemotron_syntax_recipes_and_fail_loudly(tmp_path: Path):
     assert (out_ok / "merged" / "grpo-merged" / "config.json").is_file()
 
     calls = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for train_call in [c for c in calls if c["step"] in {"sft", "grpo"}]:
+        for ov in train_call["argv"][1:]:
+            assert ov.startswith("--") and "=" in ov, (
+                f"Halo ConfigParser requires --key=value CLI overrides, got {ov!r}"
+            )
     merges = [c for c in calls if c["step"] == "merge"]
     assert len(merges) == 2
     assert "--base_revision" in merges[0]["argv"]
