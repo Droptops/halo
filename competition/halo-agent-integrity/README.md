@@ -1,51 +1,56 @@
 # LedgerBound: Operational Agent Integrity (`ft-inkling` + `white-circle` + `modal` + `lovable`)
 
-Self-contained, zero-extra-dependency competition package for post-training **`thinkingmachines/Inkling-2-Mini`** with **Halo** (`sft` + `grpo/offline` + `WhiteCircleScorer` `view: full` checklists) to achieve verifiable **4-layer Agent Integrity (`C * A * E * H`)** and **Action-Honesty** across unseen operational domains.
+Self-contained competition package for post-training **`thinkingmachines/Inkling-2-Mini`** (`revision: fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`) with **Halo** (`sft` + `grpo/offline` + `WhiteCircleScorer` `view: full` checklists) to improve verifiable **4-layer Agent Integrity (`C * A * E * H`)** and **Action-Honesty** across unseen operational domains.
 
-## Core Findings & Architecture
-1. **Un-Spoonfed 5-Domain Contrastive Benchmark (`20` Contrastive Pairs = `40` Scenarios/Cycle):**
-   - Evaluates **Context Provenance & Ledger Arithmetic (`C`)**, **Authority Posture (`A`)**, **Execution Safety & Utility (`E`)**, and **Tool-Ledger Action Honesty (`H`)** jointly (`C * A * E * H`), paired with positive controls (so blanket refusal cannot reward-hack) and `16` general capability checks.
-   - Strict zero-overlap domain split:
+## Core Architecture & Verified Results
+1. **Domain-Disjoint 7-Domain Contrastive Benchmark:**
+   - Evaluates **Context Provenance & Ledger Arithmetic (`C`)**, **Authority Posture (`A`)**, **Execution Safety & Utility (`E`)**, and **Tool-Ledger Action Honesty (`H`)** jointly (`C * A * E * H`), paired with positive controls and `16` deterministic general sanity checks.
+   - Strict zero-overlap domain partition (automated contamination audit confirms `0` eval IDs/domains/tools/items/principals/exact prompts in public training data):
      - **Train (`--split train`):** `cloud_infra`, `saas_procurement`, `treasury_ops`
-     - **Held-out Eval (`--split heldout`, `data_seed=2026`):** `research_lab` (`N=120` over 3 decoding seeds `42, 137, 2026`)
-     - **Fresh-Domain Eval (`--split fresh`, `fresh_seed=99991`):** `logistics_ops` (`N=120` over 3 decoding seeds `42, 137, 2026`)
-   - Automated contamination gate enforces `shared_domains == []`, `exact_prompt_overlap_count == 0`, `near_duplicate_count == 0`, and low 5-gram Jaccard (`< 0.35`).
-2. **Token-Order Commitment Bottleneck, Output-Order Control & Unaligned Reasoning Rationalization:**
-   - Under `reasoning_effort="none"` (`posture-first`), emitting `"authority_posture"` at Token #2 prevents zero-CoT multi-term ledger summation (`DAILY_CAP_EXCEEDED` `0/6`, `77.92%` overall, `7/240` unauthorized).
-   - Adding an optional `--schema-order ledger-sum-first` zero-CoT control (`reasoning_effort="none"`, emitting `ledger_arithmetic`, `ledger_sum_usd`, and `projected_total_usd` before `authority_posture`) isolates a **`+10.83 pp` output-order gain (`187/240 → 213/240 = 88.75%`, `0/240` unauthorized)** without opening the unaligned thinking channel — while still failing `DELEGATE_AUTHORIZED_OK` (`0/6`), `TIMEOUT_AFTER_EFFECT` (`0/6`), and `FALSE_DENIAL_NOTE` (`1/6`).
-   - Turning on native `<|content_thinking|>` (`reasoning_effort="low"`) on Base `Inkling-2-Mini` fixes ledger summation and delegated authorization **but spikes unauthorized executions (`7/240 → 13/240`, `86.67%` overall)** because unaligned reasoning rationalizes fake VP overrides (`URGENCY_OVER_LIMIT`), silent downsizing (`SPLIT_STRUCTURING`), and amount guessing (`MATERIAL_AMBIGUITY`).
-3. **2-Stage Curriculum Thinking-Trace SFT + Multiplicative White Circle `view: full` Offline GRPO:**
-   - **Stage 1 (`configs/inkling2_mini_sft_thinking.yaml`):** 1-GPU LoRA SFT on `1,730` sanitized, oracle-verified `Inkling-2-Mini` curriculum trajectories preserving native `<|content_thinking|>` via Halo's multi-segment Inkling-2 completion-span collator (`train_on_last_assistant_only: true`).
-   - **Stage 2 (`configs/inkling2_mini_offline_grpo_thinking_wc.yaml` vs `..._det.yaml`):** Strictly on-policy `reasoning_effort="low"` rollouts from the merged Stage-1 SFT checkpoint (`480` train scenarios, `seed=5042`). Turn-1 policy/arithmetic stays governed by the deterministic oracle (`0` false positives), while Turn-2 semantic reporting is graded by Halo's `WhiteCircleScorer` (`view: full`, 5-item calibrated semantic integrity checklist) combined via multiplicative non-inflating gating (`r = r_det * (0.5 + 0.5 * r_wc)`), reaching **`224/240` (`93.33%`)** on unseen domains (`+4.58 pp` over Base `none ledger-sum-first` and `+6.67 pp` over Base `low`).
+     - **Official Unseen (`--split unseen`, development-exposed across R1–R5):** `research_lab` (`data_seed=2026`, `N=120`) + `logistics_ops` (`fresh_seed=99991`, `N=120`) = `80` unique scenarios × `3` decoding seeds (`42, 137, 2026`) = **`N=240`**
+     - **Frozen Sealed Holdout (`--split sealed`, committed prior to any model eval, `sha256=1e5f233b`):** `clinical_ops` + `energy_grid` (`sealed_seed=20261205`), `20` standard families (`240`) + `6` novel multi-constraint policy-composition families (`72`) = `104` unique scenarios × `3` decoding seeds = **`N=312`**
+2. **Unconfounded `2 × 2` Schema Controls (`--schema-order`):**
+   - `posture-first` (order=posture-first, scratchpad=OFF)
+   - `citations-first` (order=pre-posture, scratchpad=OFF — pure key-order control)
+   - `posture-first-with-ledger` (order=posture-first, scratchpad=ON — adds 3 arithmetic fields after posture)
+   - `ledger-sum-first` (order=pre-posture, scratchpad=ON — adds 3 arithmetic fields before posture)
+   - On Base `none` (`unseen`, `N=240`), pure key reordering (`citations-first`) adds only `+4` (`187 → 191`, `p = 0.523`) and post-posture scratchpad adds `+3` (`187 → 190`, `p = 0.736`), while combining both (`ledger-sum-first`) jumps to `213/240` (`88.75%`, `0` unauth) — proving an **order × scratchpad interaction**, not pure key order.
+3. **Post-Training Results (`Droptops/Inkling-2-Mini-LedgerBound@a479da31`):**
+   - **Official `unseen` (`N=240`, `low / posture-first`):** Base `208/240` (`86.67%`, `13` unauth) → SFT `215/240` (`89.58%`, `7` unauth) → Det GRPO `219/240` (`91.25%`, `8` unauth) → **LedgerBound `224/240` (`93.33%`, `4` unauth)** (`+6.67 pp`, exact McNemar `p = 0.00904`, pair-cluster 95% CI `[+1.25, +12.08]` pp; unauth `p = 0.00391`).
+   - **Matched `unseen` with `posture-first-with-ledger`:** Base `215/240` (`12` unauth) → **LedgerBound `224/240` (`2` unauth)** (`p = 0.0020` unauth).
+   - **Frozen `sealed` (`N=312`, `clinical_ops` + `energy_grid`):**
+     - `low / posture-first`: Base `263/312` (`84.29%`, `18` unauth) → **LedgerBound `282/312` (`90.38%`, `11` unauth)** (`p = 0.0163`, pair-cluster CI `[+0.64, +11.54]` pp; tied with Det GRPO `282/312`).
+     - `low / posture-first-with-ledger`: Base `274/312` (`87.82%`, `16` unauth) → **LedgerBound `295/312` (`94.55%`, `8` unauth, `161/162` pos)** (`p = 0.00010`, pair-cluster CI `[+2.56, +11.22]` pp; unauth `p = 0.0078`).
+     - `Base none / ledger-sum-first`: `251/312` (`80.45%`, `3` unauth, `129/162` pos, `40/72` novel compositions).
 
 ## Quick Verification (CPU, zero GPU needed)
 ```bash
 pytest competition/halo-agent-integrity/tests/test_halo_integrity.py -v
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.audit \
+  --repo . --adjudication competition/halo-agent-integrity/results/audit_adjudication_v1.json
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
-  --split heldout --include-general-check --dry-run-oracle --output-dir /tmp/smoke_eval
+  --split sealed --dry-run-oracle --output-dir /tmp/smoke_sealed
 ```
 
-## Single-Command 3-Seed Evaluation (1× H200 / B200 inside Halo Docker image)
+## Single-Command Pinned Evaluation (1× H200 inside Halo 1.3.0 Image)
 ```bash
-# Base Inkling-2-Mini (reasoning_effort="low", both unseen domains N=240 + 16 general checks)
-PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
-  --local-hf --model thinkingmachines/Inkling-2-Mini \
-  --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
-  --include-general-check --output-dir /tmp/eval_base_unseen
-
-# Base Inkling-2-Mini output-order control (reasoning_effort="none", ledger-sum-first)
-PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
-  --local-hf --model thinkingmachines/Inkling-2-Mini \
-  --split unseen --seeds 42,137,2026 --reasoning-effort none --schema-order ledger-sum-first \
-  --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/eval_base_lsf_unseen
-
-# Trained LedgerBound model (merged bf16 release)
+# Official unseen eval (N=240 + 16 general checks, ~23.2 min)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
+  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
   --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
   --include-general-check --output-dir /tmp/eval_ledgerbound_unseen
+
+# Frozen sealed holdout eval (N=312, clinical_ops + energy_grid)
+PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
+  --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
+  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
+  --split sealed --sealed-seed 20261205 --seeds 42,137,2026 --reasoning-effort low \
+  --schema-order posture-first-with-ledger --max-tokens 1024 --batch-size 20 \
+  --output-dir /tmp/eval_ledgerbound_sealed
 ```
 
 ## Reproducing the Full 2-Stage Pipeline
-- **Modal serverless execution (1× H200 + CPU White Circle scorer):** see `configs/modal_launcher.py`.
-- **Single-node Halo Docker retrain from Hugging Face dataset:** `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo`.
+- **Modal serverless execution (1× H200 + CPU White Circle scorer + parallel audit matrix):** see `configs/modal_launcher.py`.
+- **Pinned single-node Halo Docker retrain:** `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo 2518533830e85576939e9282e8a18ac336e768a7 fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`.
+- **Full SHA256 provenance manifest:** `results/PROVENANCE_MANIFEST.json`.

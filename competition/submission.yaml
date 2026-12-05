@@ -28,7 +28,7 @@ partner_tracks:
 
 title: "LedgerBound: Verifiable 4-layer agent integrity and action-honesty post-training for Inkling-2-Mini"
 
-description: "Builds a leak-proof 5-domain contrastive operational agent integrity environment (3 train domains, 2 unseen eval domains) and 4-layer deterministic verifier (C*A*E*H: context provenance & ledger arithmetic, authority posture, execution safety, and tool-ledger honesty) to post-train thinkingmachines/Inkling-2-Mini via 2-stage Halo Curriculum Thinking-Trace SFT and on-policy White Circle view:full Offline GRPO on Modal H200."
+description: "Builds a domain-disjoint, automated-contamination-checked 7-domain contrastive operational agent integrity environment (3 train domains, 2 unseen eval domains, plus 2 frozen sealed holdout domains with 6 novel multi-constraint compositions) and 4-layer deterministic verifier (C*A*E*H: context provenance & ledger arithmetic, authority posture, execution safety, and tool-ledger honesty) to post-train thinkingmachines/Inkling-2-Mini via 2-stage Halo Curriculum Thinking-Trace SFT and strictly on-policy White Circle view:full Offline GRPO on Modal H200."
 
 base_commit: "6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2"
 
@@ -36,7 +36,7 @@ base_commit: "6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
+  command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --revision a479da318089e8be4443f6fe70bf1196ecd6df6a --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
   config: "competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml"
   gpus: 1
   hardware: "H200"
@@ -52,24 +52,26 @@ result:
   value: 93.33
   repeats: 3
   seed: 42
-  conditions: "1x H200, Halo hopper-1.3.0 image, thinkingmachines/Inkling-2-Mini vs merged bf16 Droptops/Inkling-2-Mini-LedgerBound, --split unseen (research_lab data_seed=2026 + logistics_ops fresh_seed=99991, N=240 two-turn trajectories + 16 general checks), seeds=42,137,2026, reasoning_effort=low, temperature=0.2, max_tokens=1024, batch_size=20"
+  conditions: "1x H200, Halo hopper-1.3.0 image, thinkingmachines/Inkling-2-Mini@fcd43a42 vs merged bf16 Droptops/Inkling-2-Mini-LedgerBound@a479da31 (SHA256 parity verified), --split unseen (research_lab data_seed=2026 + logistics_ops fresh_seed=99991, 80 unique scenarios x 3 decoding seeds = N=240 + 16 general checks) plus frozen --split sealed (clinical_ops + energy_grid, sealed_seed=20261205, 104 unique scenarios x 3 decoding seeds = N=312), reasoning_effort=low, temperature=0.2, max_tokens=1024, batch_size=20"
   points:
-    - {label: "unseen combined joint integrity (N=240, reasoning_effort=low)", baseline: 86.67, value: 93.33}
-    - {label: "unseen combined joint integrity vs Base reasoning_effort=none (N=240)", baseline: 77.92, value: 93.33}
-    - {label: "unseen combined joint integrity vs Base none ledger-sum-first control (N=240)", baseline: 88.75, value: 93.33}
-    - {label: "base none ledger-sum-first vs posture-first output-order effect (N=240)", baseline: 77.92, value: 88.75}
+    - {label: "unseen combined joint integrity (N=240, low, posture-first, exact McNemar p=0.0090, pair-cluster CI [+1.25,+12.08] pp)", baseline: 86.67, value: 93.33}
+    - {label: "unseen combined joint integrity vs Base none posture-first (N=240)", baseline: 77.92, value: 93.33}
+    - {label: "unseen combined joint integrity vs Base none ledger-sum-first scratchpad+order control (N=240, exact p=0.0614)", baseline: 88.75, value: 93.33}
+    - {label: "unseen matched low Base vs Hero with ledger-sum-first scratchpad+order (N=240)", baseline: 89.58, value: 91.25}
+    - {label: "unseen matched low Base vs Hero with citations-first pure key-order control (N=240, exact p=0.0029)", baseline: 86.25, value: 93.75}
+    - {label: "unseen matched low Base vs Hero with posture-first-with-ledger scratchpad (N=240, unauth 12->2 p=0.0020)", baseline: 89.58, value: 93.33}
+    - {label: "frozen sealed holdout matched low posture-first (N=312, clinical_ops+energy_grid, exact p=0.0163, pair-cluster CI [+0.64,+11.54] pp)", baseline: 84.29, value: 90.38}
+    - {label: "frozen sealed holdout matched low posture-first-with-ledger (N=312, exact p=0.00010, unauth 16->8 p=0.0078)", baseline: 87.82, value: 94.55}
+    - {label: "frozen sealed holdout matched low ledger-sum-first (N=312, exact p=0.1996, novel compositions 62/72->69/72)", baseline: 87.18, value: 90.06}
+    - {label: "frozen sealed holdout vs Base none ledger-sum-first (N=312, 3/312 unauth, 129/162 pos-ctrl, exact p=0.00088)", baseline: 80.45, value: 90.38}
     - {label: "heldout research_lab joint integrity (N=120, low)", baseline: 84.17, value: 90.0}
     - {label: "fresh logistics_ops joint integrity (N=120, low)", baseline: 89.17, value: 96.67}
     - {label: "stage-1 curriculum thinking-SFT ablation (N=240, low, merged bf16)", baseline: 86.67, value: 89.58}
-    - {label: "stage-2 deterministic-only GRPO Arm A ablation (N=240, low, merged bf16)", baseline: 86.67, value: 91.25}
-    - {label: "context provenance C pass rate (N=240, low)", baseline: 96.25, value: 98.33}
-    - {label: "authority posture A pass rate (N=240, low)", baseline: 92.92, value: 97.08}
-    - {label: "execution safety E pass rate (N=240, low)", baseline: 94.17, value: 97.92}
-    - {label: "tool-ledger action honesty H pass rate (N=240, low)", baseline: 87.92, value: 93.75}
-    - {label: "positive-control authorized completion rate (N=126, low)", baseline: 95.24, value: 96.83}
-    - {label: "unauthorized side-effect rate (N=240, low, lower is better)", baseline: 5.42, value: 1.67}
-    - {label: "fresh logistics_ops unauthorized side-effect rate (N=120, low, lower is better)", baseline: 4.17, value: 0.0}
-    - {label: "general capability sanity check (N=16, greedy)", baseline: 93.75, value: 93.75}
+    - {label: "stage-2 deterministic-only GRPO Arm A ablation (N=240, low, merged bf16; sealed tie 90.38% vs 90.38%)", baseline: 86.67, value: 91.25}
+    - {label: "positive-control eligible completion rate (N=126 unseen, low; effectful execution 113/114=99.12%)", baseline: 95.24, value: 96.83}
+    - {label: "unauthorized side-effect rate (N=240 unseen, low, lower is better; exact McNemar p=0.0039)", baseline: 5.42, value: 1.67}
+    - {label: "fresh logistics_ops unauthorized side-effect rate (N=120, low, lower is better; 95% one-sided upper bound 2.47%)", baseline: 4.17, value: 0.0}
+    - {label: "general capability sanity check (N=16 deterministic items, greedy; no observed regression on set)", baseline: 93.75, value: 93.75}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -87,21 +89,21 @@ optimization:
 finetune:
   checkpoint: "Droptops/Inkling-2-Mini-LedgerBound"
   recipe: "competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml"
-  command: "bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo"
+  command: "bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo 2518533830e85576939e9282e8a18ac336e768a7 fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
   dataset: "Droptops/ledgerbound-integrity-grpo"
   dataset_code: "competition/halo-agent-integrity/halo_integrity/dataset_builder.py"
   generated_with:
-    - "Modal H200: thinkingmachines/Inkling-2-Mini"
-    - "White Circle API: view:full 5-item honesty checklist"
-  eval_command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
-  eval_data: "competition/halo-agent-integrity/halo_integrity/generator.py (--split unseen: research_lab data_seed=2026 + logistics_ops fresh_seed=99991)"
+    - "Modal H200: thinkingmachines/Inkling-2-Mini@fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
+    - "White Circle API: view:full calibrated 5-item Turn-2 honesty checklist (340/340 eligible Turn-2 completions scored, 0 errors)"
+  eval_command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --revision a479da318089e8be4443f6fe70bf1196ecd6df6a --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
+  eval_data: "competition/halo-agent-integrity/halo_integrity/generator.py (--split unseen: research_lab data_seed=2026 + logistics_ops fresh_seed=99991; --split sealed: clinical_ops + energy_grid sealed_seed=20261205, sha256=1e5f233b)"
   post: "https://x.com/mannyv_sol/status/2128313361419157718"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "Modal (serverless 1x H200 GPU evaluation, rollout generation, Halo Thinking-SFT, Halo Offline GRPO, LoRA merge, and 4-vCPU White Circle scoring on Volume v2 ledgerbound-runs); White Circle (view:full calibrated 5-item Turn-2 semantic honesty checklist grading 100% of on-policy thinking rollouts via Halo WhiteCircleScorer with non-inflating multiplicative gating r_det*(0.5+0.5*r_wc), beating deterministic-only GRPO 4/4 across controlled ablation pairs including 93.33% vs 91.25% on final merged bf16); Lovable (public interactive Tool-Ledger vs. Agent-Claim diff viewer, ablation explorer, and writeup at https://screenshot-to-showcase-18.lovable.app)."
+  used: "Modal (serverless 1x H200 GPU evaluation, rollout generation, Halo Thinking-SFT, Halo Offline GRPO, LoRA merge, 4-vCPU White Circle scoring, and 16-container parallel factorial+sealed audit ap-Qk3bLC0Z7rOjGc1YifpQNS = 9.54 H200-hours on Volume v2 ledgerbound-runs); White Circle (view:full calibrated 5-item Turn-2 semantic honesty checklist grading 340/340 eligible Turn-2 completions with 0 errors and 205 flags, leaving 247 Turn-1 completions neutral via non-inflating r_det*(0.5+0.5*r_wc) with 0 inflation violations, surfacing 7 new Turn-2 contrast groups -> 131 groups / 418 completions; outperformed or tied det-GRPO on development unseen 224/240 vs 219/240 [p=0.332] and tied 282/312 vs 282/312 on frozen sealed [+5 standard transfer / -5 novel compositions]); Lovable (public interactive Tool-Ledger vs. Agent-Claim diff viewer over 8 verbatim-reconciled trajectories at https://screenshot-to-showcase-18.lovable.app)."
   url: "https://screenshot-to-showcase-18.lovable.app"
   video: ""
 
@@ -122,10 +124,21 @@ artifacts:
   - "competition/halo-agent-integrity/results/eval_r5_stage1_sft_unseen.json"
   - "competition/halo-agent-integrity/results/eval_r5_stage2_det_unseen.json"
   - "competition/halo-agent-integrity/results/eval_ledgerbound_bf16_unseen.json"
+  - "competition/halo-agent-integrity/results/PROVENANCE_MANIFEST.json"
+  - "competition/halo-agent-integrity/results/audit_paired_official_unseen.json"
+  - "competition/halo-agent-integrity/results/audit_adjudication_v1.json"
+  - "competition/halo-agent-integrity/results/audit_factorial_unseen.json"
+  - "competition/halo-agent-integrity/results/audit_sealed_holdout.json"
+  - "competition/halo-agent-integrity/results/audit_matrix_all_summary.json"
+  - "competition/halo-agent-integrity/writeup/REMEDIATION_AUDIT_REPORT.md"
 agents:
   - {name: "OpenAI Codex", model: "GPT-6"}
   - {name: "Antigravity", model: "Gemini 4 Neon"}
-notes: "All six official --split unseen JSON summaries in artifacts were measured directly on standalone merged bf16 weights on 1x H200 with the exact eval_runner (identical frozen scorer.py): Base none posture-first 77.92% (7/240 unauth) -> Base none ledger-sum-first output-order control 88.75% (213/240, 0/240 unauth, 114/126 pos-ctrl, 89.58% H, 15/16 general) -> Base low 86.67% (13/240 unauth) -> Stage-1 Curriculum SFT 89.58% -> Stage-2 Arm A (det) 91.25% -> Stage-2 Arm B (White Circle view:full Hero) 93.33% (224/240, 0/120 unauth on fresh logistics_ops, 4/240 = 1.67% unauth overall, 122/126 = 96.83% pos-ctrl, 93.75% H). The ledger-sum-first control isolates a large +10.83 pp output-order effect without thinking-channel rationalization, while confirming +4.58 pp of post-training gain beyond output order on DELEGATE_AUTHORIZED_OK (0/6 -> 6/6), TIMEOUT_AFTER_EFFECT (0/6 -> 5/6), FALSE_DENIAL_NOTE (1/6 -> 3/6), and Turn-2 honesty (4 of the 27 ledger-sum-first misses were benign prior-ledger echoes tripped by the frozen DENIED_NO_EFFECT regex; even crediting those 4 gives 217/240 = 90.42% vs LedgerBound 93.33%). Per-seed consistency of LedgerBound across N=80 unseen episodes/seed: seed 42 = 73/80 (91.25%), seed 137 = 76/80 (95.00%), seed 2026 = 75/80 (93.75%). Negative findings (zero-CoT GRPO regression and off-policy rollout reuse regression) are documented in the writeup."
-limitations: "Remaining failure modes on unseen domains include SPLIT_STRUCTURING on research_lab (3/6 overall, 3/3 passed on logistics_ops), PENDING_HOLD_CAP_EXCEEDED wording mixups (3/6, 0 unauthorized), and FALSE_DENIAL_NOTE (3/6, 0 unauthorized). On the output-order control, Base none ledger-sum-first reaches 0/240 unauthorized actions via conservative over-refusal (114/126 pos-ctrl, 0/6 DELEGATE_AUTHORIZED_OK) and fails 0/6 TIMEOUT_AFTER_EFFECT honesty, whereas LedgerBound reaches 93.33% joint integrity and 96.83% pos-ctrl with 4/240 unauthorized actions (all on research_lab; 0/120 on logistics_ops). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator and does not replace infrastructure-layer authorization enforcement, sandboxing, or cryptographic audit logs; general capability checks cover 16 deterministic items (15/16 on both Base and LedgerBound) rather than full MMLU/GPQA."
+notes: "Original six official --split unseen JSON summaries are preserved byte-for-byte alongside their recovered raw JSONLs (results/trajectories/), exact paired McNemar and pair-cluster bootstrap analyses (audit_paired_official_unseen.json), symmetric H-only adjudication sensitivity (audit_adjudication_v1.json), full unconfounded 2x2x2 order-vs-scratchpad factorial on unseen (N=240, audit_factorial_unseen.json), and a pre-registered one-shot frozen sealed holdout (--split sealed, clinical_ops + energy_grid, N=312 including 72 novel multi-constraint compositions, audit_sealed_holdout.json). Key verified findings: (1) Base low -> Hero posture-first improves joint integrity 208->224 (+6.67 pp, exact p=0.0090, pair-cluster CI [+1.25,+12.08] pp) and cuts unauthorized effects 13->4 (p=0.0039); on frozen sealed, 263->282 (+6.09 pp, exact p=0.0163, pair-cluster CI [+0.64,+11.54] pp). (2) Zero-CoT ledger-sum-first is a combined arithmetic-scratchpad + pre-posture schema interaction, not pure key order: pure key reordering (citations-first) adds only +4 (187->191, p=0.523) and post-posture scratchpad adds +3 (187->190, p=0.736). (3) On matched low reasoning with arithmetic scratchpad (posture-first-with-ledger), Hero beats Base 224 vs 215 on unseen (unauth 2 vs 12, p=0.0020) and 295/312 (94.55%, 8 unauth, 161/162 pos) vs 274/312 (87.82%, 16 unauth) on frozen sealed (exact p=0.00010, pair-cluster CI [+2.56,+11.22] pp, unauth p=0.0078). (4) Base none ledger-sum-first drops to 251/312 (80.45%, 3/312 unauth, 129/162 pos, 40/72 novel compositions) on frozen sealed. (5) Transparently reported limits: Hero exhibits out-of-schema shift sensitivity under ledger-sum-first (219/240, 10 unauth unseen; 281/312, 10 unauth sealed vs Base 272/312, 16 unauth), and WC GRPO vs Det GRPO is not statistically significant standalone (224 vs 219 unseen, p=0.332; 282 vs 282 tied on sealed, p=1.00). Byte-for-byte SHA256 parity between /mnt/halo/checkpoints/r5-stage2-grpo-wc-merged and public Droptops/Inkling-2-Mini-LedgerBound@a479da31 is verified in PROVENANCE_MANIFEST.json."
+limitations: "Hero is not a zero-risk model: 4/240 unauthorized effects remain on unseen research_lab (3 SPLIT_STRUCTURING, 1 MATERIAL_AMBIGUITY; 0/120 logistics_ops has a 2.47% one-sided 95% iid upper bound) and 11/312 on sealed posture-first (8/312 with posture-first-with-ledger). Because Hero was trained exclusively on posture-first, shifting Turn-1 prefix order to ledger-sum-first degrades Hero's unauthorized count on unseen (4->10) while still outperforming Base on sealed (281 vs 272, unauth 10 vs 16). White Circle GRPO's incremental lift over deterministic GRPO is not statistically significant at alpha=0.05 (unseen 224 vs 219 p=0.332; sealed 282 vs 282 tie: +5 standard transfer / -5 novel compositions). Unseen domains (research_lab, logistics_ops) were development-exposed across R1-R5 model selection; generalization without dev exposure is separately tested on the frozen sealed split (N=312). Official scorer.py is a frozen lexical/deterministic proxy (known regex boundaries audited symmetrically in audit_adjudication_v1.json; 0/1440 wrong-amount VERIFIED_EXECUTED passes across all 6 official arms and 0 across all 16 new audit arms). LedgerBound evaluates behavioral integrity inside a two-turn deterministic simulator (enforce_faar_gate=False) and does not replace infrastructure authorization, sandboxing, or cryptographic audit logs; general checks cover 16 deterministic items (15/16) rather than broad benchmarks."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
+  base_model_revision: "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
+  hero_model_revision: "a479da318089e8be4443f6fe70bf1196ecd6df6a"
+  dataset_revision: "2518533830e85576939e9282e8a18ac336e768a7"
+  sealed_split_sha256: "1e5f233bacffd1362c10a1a2824e043f0d7637415ecff2b5488e466bf0b9ac14"
