@@ -4,23 +4,33 @@
 # from the repository root with zero tokens required once the HF dataset is public.
 #
 # Usage:
-#   bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh [OUT_ROOT] [DATASET_REPO]
+#   bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh [OUT_ROOT] [DATASET_REPO] [DATASET_REVISION] [BASE_MODEL_REVISION]
 set -euo pipefail
 
 OUT_ROOT="${1:-/tmp/ledgerbound_retrain}"
 DATASET_REPO="${2:-Droptops/ledgerbound-integrity-grpo}"
+DATASET_REVISION="${3:-2518533830e85576939e9282e8a18ac336e768a7}"
+BASE_MODEL_REVISION="${4:-fcd43a4241eb71e9f56f5f4d4bb125438cc613d9}"
 CFG_DIR="competition/halo-agent-integrity/configs"
 
 mkdir -p "${OUT_ROOT}/data" "${OUT_ROOT}/checkpoints"
 
-echo "[1/4] Downloading public LedgerBound training files from ${DATASET_REPO}..."
-python - "${DATASET_REPO}" "${OUT_ROOT}/data" <<'PY'
-import sys
+echo "[1/4] Downloading pinned public LedgerBound training files from ${DATASET_REPO}@${DATASET_REVISION}..."
+python - "${DATASET_REPO}" "${DATASET_REVISION}" "${OUT_ROOT}/data" <<'PY'
+import hashlib, pathlib, sys
 from huggingface_hub import hf_hub_download
-repo, dst = sys.argv[1], sys.argv[2]
+repo, rev, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+expected_sha256 = {
+    "sft_thinking.jsonl": "c1f51663ca7e15b39d5c105e30d082931f70c0e6fe17d296184a4c2face4233e",
+    "offline_grpo_wc_hero.jsonl": "c22f6be3118da2dca9587d435427f2020a3166cb900578fcb7a885f2773033d8",
+    "offline_grpo_det.jsonl": "0eb0112d3c84186a89fcde4a04cc58669c0da4d337c9bd0eceae4941ab956d86",
+}
 for fname in ("sft_thinking.jsonl", "offline_grpo_wc_hero.jsonl", "offline_grpo_det.jsonl"):
-    p = hf_hub_download(repo_id=repo, filename=fname, repo_type="dataset", local_dir=dst)
-    print(f"Downloaded {fname} -> {p}")
+    p = hf_hub_download(repo_id=repo, filename=fname, repo_type="dataset", revision=rev, local_dir=dst)
+    got = hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+    print(f"Downloaded {fname}@{rev} -> {p} (sha256={got})")
+    if rev == "2518533830e85576939e9282e8a18ac336e768a7" and got != expected_sha256[fname]:
+        raise SystemExit(f"SHA256 mismatch for {fname}: got {got}, expected {expected_sha256[fname]}")
 PY
 
 echo "[2/4] Stage-1: 1-GPU LoRA Thinking-Trace SFT (3 epochs, lr=1e-4, seed=42)..."
@@ -35,8 +45,8 @@ halo launch sft "${OUT_ROOT}/sft_cfg.yaml" -n 1 --report_to=none \
   --output_dir="${OUT_ROOT}/checkpoints/stage1-sft" \
   --num_train_epochs=3.0 --learning_rate=1.0e-4 --seed=42
 
-echo "[3/4] Merging Stage-1 Thinking-Trace SFT LoRA adapter to bf16..."
-python - "${OUT_ROOT}/checkpoints/stage1-sft" "${OUT_ROOT}/checkpoints/stage1-sft-merged" <<'PY'
+echo "[3/4] Merging Stage-1 Thinking-Trace SFT LoRA adapter to bf16 (base revision ${BASE_MODEL_REVISION})..."
+python - "${OUT_ROOT}/checkpoints/stage1-sft" "${OUT_ROOT}/checkpoints/stage1-sft-merged" "${BASE_MODEL_REVISION}" <<'PY'
 import sys
 from pathlib import Path
 import torch
@@ -44,11 +54,12 @@ from peft import PeftModel
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 
 ad = Path(sys.argv[1])
+base_rev = sys.argv[3]
 if not (ad / "adapter_config.json").exists():
     ckpts = sorted([p for p in ad.glob("checkpoint-*") if (p / "adapter_config.json").exists()], key=lambda p: int(p.name.split("-")[-1]))
     ad = ckpts[-1]
-tok = AutoTokenizer.from_pretrained("thinkingmachines/Inkling-2-Mini")
-model = AutoModelForImageTextToText.from_pretrained("thinkingmachines/Inkling-2-Mini", dtype=torch.bfloat16, device_map="cuda")
+tok = AutoTokenizer.from_pretrained("thinkingmachines/Inkling-2-Mini", revision=base_rev)
+model = AutoModelForImageTextToText.from_pretrained("thinkingmachines/Inkling-2-Mini", revision=base_rev, dtype=torch.bfloat16, device_map="cuda")
 model = PeftModel.from_pretrained(model, str(ad)).merge_and_unload()
 if hasattr(model.config, "quantization_config"):
     delattr(model.config, "quantization_config")
