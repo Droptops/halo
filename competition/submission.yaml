@@ -168,6 +168,8 @@ artifacts:
   - "competition/opt-gemma/artifacts/remediation_paired_equivalence_audit.json"
   - "competition/opt-gemma/artifacts/remediation_raw_logs.tar.gz"
   - "competition/opt-gemma/artifacts/sha256_manifest.txt"
+  - "competition/opt-gemma/artifacts/p2_hopper_edge_cases/gemma_hopper_edge_cases_595a789b.json"
+  - "competition/opt-gemma/artifacts/p2_hopper_edge_cases/unpromoted_candidate_3f6ae966_summary.json"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
 notes: >-
@@ -192,7 +194,7 @@ notes: >-
   below base_2 vs base_1; 4096x1 comparable in magnitude with some param/update/moment deltas exceeding
   base_2 vs base_1), strict RFC 8259 JSON artifacts (78 zero-norm vision-projector other.agg_cosine values
   serialized as null under allow_nan=False), and cold 8k reserved memory + base OOM classification.
-  Review credit: ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.
+  Dec 5 Hopper edge-case audit (HF Jobs 6b14652edccc34da9454882e): confirmed transformers sdpa_mask always materializes a 4D bool mask for seq >= 1024 (maskless sliding-window G2 is synthetic-only) and manual FLASH_ATTENTION_DETERMINISTIC=1 at head_dim=256 fails on supported calls unless HALO_FLEX_SLIDING=0. An isolated fallback candidate (3f6ae966, HF Jobs 6b14669edccc34da94548df2 parity PASS; 2x H200 5-repeat sweep 6b146841dccc34da9454950a gain 1.1804x + 8k fit 7,540.4) failed seq 1k batch 1 loss_mean (-0.00798 vs allowed 0.00733) and is NOT promoted (preserved in p2_hopper_edge_cases/); validated 79331d06 / 595a789b (verdict.pass=true, 1.17535x) is retained with zero halo/ changes. Review credit: ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.
 limitations: >-
   Without gradient checkpointing on 2x H200 (139.81 GiB/GPU), seq 16k and seq 32k still OOM on both base
   and head (gradient_checkpointing is fixed off by the reference row). At seq 8k batch 1, head fits cleanly

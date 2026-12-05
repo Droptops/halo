@@ -1,0 +1,120 @@
+{
+  "status": "UNPROMOTED_CANDIDATE_PRESERVED_FOR_TRANSPARENCY",
+  "reason_not_promoted": "Failed seq 1k, batch 1: loss_mean (-0.00798 vs allowed 0.00733); validated baseline 595a789b / 79331d06 (verdict.pass=true, 1.17535x) retained untouched.",
+  "hf_job_id": "6b146841dccc34da9454950a",
+  "candidate_commit": "3f6ae966cfe99805dfe9cfbb06f43b4175616fb9",
+  "base_commit": "2edfc96f20515d17341b90bbee25ac3186076df2",
+  "kit_modified": false,
+  "points_complete": true,
+  "wall_seconds": 6140.9,
+  "verdict": {
+    "gain": 1.1803731981029968,
+    "points_measured": 5,
+    "points_outside_noise": 5,
+    "points_fit_on_head_only": [
+      "seq 8k, batch 1"
+    ],
+    "failed": [
+      "seq 1k, batch 1: loss_mean"
+    ],
+    "pass": false
+  },
+  "points_summary": [
+    {
+      "point": "seq 1k, batch 1",
+      "base_rate": 2971.942474325832,
+      "head_rate": 3266.995719697837,
+      "speedup": 1.0992795950530423,
+      "head_peak_allocated_gib": 100.52189874649048,
+      "loss_mean": {
+        "pass": false,
+        "base_mean": 1.1369227712353072,
+        "head_mean": 1.1289461101094882,
+        "allowed": 0.007328871531453623,
+        "outside": [
+          "the head launches' mean loss 1.12895 is -0.00798 from the base's 1.13692, past the 0.00733 allowed: the larger of 0.5% of the base's and 3.2 standard errors of the difference at 5 launches a side; the head trains differently from the base after step 1"
+        ]
+      }
+    },
+    {
+      "point": "seq 1k, batch 5",
+      "base_rate": 7498.3216693134755,
+      "head_rate": 10322.5749136045,
+      "speedup": 1.3766513853158828,
+      "head_peak_allocated_gib": 116.64950227737427,
+      "loss_mean": {
+        "pass": true,
+        "base_mean": 1.1814491048455238,
+        "head_mean": 1.1752797469496727,
+        "allowed": 0.014767915956723022,
+        "outside": []
+      }
+    },
+    {
+      "point": "seq 2k, batch 1",
+      "base_rate": 5234.934161976416,
+      "head_rate": 5893.759802347659,
+      "speedup": 1.1258517528561443,
+      "head_peak_allocated_gib": 100.53175830841064,
+      "loss_mean": {
+        "pass": true,
+        "base_mean": 1.1207078804572421,
+        "head_mean": 1.1219392398993173,
+        "allowed": 0.007730673825198542,
+        "outside": []
+      }
+    },
+    {
+      "point": "seq 2k, batch 2",
+      "base_rate": 7722.192614700624,
+      "head_rate": 8943.097750550089,
+      "speedup": 1.1581034295266406,
+      "head_peak_allocated_gib": 107.44311904907227,
+      "loss_mean": {
+        "pass": true,
+        "base_mean": 1.151075600584348,
+        "head_mean": 1.1498817260066667,
+        "allowed": 0.016287409412662133,
+        "outside": []
+      }
+    },
+    {
+      "point": "seq 4k, batch 1",
+      "base_rate": 7498.401964187935,
+      "head_rate": 8707.725251746086,
+      "speedup": 1.1612774686304934,
+      "head_peak_allocated_gib": 107.54149866104126,
+      "loss_mean": {
+        "pass": true,
+        "base_mean": 1.150973463555177,
+        "head_mean": 1.1481503988305728,
+        "allowed": 0.01702812206726767,
+        "outside": []
+      }
+    },
+    {
+      "point": "seq 8k, batch 1",
+      "base_rate": null,
+      "head_rate": 7540.419121266245,
+      "speedup": null,
+      "head_peak_allocated_gib": 134.90954399108887,
+      "loss_mean": null
+    },
+    {
+      "point": "seq 16k, batch 1",
+      "base_rate": null,
+      "head_rate": null,
+      "speedup": null,
+      "head_peak_allocated_gib": null,
+      "loss_mean": null
+    },
+    {
+      "point": "seq 32k, batch 1",
+      "base_rate": null,
+      "head_rate": null,
+      "speedup": null,
+      "head_peak_allocated_gib": null,
+      "loss_mean": null
+    }
+  ]
+}

@@ -1,0 +1,749 @@
+{
+  "gpu": "NVIDIA H200",
+  "compute_capability": [
+    9,
+    0
+  ],
+  "supported_model_sliding_window_cases": [
+    {
+      "case": "seq_1022_unpadded",
+      "invocation_type": "supported_model_call",
+      "seq": 1022,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.125,
+        "norm_l2": 0.010105131400698858,
+        "cosine": 0.9999489436112019,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 4.625,
+        "norm_l2": 0.052016359879933555,
+        "cosine": 0.9986463750747916,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 1.0703125,
+        "norm_l2": 0.05254997926651893,
+        "cosine": 0.9986183080232712,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 23.25,
+        "norm_l2": 0.05229397579252892,
+        "cosine": 0.9986318067460218,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1022
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1022
+        }
+      }
+    },
+    {
+      "case": "seq_1023_unpadded",
+      "invocation_type": "supported_model_call",
+      "seq": 1023,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "PASS",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.125,
+        "norm_l2": 0.00978537474982507,
+        "cosine": 0.9999521230054835,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 4.25,
+        "norm_l2": 0.049112746054427975,
+        "cosine": 0.9987934834803829,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 0.8125,
+        "norm_l2": 0.04837674174392237,
+        "cosine": 0.9988291607138987,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 26.0,
+        "norm_l2": 0.04935007404122248,
+        "cosine": 0.9987817780525617,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1023
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1023
+        }
+      }
+    },
+    {
+      "case": "seq_1024_at_window",
+      "invocation_type": "supported_model_call",
+      "seq": 1024,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.1171875,
+        "norm_l2": 0.01014371389642736,
+        "cosine": 0.9999485525711571,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 4.5,
+        "norm_l2": 0.05436115844791464,
+        "cosine": 0.998523590114013,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 0.84765625,
+        "norm_l2": 0.054544778586195226,
+        "cosine": 0.9985165387651282,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 25.75,
+        "norm_l2": 0.05449719203460849,
+        "cosine": 0.9985163588362571,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            1024,
+            1024
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1024
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1024
+        }
+      }
+    },
+    {
+      "case": "seq_1025_above_window",
+      "invocation_type": "supported_model_call",
+      "seq": 1025,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.1513671875,
+        "norm_l2": 0.0185852799866173,
+        "cosine": 0.999827293561668,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 8.75,
+        "norm_l2": 0.10436554102187458,
+        "cosine": 0.994551291354361,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 1.90625,
+        "norm_l2": 0.11097978846737586,
+        "cosine": 0.9938451238093129,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 48.0,
+        "norm_l2": 0.10471902494039043,
+        "cosine": 0.9945149635701638,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            1025,
+            1025
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1025
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1025
+        }
+      }
+    },
+    {
+      "case": "seq_1026_above_window",
+      "invocation_type": "supported_model_call",
+      "seq": 1026,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.15625,
+        "norm_l2": 0.018239100379935175,
+        "cosine": 0.9998336674721213,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 10.0,
+        "norm_l2": 0.10572264028139122,
+        "cosine": 0.9944126286128685,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 1.44091796875,
+        "norm_l2": 0.10801209174737827,
+        "cosine": 0.9941626128844941,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 52.0,
+        "norm_l2": 0.10582426166008047,
+        "cosine": 0.9944016183256925,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            1026,
+            1026
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1026
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1026
+        }
+      }
+    },
+    {
+      "case": "seq_1536_above_window",
+      "invocation_type": "supported_model_call",
+      "seq": 1536,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.16015625,
+        "norm_l2": 0.018475034018994346,
+        "cosine": 0.9998293362318748,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 10.375,
+        "norm_l2": 0.1028196358095878,
+        "cosine": 0.9947450603239821,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 2.515625,
+        "norm_l2": 0.1070562211764754,
+        "cosine": 0.9942959801432814,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 48.0,
+        "norm_l2": 0.10308475799355762,
+        "cosine": 0.9947188373273522,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            1536,
+            1536
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1536
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1536
+        }
+      }
+    },
+    {
+      "case": "seq_2048_2x_window",
+      "invocation_type": "supported_model_call",
+      "seq": 2048,
+      "sliding_window": 1024,
+      "mask_mode": "none_2d",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.19140625,
+        "norm_l2": 0.018621182808734066,
+        "cosine": 0.9998266255926767,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 13.5703125,
+        "norm_l2": 0.10471420885104485,
+        "cosine": 0.9945089626230831,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 1.92578125,
+        "norm_l2": 0.10852207890494729,
+        "cosine": 0.9941027622565487,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 47.25,
+        "norm_l2": 0.10457121994009613,
+        "cosine": 0.9945232836440291,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            2048,
+            2048
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 2048
+        },
+        "1": {
+          "is_none": true,
+          "shape": null,
+          "dtype": null,
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 2048
+        }
+      }
+    },
+    {
+      "case": "seq_1025_right_padded",
+      "invocation_type": "supported_model_call",
+      "seq": 1025,
+      "sliding_window": 1024,
+      "mask_mode": "pad_tail_37",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 0.1513671875,
+        "norm_l2": 0.01848825730562595,
+        "cosine": 0.9998290918407367,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 8.875,
+        "norm_l2": 0.10327315270605118,
+        "cosine": 0.9946640846634158,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 1.875,
+        "norm_l2": 0.11015771493721192,
+        "cosine": 0.9939331749180806,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 46.0,
+        "norm_l2": 0.10365764262785654,
+        "cosine": 0.9946248679138896,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            1025,
+            1025
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 1025
+        },
+        "1": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            1025,
+            1025
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 1025
+        }
+      }
+    },
+    {
+      "case": "seq_2048_left_padded",
+      "invocation_type": "supported_model_call",
+      "seq": 2048,
+      "sliding_window": 1024,
+      "mask_mode": "pad_head_64",
+      "status": "FAIL",
+      "fwd_bit_exact": false,
+      "fwd_metrics": {
+        "max_abs": 4.296875,
+        "norm_l2": 0.173725704631157,
+        "cosine": 0.9849097140440378,
+        "nonfinite": 0
+      },
+      "layer0_sliding_q_grad": {
+        "max_abs": 14.6875,
+        "norm_l2": 0.11850156298631757,
+        "cosine": 0.992962386902744,
+        "nonfinite": 0
+      },
+      "layer1_global_q_grad": {
+        "max_abs": 2.2734375,
+        "norm_l2": 0.10620905972648902,
+        "cosine": 0.9943499216333409,
+        "nonfinite": 0
+      },
+      "embed_grad": {
+        "max_abs": 90.625,
+        "norm_l2": 0.11901486505186165,
+        "cosine": 0.9929017399222486,
+        "nonfinite": 0
+      },
+      "observed_layer_masks": {
+        "0": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            2048,
+            2048
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": 1024,
+          "head_dim": 256,
+          "seq": 2048
+        },
+        "1": {
+          "is_none": false,
+          "shape": [
+            1,
+            1,
+            2048,
+            2048
+          ],
+          "dtype": "torch.bool",
+          "sliding_window": null,
+          "head_dim": 512,
+          "seq": 2048
+        }
+      }
+    }
+  ],
+  "deterministic_hdim256_cases": [
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_1_seq512",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "1",
+      "resolved_attn_impl": "sdpa_flex_sliding",
+      "seq": 512,
+      "status": "FAIL_EXCEPTION",
+      "error_type": "RuntimeError",
+      "error_msg": "mha_bwd, /tmp/flash-attention-fa3/hopper/flash_api_stable.cpp:1441, Deterministic backward not supported for hdim 256."
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_1_seq1024",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "1",
+      "resolved_attn_impl": "sdpa_flex_sliding",
+      "seq": 1024,
+      "status": "FAIL_EXCEPTION",
+      "error_type": "RuntimeError",
+      "error_msg": "mha_bwd, /tmp/flash-attention-fa3/hopper/flash_api_stable.cpp:1441, Deterministic backward not supported for hdim 256."
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_1_seq1025",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "1",
+      "resolved_attn_impl": "sdpa_flex_sliding",
+      "seq": 1025,
+      "status": "FAIL_EXCEPTION",
+      "error_type": "RuntimeError",
+      "error_msg": "mha_bwd, /tmp/flash-attention-fa3/hopper/flash_api_stable.cpp:1441, Deterministic backward not supported for hdim 256."
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_1_seq2048",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "1",
+      "resolved_attn_impl": "sdpa_flex_sliding",
+      "seq": 2048,
+      "status": "FAIL_EXCEPTION",
+      "error_type": "RuntimeError",
+      "error_msg": "mha_bwd, /tmp/flash-attention-fa3/hopper/flash_api_stable.cpp:1441, Deterministic backward not supported for hdim 256."
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_0_seq512",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "0",
+      "resolved_attn_impl": "sdpa",
+      "seq": 512,
+      "status": "PASS"
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_0_seq1024",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "0",
+      "resolved_attn_impl": "sdpa",
+      "seq": 1024,
+      "status": "PASS"
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_0_seq1025",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "0",
+      "resolved_attn_impl": "sdpa",
+      "seq": 1025,
+      "status": "PASS"
+    },
+    {
+      "case": "supported_model_FA_DET_1_HALO_FLEX_0_seq2048",
+      "invocation_type": "supported_model_call",
+      "FLASH_ATTENTION_DETERMINISTIC": "1",
+      "HALO_FLEX_SLIDING": "0",
+      "resolved_attn_impl": "sdpa",
+      "seq": 2048,
+      "status": "PASS"
+    },
+    {
+      "case": "halo_full_determinism_planner_inspection",
+      "invocation_type": "supported_halo_config",
+      "status": "INSPECTED",
+      "mentions_full_determinism": true
+    }
+  ],
+  "direct_synthetic_maskless_g2_cases": [
+    {
+      "case": "direct_synthetic_maskNone_window1024_seq1023",
+      "invocation_type": "direct_synthetic_call",
+      "seq": 1023,
+      "sliding_window": 1024,
+      "fwd_vs_true_sliding_window": {
+        "max_abs": 0.00048828125,
+        "norm_l2": 2.5753348726093984e-05,
+        "cosine": 0.9999999996683826,
+        "nonfinite": 0
+      },
+      "dq_vs_true_sliding_window": {
+        "max_abs": 3.814697265625e-06,
+        "norm_l2": 0.00010629337598475091,
+        "cosine": 0.9999999943508869,
+        "nonfinite": 0
+      },
+      "fwd_vs_full_causal": {
+        "max_abs": 0.00048828125,
+        "norm_l2": 2.5753348726093984e-05,
+        "cosine": 0.9999999996683826,
+        "nonfinite": 0
+      },
+      "dq_vs_full_causal": {
+        "max_abs": 3.814697265625e-06,
+        "norm_l2": 0.00010637367571691541,
+        "cosine": 0.9999999943423481,
+        "nonfinite": 0
+      },
+      "matches_true_sliding_window": true,
+      "matches_full_causal_ignoring_window": true,
+      "status": "PASS"
+    },
+    {
+      "case": "direct_synthetic_maskNone_window1024_seq1024",
+      "invocation_type": "direct_synthetic_call",
+      "seq": 1024,
+      "sliding_window": 1024,
+      "fwd_vs_true_sliding_window": {
+        "max_abs": 0.000244140625,
+        "norm_l2": 2.5250625612884916e-05,
+        "cosine": 0.9999999996812047,
+        "nonfinite": 0
+      },
+      "dq_vs_true_sliding_window": {
+        "max_abs": 7.62939453125e-06,
+        "norm_l2": 0.00011523907925955604,
+        "cosine": 0.9999999933600088,
+        "nonfinite": 0
+      },
+      "fwd_vs_full_causal": {
+        "max_abs": 0.000244140625,
+        "norm_l2": 2.5250625612884916e-05,
+        "cosine": 0.9999999996812047,
+        "nonfinite": 0
+      },
+      "dq_vs_full_causal": {
+        "max_abs": 7.62939453125e-06,
+        "norm_l2": 0.00011523461326719266,
+        "cosine": 0.9999999933605233,
+        "nonfinite": 0
+      },
+      "matches_true_sliding_window": true,
+      "matches_full_causal_ignoring_window": true,
+      "status": "PASS"
+    },
+    {
+      "case": "direct_synthetic_maskNone_window1024_seq1025",
+      "invocation_type": "direct_synthetic_call",
+      "seq": 1025,
+      "sliding_window": 1024,
+      "fwd_vs_true_sliding_window": {
+        "max_abs": 0.0009765625,
+        "norm_l2": 0.0003602812843033541,
+        "cosine": 0.9999999350987006,
+        "nonfinite": 0
+      },
+      "dq_vs_true_sliding_window": {
+        "max_abs": 2.09808349609375e-05,
+        "norm_l2": 0.0005105464539771716,
+        "cosine": 0.9999998696711674,
+        "nonfinite": 0
+      },
+      "fwd_vs_full_causal": {
+        "max_abs": 0.000244140625,
+        "norm_l2": 2.7477749149446343e-05,
+        "cosine": 0.9999999996224882,
+        "nonfinite": 0
+      },
+      "dq_vs_full_causal": {
+        "max_abs": 3.814697265625e-06,
+        "norm_l2": 9.398857901730757e-05,
+        "cosine": 0.9999999955830735,
+        "nonfinite": 0
+      },
+      "matches_true_sliding_window": true,
+      "matches_full_causal_ignoring_window": true,
+      "status": "PASS"
+    },
+    {
+      "case": "direct_synthetic_maskNone_window1024_seq2048",
+      "invocation_type": "direct_synthetic_call",
+      "seq": 2048,
+      "sliding_window": 1024,
+      "fwd_vs_true_sliding_window": {
+        "max_abs": 0.021942138671875,
+        "norm_l2": 0.19232939483238412,
+        "cosine": 0.9813306119753262,
+        "nonfinite": 0
+      },
+      "dq_vs_true_sliding_window": {
+        "max_abs": 0.0003693103790283203,
+        "norm_l2": 0.2143801127724354,
+        "cosine": 0.9767503223940771,
+        "nonfinite": 0
+      },
+      "fwd_vs_full_causal": {
+        "max_abs": 0.0001220703125,
+        "norm_l2": 3.0504751792938322e-05,
+        "cosine": 0.9999999995347342,
+        "nonfinite": 0
+      },
+      "dq_vs_full_causal": {
+        "max_abs": 3.814697265625e-06,
+        "norm_l2": 0.0001204250818945164,
+        "cosine": 0.999999992748906,
+        "nonfinite": 0
+      },
+      "matches_true_sliding_window": false,
+      "matches_full_causal_ignoring_window": true,
+      "status": "MISMATCH_SYNTHETIC_ONLY"
+    }
+  ],
+  "summary": {
+    "supported_sw_all_pass": false,
+    "supported_sw_any_mask_none_above_window": false,
+    "supported_det256_default_flex_fails": [
+      "supported_model_FA_DET_1_HALO_FLEX_1_seq512",
+      "supported_model_FA_DET_1_HALO_FLEX_1_seq1024",
+      "supported_model_FA_DET_1_HALO_FLEX_1_seq1025",
+      "supported_model_FA_DET_1_HALO_FLEX_1_seq2048"
+    ],
+    "supported_det256_flex0_all_pass": true,
+    "synthetic_g2_mismatches": [
+      "direct_synthetic_maskNone_window1024_seq2048"
+    ]
+  }
+}
