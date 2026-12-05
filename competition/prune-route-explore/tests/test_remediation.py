@@ -429,11 +429,19 @@ def test_n5_submission_yaml_valid_schema_and_types() -> None:
     assert data["finetune"]["eval_data"].startswith("https://huggingface.co/datasets/")
     assert " " not in data["finetune"]["eval_data"]
 
-    # Verify revision pinning in run.command and finetune.eval_command
+    # Verify Dec 5 FAQ training/eval contract and exact revision pinning
     hero_sha = "481b43031a2a547ca6dc91d97e512b8d0210eb83"
-    assert f"--revision {hero_sha}" in data["run"]["command"]
-    assert f"--revision {hero_sha}" in data["finetune"]["eval_command"]
+    base_sha = "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+    assert data["run"]["command"] == data["finetune"]["command"]
+    assert "retrain_nemotron.sh" in data["run"]["command"]
+    assert data["run"]["minutes"] >= 100
+    assert "judge_eval_pruner.py" in data["finetune"]["eval_command"]
+    assert "--batch-size 16" in data["finetune"]["eval_command"]
+    assert "--data-seed 20261119" in data["finetune"]["eval_command"]
     assert data["extra"]["hf_model_sha"] == hero_sha
+    assert data["extra"]["base_model_sha"] == base_sha
+    assert hero_sha in (PACKAGE_ROOT / "scripts" / "judge_eval_pruner.py").read_text(encoding="utf-8")
+    assert base_sha in (PACKAGE_ROOT / "scripts" / "retrain_nemotron.sh").read_text(encoding="utf-8")
 
     # Verify all listed artifact paths exist in the repository.
     for art in data["artifacts"]:
