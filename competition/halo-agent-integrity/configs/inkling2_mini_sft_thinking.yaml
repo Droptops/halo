@@ -4,6 +4,7 @@
 # so Turn-1 and Turn-2 rows have bit-exact prompt parity with live evaluation and train both thinking + visible answer.
 
 model_name_or_path: thinkingmachines/Inkling-2-Mini
+model_revision: fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
 pad_token: "<|endoftext|>"
 moe_balancing: none
 
