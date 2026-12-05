@@ -6,8 +6,8 @@
 # (post-training) for your track, and section 6 if you list partner_tracks. Leave the other sections as they
 # are. Section 7 also says which submission is judged.
 #
-# You submit by pushing your final code, with this file filled in, to your public fork before the cutoff,
-# Dec 10, 11:59 PM CET. Pull requests are not submissions, and nothing replies when you push. The judges
+# You submit by pushing your final code, with this file filled in, to your public fork before the cutoff
+# (historical original cutoff: Dec 10, 11:59 PM CET; active deadline per Dec 5 FAQ: Dec 13, 2026, 11:59 PM Pacific / Dec 14, 08:59 CET). Pull requests are not submissions, and nothing replies when you push. The judges
 # rerun and measure your submission after the cutoff.
 #
 # Nothing checks this file before then. Keep to the fields below and to the type of each value: a key this

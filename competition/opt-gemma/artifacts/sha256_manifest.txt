@@ -1,4 +1,4 @@
-2fc4ba825dd44c789ab05a5cbddd31f183b0e0e7bffdac36217c5348bc90a9aa  competition/submission.yaml
+a757011063186b18566425db5a277b0f8d70cc859d7b52104da711d6774e8790  competition/submission.yaml
 8a4f5a54d39aa0e368a62032596914cb30eb80b5e72779f622c709fe43ca0aa3  competition/SUBMISSION.md
 cac828ebb38e81208457f0d5d0a66ca510c5aa5be1d6c86ce55504acb24f5278  competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-result.json
 d7f3b7049ed0460284ea546fce9c0e5243e9e27c15b55014162f5d37668b4def  competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-report.txt
