@@ -6,7 +6,7 @@
 - **Original audit pin:** `38e09a13751de75440cb4148c800b23c0823fad6`
 - **Executable diff since measured head (`git diff 79331d06..HEAD -- halo/`):** **Empty (0 files modified under `halo/`)** — preserving full validity of the verified 102.4-minute 2×H200 official benchmark (`1.17535×`, `verdict.pass: true`).
 - **Protected kit diff (`git diff 2edfc96f..HEAD -- scripts/benchmarks/reference/ competition/relaxed_repeats.py .github/`):** **Empty (0 files modified)**.
-- **Container image (digest-pinned):** `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (`sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5`, NVIDIA PyTorch `26.03`, PyTorch `2.11.0a0+a6c236b`, CUDA `13.2`, Triton `3.6.0`, Transformers `5.5.0.dev0`, Liger Kernel `0.8.4`, FA3 backward available).
+- **Container image (digest-pinned):** `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (`sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5`; captured runtime metadata: NVIDIA PyTorch `26.03`, Python `3.12.3`, PyTorch `2.11.0+cu130`, CUDA `13.0` [NCCL `2.31.2+cuda13.3` in container logs], Triton `3.6.0`, Transformers `5.24.1`, Liger Kernel pre-installed [package `__version__` not exposed, recorded as `"unknown"` in runtime metadata], FA3 backward available).
 - **Model & Dataset revisions (public no-token HTTP 200 verified at `2026-12-05T06:45:31Z`):**
   - `google/gemma-4-26B-A4B-it@4d7ae4984b7db7de8f8457170b3f1a419ee76d52` (Apache-2.0, `gated: false`, `private: false`)
   - `HuggingFaceH4/ultrachat_200k@8049631c405ae6576f93f445c6b8166f76f5505a` (MIT, `gated: false`, `private: false`)
@@ -33,13 +33,14 @@
 
 ## 2. G2 & G3 — CPU & GPU Kernel Differential Test Results (Stock Hopper Container)
 
-| Suite | Command | Exit Code | Result | Elapsed |
+| Suite | Log (`remediation_raw_logs.tar.gz`) | Exit Code | Result | Duration (Pytest / Runner Wall) |
 |---|---|---:|---|---:|
-| Existing CPU suites (8 test files) | `pytest -v tests/cpu/...` | `0` | **332 passed, 7 skipped** (uncached remote-code Laguna/Bailing) | `70.1 s` |
-| Existing GPU Liger family suite | `python tests/gpu/kernels/test_liger_family_kernels.py` | `0` | **PASS** | `66.7 s` |
-| Existing GPU Flex sliding suite | `python tests/gpu/kernels/test_sdpa_flex_sliding.py` | `0` | **PASS** | `83.5 s` |
-| Core + new remediation CPU suite (`test_opt_gemma_remediation_cpu.py`) | `pytest -v ...` | `0` | **140 passed, 0 failed** (24 new CPU tests) | `73.5 s` |
-| New remediation GPU kernel differential suite (`test_opt_gemma_remediation_gpu.py`) | `python tests/gpu/kernels/test_opt_gemma_remediation_gpu.py` | `0` | **6/6 checks PASS** | `90.7 s` |
+| Run 1 broad CPU suites (9 test files: 8 existing + initial draft of `test_opt_gemma_remediation_cpu.py`) | `run1_existing_suites/phase1_cpu_pytest.log` | `1` | **332 passed, 1 failed, 7 skipped**, 159 subtests passed (`340` collected: 8 existing suites = **309 passed, 7 skipped** for uncached remote-code Laguna/Bailing, **0 failed**; 1 assertion failure in initial draft of `test_opt_gemma_remediation_cpu.py::test_flce_accum_dtype_chunk_and_budget_boundaries[17ch_small]`, fixed in Run 2) | `296.07 s` / `298.98 s` |
+| Run 1 existing GPU Liger family suite | `run1_existing_suites/phase2_test_liger_family_kernels.log` | `0` | **PASS** | `66.73 s` wall |
+| Run 1 existing GPU Flex sliding suite | `run1_existing_suites/phase2_test_sdpa_flex_sliding.log` | `0` | **PASS** | `83.47 s` wall |
+| Run 2 core + fixed remediation CPU suite (4 test files incl. `test_opt_gemma_remediation_cpu.py`) | `run2_paired_and_cold8k/phase1_cpu_pytest.log` | `0` | **140 passed, 0 failed** (all 24 new CPU tests pass) | `70.27 s` / `73.53 s` |
+| Run 2 initial remediation GPU kernel suite | `run2_paired_and_cold8k/phase2_test_opt_gemma_remediation_gpu.log` | `1` | **5/6 PASS, 1 FAIL** (`attention_edge_cases_and_k_eq_v` hit upstream FA3 `FLASH_ATTENTION_DETERMINISTIC=1` `head_dim=256` `RuntimeError`; see Section 5) | — |
+| Run 3 updated remediation GPU kernel differential suite (`test_opt_gemma_remediation_gpu.py`) | `run3_gpu_v3_and_ablations/gpu_suite_v3.log` | `0` | **6/6 checks PASS** (`hdim=128` deterministic bit-exact + `hdim=256` upstream restriction explicitly asserted) | `90.69 s` wall |
 
 Key kernel-level differential measurements (`remediation_gpu_kernel_audit.json`):
 - **G2 FLCE at production Gemma 4 shape (`V=262,144, H=2,816, softcap=30.0, bf16`):** Tested `S ∈ {1024 (1ch), 2048 (2ch), 4096 (4ch), 5119 (5ch), 5120 (5ch), 5121 (11ch), 8192 (16ch)}` vs chunked fp32 reference. Loss abs diff: `0.00e+00 .. 1.91e-06`. `dX` rel L2: `1.23e-05 .. 3.30e-03`. Production `bf16` `grad_weight` accumulation matches forced `fp32` accumulation across all 1–16 chunks (`S=8192` 16ch: `dW_vs_fp32 L2 = 6.21e-4, cos = 0.9999998` vs forced fp32 `1.07e-3, cos = 0.9999994`). All-masked labels return exact `0.0` loss and exact `0.0` `dX/dW` (0 NaNs). Multimodal fallback (`pixel_values`, etc.), `ignore_index`, uneven distributed normalization, logits-only eval, and router aux-loss refusal verified in CPU + GPU tests.
@@ -62,18 +63,32 @@ Identical weights (`rev: 4d7ae4984b7db7de8f8457170b3f1a419ee76d52`), identical s
 | `2048x1` | `base_2` / `head_1` / `head_2` vs `base_1` | `122,880` (61,440/rank) | **0 (`0.000000%`)** | **0 (`0.000000%`)** | **0 (`0.000000%`)** | **`0.00e+00`** |
 | `4096x1` | `base_2` / `head_1` / `head_2` vs `base_1` | `245,760` (122,880/rank) | **0 (`0.000000%`)** | **0 (`0.000000%`)** | **0 (`0.000000%`)** | **`0.00e+00`** |
 
-### 3.2 Step-1 Gradients, 1-Step & 25-Step Parameter / Optimizer-Moment Equivalence (Rank 0)
+### 3.2 Measured Step-1 & 25-Step Parameter, Update, and Optimizer-Moment Differences (Rank 0 & Rank 1)
 
-| Point | Run vs `base_1` | Step-1 Loss Δ | Step-1 Grad Norm | Step-1 Grad Global L2 (Cosine) | Step-1 Nonfinite | 25-Step Loss Mean Δ (`steps 2..25`) | 25-Step Param L2 | 25-Step `upd_vs_w0` L2 (Cosine) | 25-Step `exp_avg` L2 | 25-Step `exp_avg_sq` L2 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `2048x1` | **`base_2` (stock baseline)** | `0.00e+00` | `355.75` | `3.23e-06` (`1.000000`) | `0` | **`0.017230`** | **`4.214e-04`** | **`0.8474` (`0.6368`)** | **`1.006`** | **`0.4332`** |
-| `2048x1` | `head_1` | `3.76e-04` | `366.40` | `5.26e-02` (`0.999083`) | `0` | `0.001277` | `3.942e-04` | `0.7927` (`0.6832`) | `0.892` | `0.3776` |
-| `2048x1` | `head_2` | `3.76e-04` | `366.58` | `5.38e-02` (`0.999033`) | `0` | `0.005067` | `4.050e-04` | `0.8144` (`0.6648`) | `0.902` | `0.3152` |
-| `4096x1` | **`base_2` (stock baseline)** | `0.00e+00` | `2888.46` | `5.79e-06` (`1.000000`) | `0` | **`0.016410`** | **`4.169e-04`** | **`0.8464` (`0.6402`)** | **`1.192`** | **`0.5602`** |
-| `4096x1` | `head_1` | `3.74e-04` | `2862.55` | `2.38e-02` (`0.999751`) | `0` | `0.006917` | `4.340e-04` | `0.8812` (`0.6071`) | `1.185` | `0.3416` |
-| `4096x1` | `head_2` | `3.74e-04` | `2952.42` | `3.01e-02` (`0.999807`) | `0` | `0.002758` | `4.257e-04` | `0.8643` (`0.6276`) | `1.252` | `0.4194` |
+*Strict JSON note:* In `remediation_paired_equivalence_audit.json`, all `78` occurrences of `by_category.other.agg_cosine` are serialized as JSON `null` (`allow_nan=False`, strict RFC 8259 JSON). Category `other` contains the 3 unused vision-projector parameters (e.g. `model.embed_vision.embedding_projection.weight`), which receive exact zero gradients during text-only SFT (`agg_norm_l2 = 0.0`, `max_abs = 0.0` for `param_updates_vs_w0`, `exp_avg`, and `exp_avg_sq` on both reference and candidate runs), making cosine similarity `0 / (0 * 0)` mathematically undefined.
 
-**Key finding:** Even on stock `base_2 vs base_1`, tiny step-1 expert-gradient nondeterminism (`2.8–3.2e-5` from DeepEP/grouped GEMMs) is amplified across thin MoE router margins over steps 2..25 into `param_l2 ≈ 4.2e-4`, `upd_vs_w0 L2 ≈ 0.85`, `exp_avg L2 ≈ 1.0–1.2`, and `loss_mean Δ ≈ 0.016–0.017`. Both `head_1` and `head_2` sit squarely inside that stock-vs-stock variability envelope on every 25-step parameter, update, optimizer-moment, and loss metric.
+| Point | Run vs `base_1` (Rank) | Step-1 Loss Δ | Step-1 Grad Global L2 (Cosine) | Step-1 `upd_vs_w0` L2 (Cosine) | 25-Step Loss Mean Δ (`steps 2..25`) [Max Step Δ] | 25-Step Param L2 | 25-Step `upd_vs_w0` L2 (Cosine) | 25-Step `exp_avg` L2 (Cosine) | 25-Step `exp_avg_sq` L2 (Cosine) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `2048x1` | **`base_2` (R0)** | `0.00e+00` | `3.23e-06` (`1.000000`) | `2.08e-04` (`1.000000`) | `0.017230` [`0.097855`] | `4.214e-04` | `0.8474` (`0.6368`) | `1.0056` (`0.4530`) | `0.4332` (`0.9137`) |
+| `2048x1` | **`base_2` (R1)** | `0.00e+00` | `3.28e-06` (`1.000000`) | `9.89e-05` (`1.000000`) | `0.017230` [`0.097855`] | `4.132e-04` | `0.8606` (`0.6289`) | `1.1357` (`0.3405`) | `1.4987` (`0.7066`) |
+| `2048x1` | `head_1` (R0 / R1) | `3.76e-04` | `5.26e-02` (`0.999083`) / `5.38e-02` (`0.999037`) | `0.1229` (`0.9924`) / `0.1239` (`0.9923`) | `0.001277` [`0.033738`] | `3.942e-04` / `3.859e-04` | `0.7927` (`0.6832`) / `0.8038` (`0.6746`) | `0.8917` (`0.6080`) / `0.9621` (`0.5492`) | `0.3776` (`0.9265`) / `0.3490` (`0.9435`) |
+| `2048x1` | `head_2` (R0 / R1) | `3.76e-04` | `5.38e-02` (`0.999033`) / `5.57e-02` (`0.998964`) | `0.1232` (`0.9924`) / `0.1242` (`0.9923`) | `0.005067` [`0.048773`] | `4.050e-04` / `3.959e-04` | `0.8144` (`0.6648`) / `0.8246` (`0.6558`) | `0.9020` (`0.6101`) / `1.0801` (`0.4808`) | `0.3152` (`0.9493`) / `0.7906` (`0.8572`) |
+| `4096x1` | **`base_2` (R0)** | `0.00e+00` | `5.79e-06` (`1.000000`) | `9.60e-05` (`1.000000`) | `0.016410` [`0.030259`] | `4.169e-04` | `0.8464` (`0.6402`) | `1.1923` (`0.3604`) | `0.5602` (`0.9125`) |
+| `4096x1` | **`base_2` (R1)** | `0.00e+00` | `4.38e-06` (`1.000000`) | `1.29e-04` (`1.000000`) | `0.016410` [`0.030259`] | `4.078e-04` | `0.8584` (`0.6313`) | `1.1792` (`0.3401`) | `0.3731` (`0.9311`) |
+| `4096x1` | `head_1` (R0 / R1) | `3.74e-04` | `2.38e-02` (`0.999751`) / `2.26e-02` (`0.999788`) | `0.1042` (`0.9946`) / `0.1044` (`0.9946`) | `0.006917` [`0.023819`] | **`4.340e-04`** / **`4.223e-04`** | **`0.8812`** (`0.6071`) / **`0.8890`** (`0.5997`) | `1.1845` (**`0.3281`**) / `1.1786` (**`0.3237`**) | `0.3416` (`0.9518`) / **`0.5028`** (`0.8647`) |
+| `4096x1` | `head_2` (R0 / R1) | `3.74e-04` | `3.01e-02` (`0.999807`) / `2.85e-02` (`0.999831`) | `0.1064` (`0.9943`) / `0.1060` (`0.9944`) | `0.002758` [**`0.086666`**] | **`4.257e-04`** / **`4.147e-04`** | **`0.8643`** (`0.6276`) / **`0.8729`** (`0.6191`) | **`1.2520`** (`0.3025`) / **`1.1933`** (`0.2716`) | `0.4194` (`0.9178`) / `0.3727` (`0.9281`) |
+
+*All runs had `0` nonfinite gradients/parameters/moments; step-1 grad norms were `355.75` (`base_2`) vs `366.40`/`366.58` (`head_1`/`head_2`) at `2048x1` and `2888.46` (`base_2`) vs `2862.55`/`2952.42` (`head_1`/`head_2`) at `4096x1`.*
+
+**Measured numerical interpretation (no blanket equivalence claim):**
+- **Step 1:** Because `head` replaces four backward kernels with alternate BF16 implementations (FLCE, FA3 sliding bwd, tiled global bwd, Triton RMSNorm bwd), step-1 gradients (`global L2 = 2.26–5.57e-2`, `cos = 0.9990–0.9998`) and step-1 updates (`upd_vs_w0 L2 = 0.104–0.124`, `cos = 0.9923–0.9946`) differ measurably more from `base_1` than a stock repeat (`base_2 vs base_1`: `grad L2 = 3.23–5.79e-6`, `upd_vs_w0 L2 = 9.6e-5–2.08e-4`).
+- **25-step trajectory at `2048x1`:** Even stock `base_2 vs base_1` amplifies tiny step-1 DeepEP/grouped-GEMM nondeterminism across thin MoE router margins over steps 2..25 into `param L2 = 4.13–4.21e-4`, `upd_vs_w0 L2 = 0.847–0.861`, `exp_avg L2 = 1.006–1.136`, `exp_avg_sq L2 = 0.433–1.499`, and `loss_mean Δ = 0.0172`. On `2048x1`, both `head_1` and `head_2` measured smaller or equal deviations than `base_2 vs base_1` across all reported 25-step metrics on both ranks.
+- **25-step trajectory at `4096x1`:** While `loss_mean Δ (steps 2..25)` was smaller for `head_1`/`head_2` (`0.0069`/`0.0028`) than `base_2` (`0.0164`), **several 4K parameter, update, optimizer-moment, and max-step-loss deviations exceeded the observed single-pair `base_2 vs base_1` comparison while remaining comparable in magnitude**:
+  - `param L2` exceeded `base_2` by `+1.7%` to `+4.1%` across both heads and both ranks (`4.257–4.340e-4` vs `4.169e-4` on R0; `4.147–4.223e-4` vs `4.078e-4` on R1).
+  - `upd_vs_w0 L2` exceeded `base_2` by `+1.7%` to `+4.1%` with lower cosine (`0.8643–0.8812`, `cos 0.607–0.628` vs `0.8464`, `cos 0.640` on R0; `0.8729–0.8890`, `cos 0.600–0.619` vs `0.8584`, `cos 0.631` on R1).
+  - `exp_avg`: `head_2` exceeded `base_2` L2 by `+5.0%` on R0 (`1.2520` vs `1.1923`) and `+1.2%` on R1 (`1.1933` vs `1.1792`), and both `head_1` and `head_2` had lower `exp_avg` cosine than `base_2` (`0.272–0.328` vs `0.340–0.360`).
+  - `exp_avg_sq`: `head_1` R1 exceeded `base_2` L2 by `+34.8%` (`0.5028`, `cos 0.865` vs `0.3731`, `cos 0.931`), whereas R0 (`0.342–0.419` vs `0.560`) and `head_2` R1 (`0.3727` vs `0.3731`) were lower.
+  - `max_step_loss Δ`: `head_2` reached `0.0867` vs `base_2` `0.0303` (comparable to `2048x1` `base_2`'s `0.0979`).
 
 ### 3.3 Step-1 Causal Layer-by-Layer Ablation (`2048x1`, 10-Launch Isolation Matrix)
 

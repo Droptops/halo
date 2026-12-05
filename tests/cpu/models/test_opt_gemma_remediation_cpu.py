@@ -5,6 +5,8 @@ mask eligibility & shape guards, RoPE/RMSNorm fallbacks, and AdamWBF16 capabilit
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 import types
 import weakref
 
@@ -452,6 +454,51 @@ def test_adamw_bf16_capability_guard_and_cpu_multistep_none_grad_wd_parity(monke
     assert torch.equal(p_none.detach(), p_none_init)
     assert opt.state[p_none]["step"] == 5
     assert torch.isfinite(p_decay).all() and torch.isfinite(p_nodecay).all()
+
+
+@pytest.mark.cpu
+def test_opt_gemma_artifacts_strict_json_and_null_undefined_cosines():
+    """All opt-gemma JSON artifacts must parse strictly (no NaN/Infinity), round-trip with allow_nan=False,
+    and serialize undefined zero-norm cosine metrics as JSON null with explicit metadata documentation."""
+    repo_root = Path(__file__).resolve().parents[3]
+    artifacts_dir = repo_root / "competition" / "opt-gemma" / "artifacts"
+    json_files = sorted(artifacts_dir.glob("*.json"))
+    assert len(json_files) >= 3
+
+    def _reject_non_strict(constant: str):
+        raise ValueError(f"Non-strict JSON constant disallowed: {constant}")
+
+    for jf in json_files:
+        parsed = json.loads(jf.read_text(encoding="utf-8"), parse_constant=_reject_non_strict)
+        # Must re-serialize cleanly under strict allow_nan=False.
+        dumped = json.dumps(parsed, allow_nan=False)
+        assert dumped
+
+    paired = json.loads(
+        (artifacts_dir / "remediation_paired_equivalence_audit.json").read_text(encoding="utf-8"),
+        parse_constant=_reject_non_strict,
+    )
+    meta = paired["audit_metadata"]["undefined_cosine_metrics"]
+    assert meta["serialized_as"] is None
+    assert meta["affected_field"] == "by_category.other.agg_cosine"
+
+    null_cosines = []
+
+    def _walk(obj, path="$"):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k == "agg_cosine" and v is None:
+                    assert path.endswith(".by_category.other"), f"Unexpected null agg_cosine at {path}"
+                    assert obj.get("agg_norm_l2") == 0.0 and obj.get("max_abs") == 0.0
+                    null_cosines.append(path)
+                else:
+                    _walk(v, f"{path}.{k}")
+        elif isinstance(obj, list):
+            for i, v in enumerate(obj):
+                _walk(v, f"{path}[{i}]")
+
+    _walk(paired)
+    assert len(null_cosines) == meta["count"] == 78
 
 
 if __name__ == "__main__":

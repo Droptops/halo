@@ -52,6 +52,12 @@
       "run1_existing_cpu_and_gpu_suites": "ap-R6BZ1XYJmrehyHCdBnJs7z",
       "run2_new_cpu_paired_2k_4k_and_cold_8k": "ap-IEkptVdpG3bnd6MYanLBRL",
       "run3_gpu_kernel_suite_v3_and_10launch_ablation": "ap-UbnOj7XkEJiDZcKMCZEWO2"
+    },
+    "undefined_cosine_metrics": {
+      "serialized_as": null,
+      "count": 78,
+      "affected_field": "by_category.other.agg_cosine",
+      "reason": "During text-only SFT, the 3 vision-projector parameters in category 'other' (e.g., model.embed_vision.embedding_projection.weight) receive exact zero gradients, so param_updates_vs_w0, exp_avg, and exp_avg_sq are identically zero on both reference and candidate runs (agg_norm_l2 == 0.0, max_abs == 0.0). Cosine similarity 0/(0*0) is mathematically undefined and is serialized as JSON null under allow_nan=False."
     }
   },
   "g1_official_artifact_verification": {
@@ -75,24 +81,55 @@
     "run1_existing_cpu_tests": {
       "returncode": 1,
       "elapsed_s": 298.98,
-      "summary": "332 passed, 7 skipped (uncached trust_remote_code models Laguna/Bailing)"
+      "pytest_duration_s": 296.07,
+      "test_files": 9,
+      "collected": 340,
+      "passed": 332,
+      "failed": 1,
+      "skipped": 7,
+      "subtests_passed": 159,
+      "log_file": "run1_existing_suites/phase1_cpu_pytest.log",
+      "summary": "1 failed, 332 passed, 7 skipped, 159 subtests passed in 296.07s (298.98s runner wall) across 9 files (8 existing suites: 309 passed, 7 skipped for uncached remote-code Laguna/Bailing, 0 failed; initial draft of tests/cpu/models/test_opt_gemma_remediation_cpu.py: 23 passed, 1 failed on test_flce_accum_dtype_chunk_and_budget_boundaries[17ch_small] test assertion, fixed and re-verified 140/140 PASS in run2)"
     },
     "run1_test_liger_family_kernels": {
       "returncode": 0,
-      "elapsed_s": 66.73
+      "elapsed_s": 66.73,
+      "log_file": "run1_existing_suites/phase2_test_liger_family_kernels.log"
     },
     "run1_test_sdpa_flex_sliding": {
       "returncode": 0,
-      "elapsed_s": 83.47
+      "elapsed_s": 83.47,
+      "log_file": "run1_existing_suites/phase2_test_sdpa_flex_sliding.log"
     },
     "run2_core_plus_new_remediation_cpu_tests": {
       "returncode": 0,
       "elapsed_s": 73.53,
-      "summary": "140 passed, 0 failed (includes 24 new tests in test_opt_gemma_remediation_cpu.py)"
+      "pytest_duration_s": 70.27,
+      "test_files": 4,
+      "collected": 140,
+      "passed": 140,
+      "failed": 0,
+      "skipped": 0,
+      "log_file": "run2_paired_and_cold8k/phase1_cpu_pytest.log",
+      "summary": "140 passed, 0 failed in 70.27s (73.53s runner wall) across 4 files (test_liger_gemma4_flce.py, test_flex_sliding_fast_paths.py, test_adamw_bf16_fused_launch.py, and fixed 24-test test_opt_gemma_remediation_cpu.py)"
+    },
+    "run2_initial_remediation_gpu_kernel_suite": {
+      "returncode": 1,
+      "log_file": "run2_paired_and_cold8k/phase2_test_opt_gemma_remediation_gpu.log",
+      "checks": {
+        "flce_gpu_precision_and_chunks": true,
+        "exact_flex_fwd_flash_bwd_sliding_1024": true,
+        "attention_edge_cases_and_k_eq_v": false,
+        "fused_rope_gpu_audit": true,
+        "fused_rms_norm_gpu_audit": true,
+        "adamw_bf16_sm90_multitensor_bit_exact": true
+      },
+      "summary": "5/6 PASS, 1 FAIL: attention_edge_cases_and_k_eq_v hit upstream FA3 FLASH_ATTENTION_DETERMINISTIC=1 hdim=256 RuntimeError (flash_api_stable.cpp:1441); test updated in run3 to verify hdim=128 deterministic bit-exactness and explicitly assert/document the upstream hdim=256 restriction"
     },
     "run3_new_remediation_gpu_kernel_suite": {
       "returncode": 0,
       "elapsed_s": 90.69,
+      "log_file": "run3_gpu_v3_and_ablations/gpu_suite_v3.log",
       "checks": {
         "flce_gpu_precision_and_chunks": true,
         "exact_flex_fwd_flash_bwd_sliding_1024": true,
@@ -413,7 +450,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -505,7 +542,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -597,7 +634,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -784,7 +821,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -876,7 +913,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -968,7 +1005,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -1249,7 +1286,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -1341,7 +1378,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -1433,7 +1470,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -1620,7 +1657,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -1712,7 +1749,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -1804,7 +1841,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2128,7 +2165,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2220,7 +2257,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2312,7 +2349,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2499,7 +2536,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2591,7 +2628,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2683,7 +2720,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -2964,7 +3001,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3056,7 +3093,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3148,7 +3185,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3335,7 +3372,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3427,7 +3464,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3519,7 +3556,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3843,7 +3880,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -3935,7 +3972,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4027,7 +4064,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4214,7 +4251,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4306,7 +4343,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4398,7 +4435,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4679,7 +4716,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4771,7 +4808,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -4863,7 +4900,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -5050,7 +5087,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -5142,7 +5179,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -5234,7 +5271,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -5534,7 +5571,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -5626,7 +5663,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -5718,7 +5755,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6000,7 +6037,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6092,7 +6129,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6184,7 +6221,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6568,7 +6605,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6660,7 +6697,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6752,7 +6789,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -6939,7 +6976,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7031,7 +7068,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7123,7 +7160,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7404,7 +7441,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7496,7 +7533,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7588,7 +7625,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7775,7 +7812,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7867,7 +7904,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -7959,7 +7996,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -8283,7 +8320,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -8375,7 +8412,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -8467,7 +8504,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -8654,7 +8691,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -8746,7 +8783,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -8838,7 +8875,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9119,7 +9156,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9211,7 +9248,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9303,7 +9340,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9490,7 +9527,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9582,7 +9619,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9674,7 +9711,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -9998,7 +10035,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10090,7 +10127,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10182,7 +10219,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10369,7 +10406,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10461,7 +10498,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10553,7 +10590,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10834,7 +10871,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -10926,7 +10963,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -11018,7 +11055,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -11205,7 +11242,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -11297,7 +11334,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",
@@ -11389,7 +11426,7 @@
                   "other": {
                     "count": 3,
                     "agg_norm_l2": 0.0,
-                    "agg_cosine": NaN,
+                    "agg_cosine": null,
                     "min_tensor_cosine": 1.0,
                     "worst_tensor_l2": 0.0,
                     "worst_tensor_name": "model.embed_vision.embedding_projection.weight",

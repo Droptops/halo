@@ -44,9 +44,10 @@ description: >-
   throughput across the 5 jointly fitting physical points (5/5 outside noise, up to +38.0% at 1024x5,
   -14.4 GiB full-stack allocated peak at 4096x1), passes all 7/7 kit checks on every repeat, and unlocks
   seq 8k batch 1 (7,526.1 tok/s/GPU, 134.9 GiB allocated / 137.4 GiB reserved, 5/5 fit) where base
-  Halo 1.3.0 OOMs 5/5 times. Independent paired 2x H200 audit at 2048x1 and 4096x1 confirmed 0/122,880
-  and 0/245,760 step-1 router flips (max logit diff 0.00e+00) and 25-step parameter/optimizer-moment/loss
-  deltas within stock base-vs-base repeat variability.
+  Halo 1.3.0 OOMs 5/5 times. Independent paired 2x H200 audit at 2048x1 and 4096x1 measured 0/122,880
+  and 0/245,760 step-1 router flips (max logit diff 0.00e+00), step-1 grad cosine 0.9990-0.9998, 25-step
+  2048x1 deviations at or below stock base_2 vs base_1, and 25-step 4096x1 deviations comparable in
+  magnitude (with some param/update/moment metrics exceeding the single observed stock-vs-stock pair).
 base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 
 # ------------------------------------------------------------------------------------------------------------
@@ -179,19 +180,30 @@ notes: >-
   134.9 GiB allocated / 137.44 GiB reserved, 5/5 fit vs base 5/5 OOM; 2 both-OOM at 16k/32k) across
   97 launches and 6,145.9 s (~102.4 min). result.points follows compare.py report's exact convention
   (jointly-fitting logical points only; OOM points in conditions). run.command (--point 4096x1) is a
-  single-point spot check (~4 min cold / 60.8 s warm), distinct from the full ~102.4 min sweep. Independent
-  2x H200 remediation audit verified 140/140 CPU tests, 6/6 GPU kernel differential checks, 0/122,880 (2k)
-  and 0/245,760 (4k) step-1 router flips, 10-launch step-1 causal layer ablations, 25-step parameter/moment
-  equivalence within stock base-vs-base variability, and cold 8k reserved memory + base OOM classification.
+  single-point spot check (~4 min cold / 60.8 s warm), distinct from the full ~102.4 min sweep. Captured
+  container versions: NVIDIA PyTorch 26.03, PyTorch 2.11.0+cu130, CUDA 13.0 (NCCL 2.31.2+cuda13.3), Triton
+  3.6.0, Transformers 5.24.1, pre-installed Liger Kernel (package __version__ not exposed / recorded as
+  "unknown"). Independent 2x H200 remediation audit verified 309/309 non-skipped existing CPU tests across
+  8 files (Run 1 exited 1 at 296.07 s pytest / 298.98 s wall on 1 draft assertion in
+  test_opt_gemma_remediation_cpu.py; fixed and re-verified 140/140 PASS RC=0 at 70.27 s pytest / 73.53 s
+  wall in Run 2), 6/6 GPU kernel differential checks in Run 3 (after Run 2 hit upstream FA3 hdim=256
+  deterministic restriction), 0/122,880 (2k) and 0/245,760 (4k) step-1 router flips, 10-launch step-1
+  causal layer ablations, measured 25-step parameter/update/optimizer-moment differences (2048x1 at or
+  below base_2 vs base_1; 4096x1 comparable in magnitude with some param/update/moment deltas exceeding
+  base_2 vs base_1), strict RFC 8259 JSON artifacts (78 zero-norm vision-projector other.agg_cosine values
+  serialized as null under allow_nan=False), and cold 8k reserved memory + base OOM classification.
 limitations: >-
   Without gradient checkpointing on 2x H200 (139.81 GiB/GPU), seq 16k and seq 32k still OOM on both base
   and head (gradient_checkpointing is fixed off by the reference row). At seq 8k batch 1, head fits cleanly
   across all tested repeats (0 OOMs) but runs near the physical VRAM ceiling (134.8-134.9 GiB allocated,
   137.44 GiB reserved, 2.37 GiB reserved headroom, 84-86 allocator retries and 6-7 pre-FLCE empty_cache calls
   per 25-step run). Exact-forward parity is scoped to tested paths; end-to-end training is not bit-exact
-  because FLCE, FA3 sliding backward, tiled global backward, and Triton RMSNorm backward introduce normal
-  BF16 rounding differences (1e-5 to 4e-3 per layer), though 25-step updates sit within stock base-vs-base
-  repeat variability. Manually enabling FLASH_ATTENTION_DETERMINISTIC=1 on Hopper at head_dim=256 hits
+  because FLCE, FA3 sliding backward, tiled global backward, and Triton RMSNorm backward introduce
+  1e-5 to 4e-3 per-layer BF16 rounding differences (step-1 grad L2 2.26-5.57e-2, cos 0.9990-0.9998); over
+  25 steps, 2048x1 deviations are at or below stock base_2 vs base_1, whereas at 4096x1 several param
+  (+1.7%..+4.1%), update (+1.7%..+4.1% L2), exp_avg (+1.2%..+5.0% L2 on head_2), exp_avg_sq (+34.8% on
+  head_1 Rank 1), and max-step-loss (0.0867 vs 0.0303) deviations exceed the observed stock-vs-stock
+  comparison while remaining comparable in magnitude. Manually enabling FLASH_ATTENTION_DETERMINISTIC=1 on Hopper at head_dim=256 hits
   upstream FA3's hdim-256 deterministic backward restriction (flash_api_stable.cpp:1441; Halo's
   full_determinism=true already rejects sdpa_flex_sliding, and HALO_FLEX_SLIDING=0 disables FA3 sliding bwd;
   head_dim=128 deterministic=1 passes bit-exact). _ExactFlexFwdFlashBwd targets Hopper SM90; non-Hopper

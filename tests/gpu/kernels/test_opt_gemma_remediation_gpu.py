@@ -71,8 +71,9 @@ def _tensor_metrics(actual: torch.Tensor, ref: torch.Tensor, label: str) -> dict
     p99_abs = torch.quantile(flat_diff, 0.99).item() if flat_diff.numel() else 0.0
     r_norm = r.norm().item()
     a_norm = a.norm().item()
-    norm_l2 = (a - r).norm().item() / r_norm if r_norm > 0 else (0.0 if a_norm == 0 else math.inf)
-    cosine = cos_sim(actual, ref, label=label) if (r_norm > 0 and a_norm > 0 and nonfinite == 0) else math.nan
+    # Undefined (0/0 or nonzero/0) when reference/actual norm is zero; serialize as JSON null under allow_nan=False.
+    norm_l2 = (a - r).norm().item() / r_norm if r_norm > 0 else (0.0 if a_norm == 0 else None)
+    cosine = cos_sim(actual, ref, label=label) if (r_norm > 0 and a_norm > 0 and nonfinite == 0) else None
     return {
         "max_abs": max_abs,
         "max_rel_peak": max_rel_peak,
@@ -999,7 +1000,7 @@ def run(ctx) -> dict:
     out_path = os.environ.get("OPT_GEMMA_GPU_AUDIT_JSON")
     if out_path:
         with open(out_path, "w", encoding="utf-8") as f:
-            json.dump({"checks": checks, "report": report}, f, indent=2)
+            json.dump({"checks": checks, "report": report}, f, indent=2, allow_nan=False)
         log(f"Wrote structured GPU kernel audit report to {out_path}")
 
     return {"checks": checks}
