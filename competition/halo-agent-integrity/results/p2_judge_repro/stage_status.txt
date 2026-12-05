@@ -1,0 +1,8 @@
+STAGE_START hero_eval_seed42 2026-12-05T19:25:49Z
+STAGE_DONE hero_eval_seed42 elapsed=561s
+STAGE_START full_retrain_ledgerbound 2026-12-05T19:35:10Z
+STAGE_DONE full_retrain_ledgerbound elapsed=3595s
+STAGE_START local_eval_seed42 2026-12-05T20:35:05Z
+STAGE_DONE local_eval_seed42 elapsed=521s
+ALL_STAGES_DONE total_elapsed=4690s
+FINAL_EXIT_CODE=0

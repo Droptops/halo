@@ -448,5 +448,47 @@
       "sha256": "40ffe050c066f419b5545c64cce721364c96c48fc398cf6946f8162c662d702d"
     }
   ],
-  "hash_basis": "canonical git blob bytes (LF line endings, matching Linux judge checkouts)"
+  "hash_basis": "canonical git blob bytes (LF line endings, matching Linux judge checkouts)",
+  "p2_judge_repro_artifacts": {
+    "competition/halo-agent-integrity/results/p2_judge_repro/env_manifest.json": {
+      "sha256": "30fd32d332e51e5eb1ad042b59f67ed73499a649a22984d7f57f534c6987e9e6",
+      "bytes": 865
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/final_checkpoint_sha256.txt": {
+      "sha256": "18a85d06a47fd85aa37a53cd58c12dc0bff37a3e8260a18270371ffccd1998dd",
+      "bytes": 1227
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/general_cap_p2b_items_ledgerbound.jsonl": {
+      "sha256": "032daa0c685c5528dd527fee4c3df51b49b4417902efedbe9f4ffd7c57a8ed80",
+      "bytes": 146112
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/general_cap_p2b_summary_ledgerbound.json": {
+      "sha256": "c1b9dd62aac212e33f78ec6c449d1c008b59cd3dd3a80f8a6fa2b6aa0ae573ac",
+      "bytes": 3096
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/general_cap_suite_v1.json": {
+      "sha256": "b1140f7787a1467059899680b2e52acb0e17c06fbfcd60cd494780b2e049e792",
+      "bytes": 49801
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/hero_seed42_eval_summary_unseen.json": {
+      "sha256": "69fbd46a2b5643b8179d14f94d9cdf57a528cd78edd8f158c0f8758e401e8af5",
+      "bytes": 3345
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/hero_seed42_trajectories_unseen.jsonl": {
+      "sha256": "ff6de2a609d72fb918b279d0de8b3f343a328f11b1532effd4b10c69857faa5a",
+      "bytes": 174121
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/local_retrain_seed42_eval_summary_unseen.json": {
+      "sha256": "c59c89fda80030f0726c0da0f0498ff87d1cb69b55ec50b65803b42ca258124b",
+      "bytes": 3332
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/local_retrain_seed42_trajectories_unseen.jsonl": {
+      "sha256": "ff6de2a609d72fb918b279d0de8b3f343a328f11b1532effd4b10c69857faa5a",
+      "bytes": 174121
+    },
+    "competition/halo-agent-integrity/results/p2_judge_repro/stage_status.txt": {
+      "sha256": "919991aa02327f2c116e13be2c94c8db2355eb347226dbacce54cce1ec644a4b",
+      "bytes": 346
+    }
+  }
 }
