@@ -78,3 +78,4 @@ Built specifically for Halo on top: the 7-domain contrastive benchmark (`competi
 ## Acknowledgment
 
 - Rules read and accepted by: @Droptops, 2026-12-01
+- Independent review: ChatGPT (OpenAI GPT-6.2): independent technical review, paired statistical cross-checks, and final editorial polish; not original implementation or model training.
