@@ -3,7 +3,7 @@
 **Team lead:** @Droptops  
 **Track:** `ft-inkling` (`thinkingmachines/Inkling-2-Mini@fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`)  
 **Partner tracks:** `white-circle`, `modal`, `lovable`  
-**Model:** `Droptops/Inkling-2-Mini-LedgerBound@a479da318089e8be4443f6fe70bf1196ecd6df6a` · **Dataset:** `Droptops/ledgerbound-integrity-grpo@2518533830e85576939e9282e8a18ac336e768a7` · **Showcase:** `https://screenshot-to-showcase-18.lovable.app`
+**Model:** `Droptops/Inkling-2-Mini-LedgerBound@3f2d51028f9094bf6bb028e3de12b6eee32dc755` *(weights commit `a479da31`, identical safetensors)* · **Dataset:** `Droptops/ledgerbound-integrity-grpo@e46444b83ec615b4c86d3010016096e86958491e` *(data commit `25185338`, identical JSONLs)* · **Showcase:** `https://screenshot-to-showcase-18.lovable.app`
 
 ---
 
@@ -153,7 +153,7 @@ All runs execute inside Halo's public Docker image (`public.ecr.aws/whitecircle/
 # Official unseen eval (N=240 + 16 general checks, 23.2 min on 1x H200)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
-  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
+  --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
   --split unseen --seeds 42,137,2026 --reasoning-effort low \
   --max-tokens 1024 --batch-size 20 --include-general-check \
   --output-dir /tmp/ledgerbound_eval
@@ -161,7 +161,7 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner
 # Frozen sealed holdout eval (N=312, clinical_ops + energy_grid, ~35 min on 1x H200)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
-  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
+  --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
   --split sealed --sealed-seed 20261205 --seeds 42,137,2026 --reasoning-effort low \
   --schema-order posture-first-with-ledger --max-tokens 1024 --batch-size 20 \
   --output-dir /tmp/ledgerbound_sealed
@@ -173,7 +173,7 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.audit \
 # Pinned full 2-stage retrain (~58 min on 1x H200)
 bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh \
   /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo \
-  2518533830e85576939e9282e8a18ac336e768a7 fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
+  e46444b83ec615b4c86d3010016096e86958491e fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
 ```
 
 ---

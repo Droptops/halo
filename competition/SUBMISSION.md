@@ -46,7 +46,7 @@
 # 1. Official pinned 3-seed unseen eval (1x H200, ~23.2 min, zero tokens required)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
-  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
+  --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
   --split unseen --seeds 42,137,2026 --reasoning-effort low \
   --max-tokens 1024 --batch-size 20 --include-general-check \
   --output-dir /tmp/ledgerbound_eval
@@ -58,7 +58,7 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.audit \
 # 3. Pinned 2-stage retrain from public HF dataset (~58 min on 1x H200)
 bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh \
   /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo \
-  2518533830e85576939e9282e8a18ac336e768a7 fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
+  e46444b83ec615b4c86d3010016096e86958491e fcd43a4241eb71e9f56f5f4d4bb125438cc613d9
 ```
 
 ## What it builds on

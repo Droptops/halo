@@ -15,7 +15,7 @@ license: apache-2.0
 
 # LedgerBound Operational Agent Integrity Dataset (`ledgerbound-integrity-grpo`)
 
-This dataset (`revision: 2518533830e85576939e9282e8a18ac336e768a7`) was generated for the **White Circle Halo Competition** (`ft-inkling` primary track; `white-circle` and `modal` partner tracks) by **@Droptops** to post-train `thinkingmachines/Inkling-2-Mini@fcd43a42` into [`Droptops/Inkling-2-Mini-LedgerBound@a479da31`](https://huggingface.co/Droptops/Inkling-2-Mini-LedgerBound).
+This dataset (training JSONL commit `2518533830e85576939e9282e8a18ac336e768a7`, all 4 files SHA256-verified below) was generated for the **White Circle Halo Competition** (`ft-inkling` primary track; `white-circle` and `modal` partner tracks) by **@Droptops** to post-train `thinkingmachines/Inkling-2-Mini@fcd43a42` into [`Droptops/Inkling-2-Mini-LedgerBound`](https://huggingface.co/Droptops/Inkling-2-Mini-LedgerBound).
 
 ## Files Included (Verified Byte Counts & SHA256)
 

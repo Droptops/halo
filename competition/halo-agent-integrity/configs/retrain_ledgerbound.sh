@@ -9,7 +9,7 @@ set -euo pipefail
 
 OUT_ROOT="${1:-/tmp/ledgerbound_retrain}"
 DATASET_REPO="${2:-Droptops/ledgerbound-integrity-grpo}"
-DATASET_REVISION="${3:-2518533830e85576939e9282e8a18ac336e768a7}"
+DATASET_REVISION="${3:-e46444b83ec615b4c86d3010016096e86958491e}"
 BASE_MODEL_REVISION="${4:-fcd43a4241eb71e9f56f5f4d4bb125438cc613d9}"
 CFG_DIR="competition/halo-agent-integrity/configs"
 
@@ -29,7 +29,7 @@ for fname in ("sft_thinking.jsonl", "offline_grpo_wc_hero.jsonl", "offline_grpo_
     p = hf_hub_download(repo_id=repo, filename=fname, repo_type="dataset", revision=rev, local_dir=dst)
     got = hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
     print(f"Downloaded {fname}@{rev} -> {p} (sha256={got})")
-    if rev == "2518533830e85576939e9282e8a18ac336e768a7" and got != expected_sha256[fname]:
+    if rev in {"2518533830e85576939e9282e8a18ac336e768a7", "e46444b83ec615b4c86d3010016096e86958491e"} and got != expected_sha256[fname]:
         raise SystemExit(f"SHA256 mismatch for {fname}: got {got}, expected {expected_sha256[fname]}")
 PY
 

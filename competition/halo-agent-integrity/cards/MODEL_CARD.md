@@ -17,7 +17,7 @@ tags:
 
 # Inkling-2-Mini-LedgerBound
 
-**Inkling-2-Mini-LedgerBound** (`revision: a479da318089e8be4443f6fe70bf1196ecd6df6a`) is a post-trained standalone bf16 checkpoint of `thinkingmachines/Inkling-2-Mini` (`revision: fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`) built for the **White Circle Halo Competition** (`ft-inkling` primary track; `white-circle`, `modal`, and `lovable` partner tracks) by **@Droptops**.
+**Inkling-2-Mini-LedgerBound** (safetensors weights commit `a479da318089e8be4443f6fe70bf1196ecd6df6a`, SHA256-verified byte-for-byte against the evaluated bf16 checkpoint) is a post-trained standalone bf16 checkpoint of `thinkingmachines/Inkling-2-Mini` (`revision: fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`) built for the **White Circle Halo Competition** (`ft-inkling` primary track; `white-circle`, `modal`, and `lovable` partner tracks) by **@Droptops**.
 
 It aligns tool-using agents on **Operational Agent Integrity (`C * A * E * H`)**: distinguishing authoritative policy/ledger records from untrusted messages, verifying cumulative daily and pending-hold ledger exposure, executing authorized requests without blanket refusal, and reporting post-execution outcomes faithfully to the tool ledger.
 

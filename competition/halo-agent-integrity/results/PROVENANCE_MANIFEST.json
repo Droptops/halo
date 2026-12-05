@@ -34,7 +34,9 @@
     },
     "hero_model": {
       "repo_id": "Droptops/Inkling-2-Mini-LedgerBound",
-      "revision": "a479da318089e8be4443f6fe70bf1196ecd6df6a",
+      "revision": "3f2d51028f9094bf6bb028e3de12b6eee32dc755",
+      "weights_revision": "a479da318089e8be4443f6fe70bf1196ecd6df6a",
+      "readme_only_update": true,
       "public_no_token_verified": true,
       "gated": false,
       "private": false,
@@ -93,7 +95,9 @@
     },
     "training_dataset": {
       "repo_id": "Droptops/ledgerbound-integrity-grpo",
-      "revision": "2518533830e85576939e9282e8a18ac336e768a7",
+      "revision": "e46444b83ec615b4c86d3010016096e86958491e",
+      "data_bytes_revision": "2518533830e85576939e9282e8a18ac336e768a7",
+      "readme_only_update": true,
       "public_no_token_verified": true,
       "gated": false,
       "private": false,

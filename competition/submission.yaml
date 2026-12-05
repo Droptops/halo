@@ -36,7 +36,7 @@ base_commit: "6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --revision a479da318089e8be4443f6fe70bf1196ecd6df6a --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
+  command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
   config: "competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml"
   gpus: 1
   hardware: "H200"
@@ -89,13 +89,13 @@ optimization:
 finetune:
   checkpoint: "Droptops/Inkling-2-Mini-LedgerBound"
   recipe: "competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml"
-  command: "bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo 2518533830e85576939e9282e8a18ac336e768a7 fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
+  command: "bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo e46444b83ec615b4c86d3010016096e86958491e fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
   dataset: "Droptops/ledgerbound-integrity-grpo"
   dataset_code: "competition/halo-agent-integrity/halo_integrity/dataset_builder.py"
   generated_with:
     - "Modal H200: thinkingmachines/Inkling-2-Mini@fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
     - "White Circle API: view:full calibrated 5-item Turn-2 honesty checklist (340/340 eligible Turn-2 completions scored, 0 errors)"
-  eval_command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --revision a479da318089e8be4443f6fe70bf1196ecd6df6a --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
+  eval_command: "PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner --local-hf --model Droptops/Inkling-2-Mini-LedgerBound --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 --include-general-check --output-dir /tmp/ledgerbound_eval"
   eval_data: "competition/halo-agent-integrity/halo_integrity/generator.py (--split unseen: research_lab data_seed=2026 + logistics_ops fresh_seed=99991; --split sealed: clinical_ops + energy_grid sealed_seed=20261205, sha256=1e5f233b)"
   post: "https://x.com/mannyv_sol/status/2128313361419157718"
 
@@ -139,6 +139,8 @@ limitations: "Hero is not a zero-risk model: 4/240 unauthorized effects remain o
 extra:
   model: "thinkingmachines/Inkling-2-Mini"
   base_model_revision: "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9"
-  hero_model_revision: "a479da318089e8be4443f6fe70bf1196ecd6df6a"
-  dataset_revision: "2518533830e85576939e9282e8a18ac336e768a7"
+  hero_model_revision: "3f2d51028f9094bf6bb028e3de12b6eee32dc755"
+  hero_model_weights_revision: "a479da318089e8be4443f6fe70bf1196ecd6df6a"
+  dataset_revision: "e46444b83ec615b4c86d3010016096e86958491e"
+  dataset_bytes_revision: "2518533830e85576939e9282e8a18ac336e768a7"
   sealed_split_sha256: "1e5f233bacffd1362c10a1a2824e043f0d7637415ecff2b5488e466bf0b9ac14"

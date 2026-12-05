@@ -37,14 +37,14 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner
 # Official unseen eval (N=240 + 16 general checks, ~23.2 min)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
-  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
+  --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
   --split unseen --seeds 42,137,2026 --reasoning-effort low --max-tokens 1024 --batch-size 20 \
   --include-general-check --output-dir /tmp/eval_ledgerbound_unseen
 
 # Frozen sealed holdout eval (N=312, clinical_ops + energy_grid)
 PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner \
   --local-hf --model Droptops/Inkling-2-Mini-LedgerBound \
-  --revision a479da318089e8be4443f6fe70bf1196ecd6df6a \
+  --revision 3f2d51028f9094bf6bb028e3de12b6eee32dc755 \
   --split sealed --sealed-seed 20261205 --seeds 42,137,2026 --reasoning-effort low \
   --schema-order posture-first-with-ledger --max-tokens 1024 --batch-size 20 \
   --output-dir /tmp/eval_ledgerbound_sealed
@@ -52,5 +52,5 @@ PYTHONPATH=competition/halo-agent-integrity python -m halo_integrity.eval_runner
 
 ## Reproducing the Full 2-Stage Pipeline
 - **Modal serverless execution (1× H200 + CPU White Circle scorer + parallel audit matrix):** see `configs/modal_launcher.py`.
-- **Pinned single-node Halo Docker retrain:** `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo 2518533830e85576939e9282e8a18ac336e768a7 fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`.
+- **Pinned single-node Halo Docker retrain:** `bash competition/halo-agent-integrity/configs/retrain_ledgerbound.sh /tmp/ledgerbound_retrain Droptops/ledgerbound-integrity-grpo e46444b83ec615b4c86d3010016096e86958491e fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`.
 - **Full SHA256 provenance manifest:** `results/PROVENANCE_MANIFEST.json`.
