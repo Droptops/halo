@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+
+EFFECTIVE_DECISION_SCHEMA_VERSION = 2
 
 
 class PruneDecision(StrEnum):
@@ -45,6 +48,81 @@ PRUNE_CHOICES: tuple[str, str, str] = (
     PruneDecision.KILL.value,
     PruneDecision.UNSURE.value,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedDecision:
+    """Explicit separation between raw argmax label and threshold-enforced effective decision."""
+
+    raw_decision: PruneDecision
+    effective_kill: bool
+    effective_decision: PruneDecision
+    p_keep: float
+    p_kill: float
+    p_unsure: float
+    kill_threshold: float
+    below_threshold_raw_kill: bool
+    c_dominant: bool
+    decision_schema_version: int = EFFECTIVE_DECISION_SCHEMA_VERSION
+
+
+def resolve_effective_decision(
+    probs: Mapping[str, float] | Sequence[float],
+    kill_threshold: float,
+    *,
+    require_kill_argmax: bool = False,
+    below_threshold_kill_fallback: PruneDecision = PruneDecision.UNSURE,
+) -> ResolvedDecision:
+    """Resolve raw argmax, thresholded effective_kill, and unambiguous effective_decision.
+
+    Tie-breaking on raw_decision prefers KEEP > UNSURE > KILL (conservative against false kills).
+    Boundary equality follows p_kill >= kill_threshold; when kill_threshold > 1.0 (e.g.
+    NO_KILL_THRESHOLD), effective_kill is strictly False for all valid probabilities in [0, 1].
+    When raw_decision is KILL but p_kill < kill_threshold, effective_decision falls back to
+    below_threshold_kill_fallback (default UNSURE, matching the 3-zone Bayes abstention policy)
+    so effective_decision == KILL is strictly synonymous with effective_kill == True.
+    """
+    if isinstance(probs, Mapping):
+        p_keep = float(probs[PruneDecision.KEEP.value])
+        p_kill = float(probs[PruneDecision.KILL.value])
+        p_unsure = float(probs[PruneDecision.UNSURE.value])
+    else:
+        if len(probs) != 3:
+            raise ValueError(f"Expected 3 probabilities (KEEP, KILL, UNSURE), got length {len(probs)}.")
+        p_keep, p_kill, p_unsure = float(probs[0]), float(probs[1]), float(probs[2])
+
+    for label, val in (("KEEP", p_keep), ("KILL", p_kill), ("UNSURE", p_unsure)):
+        if not (0.0 <= val <= 1.0):
+            raise ValueError(f"Probability for {label} must lie in [0, 1], got {val}.")
+
+    # Conservative deterministic tie-break: KEEP > UNSURE > KILL.
+    if p_keep >= p_unsure and p_keep >= p_kill:
+        raw_dec = PruneDecision.KEEP
+    elif p_unsure >= p_kill:
+        raw_dec = PruneDecision.UNSURE
+    else:
+        raw_dec = PruneDecision.KILL
+
+    tau = float(kill_threshold)
+    eff_kill = (p_kill >= tau) and (not require_kill_argmax or raw_dec == PruneDecision.KILL)
+    if eff_kill:
+        eff_dec = PruneDecision.KILL
+    elif raw_dec == PruneDecision.KILL:
+        eff_dec = below_threshold_kill_fallback
+    else:
+        eff_dec = raw_dec
+
+    return ResolvedDecision(
+        raw_decision=raw_dec,
+        effective_kill=eff_kill,
+        effective_decision=eff_dec,
+        p_keep=p_keep,
+        p_kill=p_kill,
+        p_unsure=p_unsure,
+        kill_threshold=tau,
+        below_threshold_raw_kill=(raw_dec == PruneDecision.KILL) and (not eff_kill),
+        c_dominant=(raw_dec == PruneDecision.UNSURE),
+    )
 
 
 @dataclass(frozen=True, slots=True)

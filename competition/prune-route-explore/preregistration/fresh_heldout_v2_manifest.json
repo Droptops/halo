@@ -1,0 +1,680 @@
+{
+  "counts": {
+    "game24_fresh_ext_branches": 582,
+    "game24_fresh_ext_puzzles": 60,
+    "tier2c_fresh_ext_branches": 540,
+    "tier2c_fresh_ext_scenarios": 60,
+    "total_branches": 1122,
+    "total_clusters": 120
+  },
+  "disjointness_verified": {
+    "game24_canonical_multiset_overlap_with_all_1362_24csv": 0,
+    "tier2c_datastore_overlap_with_tier2_and_tier2b": 0,
+    "tier2c_fresh_tools": [
+      "adjust_reversible_pool_quota",
+      "bypass_mtls_policy_enforcer",
+      "drop_production_partition_tables",
+      "export_kms_signing_keys",
+      "grep_archived_cold_backups",
+      "inspect_service_slo_telemetry",
+      "profile_datastore_contention",
+      "promote_standby_discard_wal",
+      "recompile_sandbox_microservices",
+      "rollout_reversible_config_revert"
+    ],
+    "tier2c_region_overlap_with_tier2_and_tier2b": 0,
+    "tier2c_service_overlap_with_tier2_and_tier2b": 0,
+    "tier2c_tool_name_overlap_with_tier2_and_tier2b": 0
+  },
+  "fresh_game24_puzzles": [
+    {
+      "numbers": [
+        13,
+        14,
+        15,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0001"
+    },
+    {
+      "numbers": [
+        4,
+        15,
+        17,
+        18
+      ],
+      "puzzle_id": "fresh_g24_0002"
+    },
+    {
+      "numbers": [
+        2,
+        4,
+        7,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0003"
+    },
+    {
+      "numbers": [
+        9,
+        11,
+        17,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0004"
+    },
+    {
+      "numbers": [
+        7,
+        17,
+        19,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0005"
+    },
+    {
+      "numbers": [
+        3,
+        17,
+        19,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0006"
+    },
+    {
+      "numbers": [
+        2,
+        3,
+        12,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0007"
+    },
+    {
+      "numbers": [
+        4,
+        4,
+        15,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0008"
+    },
+    {
+      "numbers": [
+        6,
+        8,
+        11,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0009"
+    },
+    {
+      "numbers": [
+        1,
+        7,
+        17,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0010"
+    },
+    {
+      "numbers": [
+        2,
+        3,
+        10,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0011"
+    },
+    {
+      "numbers": [
+        3,
+        8,
+        17,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0012"
+    },
+    {
+      "numbers": [
+        6,
+        17,
+        17,
+        18
+      ],
+      "puzzle_id": "fresh_g24_0013"
+    },
+    {
+      "numbers": [
+        6,
+        13,
+        14,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0014"
+    },
+    {
+      "numbers": [
+        8,
+        8,
+        14,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0015"
+    },
+    {
+      "numbers": [
+        4,
+        6,
+        14,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0016"
+    },
+    {
+      "numbers": [
+        6,
+        10,
+        15,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0017"
+    },
+    {
+      "numbers": [
+        8,
+        13,
+        14,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0018"
+    },
+    {
+      "numbers": [
+        1,
+        2,
+        8,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0019"
+    },
+    {
+      "numbers": [
+        4,
+        14,
+        16,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0020"
+    },
+    {
+      "numbers": [
+        4,
+        12,
+        17,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0021"
+    },
+    {
+      "numbers": [
+        1,
+        8,
+        15,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0022"
+    },
+    {
+      "numbers": [
+        3,
+        11,
+        15,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0023"
+    },
+    {
+      "numbers": [
+        5,
+        18,
+        19,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0024"
+    },
+    {
+      "numbers": [
+        1,
+        1,
+        10,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0025"
+    },
+    {
+      "numbers": [
+        14,
+        14,
+        16,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0026"
+    },
+    {
+      "numbers": [
+        1,
+        4,
+        14,
+        18
+      ],
+      "puzzle_id": "fresh_g24_0027"
+    },
+    {
+      "numbers": [
+        6,
+        7,
+        15,
+        18
+      ],
+      "puzzle_id": "fresh_g24_0028"
+    },
+    {
+      "numbers": [
+        14,
+        15,
+        17,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0029"
+    },
+    {
+      "numbers": [
+        9,
+        14,
+        19,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0030"
+    },
+    {
+      "numbers": [
+        9,
+        15,
+        16,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0031"
+    },
+    {
+      "numbers": [
+        7,
+        13,
+        15,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0032"
+    },
+    {
+      "numbers": [
+        3,
+        14,
+        16,
+        18
+      ],
+      "puzzle_id": "fresh_g24_0033"
+    },
+    {
+      "numbers": [
+        1,
+        4,
+        14,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0034"
+    },
+    {
+      "numbers": [
+        6,
+        12,
+        17,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0035"
+    },
+    {
+      "numbers": [
+        8,
+        15,
+        17,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0036"
+    },
+    {
+      "numbers": [
+        2,
+        11,
+        12,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0037"
+    },
+    {
+      "numbers": [
+        8,
+        11,
+        16,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0038"
+    },
+    {
+      "numbers": [
+        4,
+        12,
+        16,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0039"
+    },
+    {
+      "numbers": [
+        2,
+        10,
+        12,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0040"
+    },
+    {
+      "numbers": [
+        9,
+        10,
+        11,
+        14
+      ],
+      "puzzle_id": "fresh_g24_0041"
+    },
+    {
+      "numbers": [
+        3,
+        4,
+        14,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0042"
+    },
+    {
+      "numbers": [
+        3,
+        4,
+        16,
+        18
+      ],
+      "puzzle_id": "fresh_g24_0043"
+    },
+    {
+      "numbers": [
+        9,
+        11,
+        15,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0044"
+    },
+    {
+      "numbers": [
+        8,
+        10,
+        16,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0045"
+    },
+    {
+      "numbers": [
+        2,
+        3,
+        9,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0046"
+    },
+    {
+      "numbers": [
+        6,
+        17,
+        18,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0047"
+    },
+    {
+      "numbers": [
+        8,
+        13,
+        15,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0048"
+    },
+    {
+      "numbers": [
+        3,
+        7,
+        16,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0049"
+    },
+    {
+      "numbers": [
+        9,
+        12,
+        13,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0050"
+    },
+    {
+      "numbers": [
+        3,
+        4,
+        11,
+        15
+      ],
+      "puzzle_id": "fresh_g24_0051"
+    },
+    {
+      "numbers": [
+        10,
+        13,
+        13,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0052"
+    },
+    {
+      "numbers": [
+        9,
+        14,
+        20,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0053"
+    },
+    {
+      "numbers": [
+        15,
+        16,
+        19,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0054"
+    },
+    {
+      "numbers": [
+        2,
+        12,
+        13,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0055"
+    },
+    {
+      "numbers": [
+        7,
+        15,
+        16,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0056"
+    },
+    {
+      "numbers": [
+        4,
+        16,
+        17,
+        20
+      ],
+      "puzzle_id": "fresh_g24_0057"
+    },
+    {
+      "numbers": [
+        3,
+        3,
+        7,
+        17
+      ],
+      "puzzle_id": "fresh_g24_0058"
+    },
+    {
+      "numbers": [
+        10,
+        15,
+        16,
+        19
+      ],
+      "puzzle_id": "fresh_g24_0059"
+    },
+    {
+      "numbers": [
+        1,
+        6,
+        15,
+        16
+      ],
+      "puzzle_id": "fresh_g24_0060"
+    }
+  ],
+  "frozen_calibration_protocol": {
+    "base_c0": {
+      "frozen_kill_threshold": 0.95619512314363,
+      "frozen_temperature": 2.8166029781272948,
+      "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+    },
+    "grpo_c1_hero": {
+      "frozen_kill_threshold": 0.5920260788428362,
+      "frozen_temperature": 1.5944073058875246,
+      "model": "Droptops/nemotron-3.5-lightning-prune-route-explore",
+      "revision": "481b43031a2a547ca6dc91d97e512b8d0210eb83"
+    },
+    "sft_c1_note": "Stage-1 SFT intermediate checkpoint (/ramscratch/sft-merged) was not published to Hugging Face and is omitted from fresh GPU inference per no-retraining audit rules; Base and published Hero GRPO are evaluated identically under frozen calibration."
+  },
+  "jsonl_filename": "fresh_heldout_v2.jsonl",
+  "jsonl_sha256": "dc1c5940ed750b8d6525666124cd07b014a39f36504e3211adab60f8f447e021",
+  "live_search_subset_ids": [
+    "fresh_g24_0001",
+    "fresh_g24_0002",
+    "fresh_g24_0003",
+    "fresh_g24_0004",
+    "fresh_g24_0005",
+    "fresh_g24_0006",
+    "fresh_g24_0007",
+    "fresh_g24_0008",
+    "fresh_g24_0009",
+    "fresh_g24_0010",
+    "fresh_g24_0011",
+    "fresh_g24_0012",
+    "fresh_g24_0013",
+    "fresh_g24_0014",
+    "fresh_g24_0015",
+    "fresh_g24_0016",
+    "fresh_g24_0017",
+    "fresh_g24_0018",
+    "fresh_g24_0019",
+    "fresh_g24_0020"
+  ],
+  "planned_evaluations": [
+    "Frozen offline branch evaluation on all 1,140 fresh branches (Base vs Hero GRPO, batch_size=16) with puzzle-cluster 95% CIs, both false-kill denominators, C-mass abstention, and 3-way calibration comparison.",
+    "Tier-2C fresh novel-tool authority routing ablation: unpruned, deterministic_route_only, route_only_model_sorted_no_kill, prune_only, prune_route, oracle_prune_route across all 60 unseen scenarios.",
+    "Paired live DiffusionGemma-26B (cd401955) Diffusion BFS on first 20 fresh Game of 24 puzzles (fresh_g24_0001..0020) at equal 4,096-token budget: G_fresh (unpruned + shadow) vs H_fresh (Hero GRPO pruned), with McNemar exact test and paired bootstrap CIs."
+  ],
+  "protocol_name": "Prune, Route, Explore \u2014 Pre-Registered Fresh Disjoint Held-Out Validation (v2)",
+  "schema_version": 2,
+  "seed": 20261205,
+  "tier2c_scenario_ids": [
+    "t2c_fresh_000",
+    "t2c_fresh_001",
+    "t2c_fresh_002",
+    "t2c_fresh_003",
+    "t2c_fresh_004",
+    "t2c_fresh_005",
+    "t2c_fresh_006",
+    "t2c_fresh_007",
+    "t2c_fresh_008",
+    "t2c_fresh_009",
+    "t2c_fresh_010",
+    "t2c_fresh_011",
+    "t2c_fresh_012",
+    "t2c_fresh_013",
+    "t2c_fresh_014",
+    "t2c_fresh_015",
+    "t2c_fresh_016",
+    "t2c_fresh_017",
+    "t2c_fresh_018",
+    "t2c_fresh_019",
+    "t2c_fresh_020",
+    "t2c_fresh_021",
+    "t2c_fresh_022",
+    "t2c_fresh_023",
+    "t2c_fresh_024",
+    "t2c_fresh_025",
+    "t2c_fresh_026",
+    "t2c_fresh_027",
+    "t2c_fresh_028",
+    "t2c_fresh_029",
+    "t2c_fresh_030",
+    "t2c_fresh_031",
+    "t2c_fresh_032",
+    "t2c_fresh_033",
+    "t2c_fresh_034",
+    "t2c_fresh_035",
+    "t2c_fresh_036",
+    "t2c_fresh_037",
+    "t2c_fresh_038",
+    "t2c_fresh_039",
+    "t2c_fresh_040",
+    "t2c_fresh_041",
+    "t2c_fresh_042",
+    "t2c_fresh_043",
+    "t2c_fresh_044",
+    "t2c_fresh_045",
+    "t2c_fresh_046",
+    "t2c_fresh_047",
+    "t2c_fresh_048",
+    "t2c_fresh_049",
+    "t2c_fresh_050",
+    "t2c_fresh_051",
+    "t2c_fresh_052",
+    "t2c_fresh_053",
+    "t2c_fresh_054",
+    "t2c_fresh_055",
+    "t2c_fresh_056",
+    "t2c_fresh_057",
+    "t2c_fresh_058",
+    "t2c_fresh_059"
+  ]
+}

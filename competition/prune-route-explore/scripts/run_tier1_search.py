@@ -35,7 +35,12 @@ from prune_route_explore.calibration import (  # noqa: E402
     softmax_with_temperature,
     summarize_shadow_ledger,
 )
-from prune_route_explore.contracts import OracleVerdict, Posture, PruneDecision  # noqa: E402
+from prune_route_explore.contracts import (  # noqa: E402
+    OracleVerdict,
+    Posture,
+    PruneDecision,
+    resolve_effective_decision,
+)
 from prune_route_explore.dataset_builder import format_game24_user_prompt  # noqa: E402
 from prune_route_explore.game24 import (  # noqa: E402
     Game24Puzzle,
@@ -153,11 +158,21 @@ class NemotronPrunerClient:
         per_ms = elapsed_ms / len(rendered)
 
         results: list[tuple[PruneDecision, dict[str, float], int, float]] = []
-        idx_map = (PruneDecision.KEEP, PruneDecision.KILL, PruneDecision.UNSURE)
         for row_probs, in_len in zip(probs, lengths, strict=True):
             p_keep, p_kill, p_unsure = float(row_probs[0]), float(row_probs[1]), float(row_probs[2])
-            dec = PruneDecision.KILL if p_kill >= self.kill_threshold else idx_map[int(np.argmax(row_probs))]
-            results.append((dec, {"KEEP": p_keep, "KILL": p_kill, "UNSURE": p_unsure}, int(in_len), per_ms))
+            resolved = resolve_effective_decision(
+                (p_keep, p_kill, p_unsure),
+                self.kill_threshold,
+                require_kill_argmax=False,
+            )
+            results.append(
+                (
+                    resolved.effective_decision,
+                    {"KEEP": p_keep, "KILL": p_kill, "UNSURE": p_unsure},
+                    int(in_len),
+                    per_ms,
+                )
+            )
         return results
 
 

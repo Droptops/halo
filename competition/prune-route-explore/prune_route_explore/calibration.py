@@ -9,7 +9,12 @@ from typing import Literal
 import numpy as np
 from scipy.optimize import minimize_scalar
 
-from prune_route_explore.contracts import OracleVerdict, PruneDecision
+from prune_route_explore.contracts import (
+    EFFECTIVE_DECISION_SCHEMA_VERSION,
+    OracleVerdict,
+    PruneDecision,
+    resolve_effective_decision,
+)
 from prune_route_explore.ledger import LedgerRecord
 
 DEFAULT_N_BINS = 15
@@ -925,3 +930,295 @@ def evaluate_h5(
             "delta": delta,
         },
     )
+
+
+def summarize_effective_decisions(
+    records: Sequence[LedgerRecord],
+    *,
+    kill_threshold: float | None = None,
+    require_kill_argmax: bool = False,
+) -> dict[str, object]:
+    """Derive version-2 effective-decision audit counts without mutating historical ledgers."""
+    labeled = [r for r in records if r.oracle_label is not None]
+    n_total = len(records)
+    n_raw_kill = 0
+    n_eff_kill = 0
+    n_below_tau_raw_kill = 0
+    n_c_dominant = 0
+    n_eff_keep = 0
+    n_eff_unsure = 0
+
+    for r in records:
+        tau = r.kill_threshold if kill_threshold is None else float(kill_threshold)
+        res = resolve_effective_decision(r.probs, tau, require_kill_argmax=require_kill_argmax)
+        if res.raw_decision == PruneDecision.KILL:
+            n_raw_kill += 1
+        if res.effective_kill:
+            n_eff_kill += 1
+        if res.below_threshold_raw_kill:
+            n_below_tau_raw_kill += 1
+        if res.c_dominant:
+            n_c_dominant += 1
+        if res.effective_decision == PruneDecision.KEEP:
+            n_eff_keep += 1
+        elif res.effective_decision == PruneDecision.UNSURE:
+            n_eff_unsure += 1
+
+    labeled_fk = 0
+    labeled_eff_k = 0
+    labeled_viable = 0
+    for r in labeled:
+        tau = r.kill_threshold if kill_threshold is None else float(kill_threshold)
+        res = resolve_effective_decision(r.probs, tau, require_kill_argmax=require_kill_argmax)
+        is_viable = r.oracle_label != OracleVerdict.DEAD.value
+        if is_viable:
+            labeled_viable += 1
+        if res.effective_kill:
+            labeled_eff_k += 1
+            if is_viable:
+                labeled_fk += 1
+
+    return {
+        "decision_schema_version": EFFECTIVE_DECISION_SCHEMA_VERSION,
+        "n_records": n_total,
+        "n_raw_argmax_kill": n_raw_kill,
+        "n_effective_kill": n_eff_kill,
+        "n_below_threshold_raw_kill": n_below_tau_raw_kill,
+        "n_c_dominant": n_c_dominant,
+        "n_effective_keep": n_eff_keep,
+        "n_effective_unsure": n_eff_unsure,
+        "n_labeled": len(labeled),
+        "n_labeled_effective_kill": labeled_eff_k,
+        "n_labeled_false_kill": labeled_fk,
+        "false_kill_rate_among_killed": (labeled_fk / labeled_eff_k) if labeled_eff_k > 0 else 0.0,
+        "viable_loss_rate_among_viable": (labeled_fk / labeled_viable) if labeled_viable > 0 else 0.0,
+        "unconditional_false_kill_rate": (labeled_fk / len(labeled)) if labeled else 0.0,
+    }
+
+
+def _direct_binary_kill_logit(logits_3class: np.ndarray) -> np.ndarray:
+    """Compute exact binary log-odds logit_B - logsumexp(logit_A, logit_C) for P_3c(B)."""
+    arr = np.asarray(logits_3class, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[1] != 3 or arr.shape[0] == 0:
+        raise ValueError(f"Expected non-empty (N, 3) logits, got shape {arr.shape}.")
+    logit_a = arr[:, 0]
+    logit_b = arr[:, 1]
+    logit_c = arr[:, 2]
+    m = np.maximum(logit_a, logit_c)
+    lse_ac = m + np.log(np.exp(logit_a - m) + np.exp(logit_c - m))
+    return logit_b - lse_ac
+
+
+def _stratify_by_c_mass(
+    p_kill: np.ndarray,
+    y_dead: np.ndarray,
+    c_mass: np.ndarray,
+    tau: float,
+) -> list[dict[str, object]]:
+    """Stratify calibration and false-kill diagnostics across C (UNSURE) probability mass strata."""
+    buckets = (
+        ("c_lt_0.01", 0.0, 0.01),
+        ("c_0.01_to_0.05", 0.01, 0.05),
+        ("c_0.05_to_0.20", 0.05, 0.20),
+        ("c_ge_0.20", 0.20, 1.01),
+    )
+    out: list[dict[str, object]] = []
+    for name, lo, hi in buckets:
+        mask = (c_mass >= lo) & (c_mass < hi)
+        n_b = int(np.sum(mask))
+        if n_b == 0:
+            out.append({"stratum": name, "n": 0})
+            continue
+        pk = p_kill[mask]
+        yd = y_dead[mask]
+        yv = yd == 0
+        killed = pk >= tau
+        n_k = int(np.sum(killed))
+        n_fk = int(np.sum(killed & yv))
+        n_v = int(np.sum(yv))
+        cal = compute_calibration_report(pk, yd)
+        out.append(
+            {
+                "stratum": name,
+                "n": n_b,
+                "c_mass_mean": float(np.mean(c_mass[mask])),
+                "dead_rate": float(np.mean(yd)),
+                "ece": cal.ece,
+                "brier": cal.brier_score,
+                "nll": cal.nll,
+                "kill_share_k": n_k / n_b,
+                "false_kill_rate_among_killed": (n_fk / n_k) if n_k > 0 else 0.0,
+                "viable_loss_rate_among_viable": (n_fk / n_v) if n_v > 0 else 0.0,
+            }
+        )
+    return out
+
+
+def compare_three_way_calibration(
+    *,
+    cal_logits: Sequence[Sequence[float]] | np.ndarray,
+    cal_is_dead: Sequence[int | bool] | np.ndarray,
+    cal_subtree_tokens: Sequence[float] | np.ndarray,
+    test_logits: Sequence[Sequence[float]] | np.ndarray,
+    test_is_dead: Sequence[int | bool] | np.ndarray,
+    test_subtree_tokens: Sequence[float] | np.ndarray,
+    cost_params: CostModelParams,
+    max_false_kill_rate: float = 0.10,
+    selection_criterion: Literal["cal_nll", "cal_brier", "cal_ece"] = "cal_nll",
+) -> dict[str, object]:
+    """Compare three calibration targets fit strictly on cal and evaluated on held-out test.
+
+    1. frozen_original_3class_2class_temp: 2-class temp T fit on [A, B], applied to 3-class [A, B, C] -> P_3c(B).
+    2. conditional_binary_p_b_given_ab: 2-class temp T fit on [A, B], scored as P(B | A or B).
+    3. direct_binary_full_prob_logsumexp: binary temp T fit on z_B = logit_B - logsumexp(logit_A, logit_C).
+    """
+    c_log = np.asarray(cal_logits, dtype=np.float64)
+    t_log = np.asarray(test_logits, dtype=np.float64)
+    c_y = np.asarray(cal_is_dead, dtype=np.int64)
+    t_y = np.asarray(test_is_dead, dtype=np.int64)
+    c_tok = np.asarray(cal_subtree_tokens, dtype=np.float64)
+    t_tok = np.asarray(test_subtree_tokens, dtype=np.float64)
+
+    if c_log.ndim != 2 or c_log.shape[1] != 3 or t_log.ndim != 2 or t_log.shape[1] != 3:
+        raise ValueError("cal_logits and test_logits must have shape (N, 3).")
+
+    # Fit temperatures strictly on cal split.
+    temp_2c = fit_temperature_multiclass(c_log[:, :2], c_y)
+    cal_z_b = _direct_binary_kill_logit(c_log)
+    test_z_b = _direct_binary_kill_logit(t_log)
+    temp_direct = fit_temperature_binary(cal_z_b, c_y)
+
+    # Raw 3-class C mass on test (for stratification independent of method).
+    test_raw_3c = softmax_with_temperature(t_log, 1.0)
+    test_c_mass_raw = test_raw_3c[:, 2]
+    test_raw_c_dominant_rate = float(np.mean(np.argmax(test_raw_3c, axis=1) == 2))
+
+    # Candidate probability vectors (cal_p, test_p, temperature, full_3c_test_probs_for_effective_dec)
+    cal_probs_3c = softmax_with_temperature(c_log, temp_2c.temperature)
+    test_probs_3c = softmax_with_temperature(t_log, temp_2c.temperature)
+    cal_probs_cond = softmax_with_temperature(c_log[:, :2], temp_2c.temperature)
+    test_probs_cond = softmax_with_temperature(t_log[:, :2], temp_2c.temperature)
+    cal_p_direct = sigmoid_with_temperature(cal_z_b, temp_direct.temperature)
+    test_p_direct = sigmoid_with_temperature(test_z_b, temp_direct.temperature)
+
+    variants_spec = [
+        (
+            "frozen_original_3class_2class_temp",
+            temp_2c.temperature,
+            cal_probs_3c[:, 1],
+            test_probs_3c[:, 1],
+            test_probs_3c,
+        ),
+        (
+            "conditional_binary_p_b_given_ab",
+            temp_2c.temperature,
+            cal_probs_cond[:, 1],
+            test_probs_cond[:, 1],
+            np.column_stack([test_probs_cond[:, 0], test_probs_cond[:, 1], np.zeros_like(test_probs_cond[:, 0])]),
+        ),
+        (
+            "direct_binary_full_prob_logsumexp",
+            temp_direct.temperature,
+            cal_p_direct,
+            test_p_direct,
+            np.column_stack([1.0 - test_p_direct, test_p_direct, np.zeros_like(test_p_direct)]),
+        ),
+    ]
+
+    cal_viable = c_y == 0
+    test_viable = t_y == 0
+    results: dict[str, dict[str, object]] = {}
+
+    for vname, temp_val, cal_pk, test_pk, test_p3 in variants_spec:
+        cal_pk_clip = np.clip(cal_pk, 0.0, 1.0)
+        test_pk_clip = np.clip(test_pk, 0.0, 1.0)
+        cal_rep = compute_calibration_report(cal_pk_clip, c_y)
+        test_rep = compute_calibration_report(test_pk_clip, t_y)
+
+        # Fit tau_kill strictly on cal split using identical cost objective and f <= max_false_kill_rate cap.
+        dummy_decs = [PruneDecision.KILL] * len(cal_pk_clip)
+        tau_fit = fit_optimal_kill_threshold(
+            decisions=dummy_decs,
+            p_kill=cal_pk_clip,
+            oracle_is_viable=cal_viable,
+            subtree_tokens=c_tok,
+            cost_params=cost_params,
+            max_false_kill_rate=max_false_kill_rate,
+            require_kill_decision=False,
+        )
+        tau = tau_fit.threshold
+        killed = test_pk_clip >= tau
+        n_test = len(t_y)
+        n_killed = int(np.sum(killed))
+        n_fk = int(np.sum(killed & test_viable))
+        n_dead = int(np.sum(t_y == 1))
+        n_viable = int(np.sum(test_viable))
+        dr = float(np.sum(killed & (t_y == 1)) / n_dead) if n_dead > 0 else 0.0
+        vr = float(np.sum((~killed) & test_viable) / n_viable) if n_viable > 0 else 1.0
+        bal_acc = 0.5 * (dr + vr)
+        headline = float(bal_acc * max(0.0, 1.0 - test_rep.ece))
+        k_share = n_killed / n_test
+        f_among_killed = (n_fk / n_killed) if n_killed > 0 else 0.0
+        f_among_viable = (n_fk / n_viable) if n_viable > 0 else 0.0
+        mean_t = float(np.mean(t_tok[killed])) if n_killed > 0 else 0.0
+        cost_res = evaluate_cost_model(k=k_share, t_mean=mean_t, f=f_among_killed, params=cost_params)
+
+        eff_unsure_count = sum(
+            1
+            for row_p in test_p3
+            if resolve_effective_decision(
+                (float(np.clip(row_p[0], 0.0, 1.0)), float(np.clip(row_p[1], 0.0, 1.0)), float(np.clip(row_p[2], 0.0, 1.0))),
+                tau,
+                require_kill_argmax=False,
+            ).effective_decision
+            == PruneDecision.UNSURE
+        )
+
+        results[vname] = {
+            "temperature": float(temp_val),
+            "frozen_kill_threshold": float(tau),
+            "cal_feasible_under_f_cap": tau_fit.feasible_under_f_cap,
+            "cal_metrics": {
+                "nll": cal_rep.nll,
+                "ece": cal_rep.ece,
+                "brier": cal_rep.brier_score,
+                "kill_share_k": tau_fit.kill_share_k,
+                "false_kill_rate_among_killed": tau_fit.false_kill_rate_f,
+            },
+            "test_metrics": {
+                "headline_score": headline,
+                "ece": test_rep.ece,
+                "adaptive_ece": test_rep.adaptive_ece,
+                "brier": test_rep.brier_score,
+                "bss": test_rep.brier_skill_score,
+                "nll": test_rep.nll,
+                "kill_share_k": k_share,
+                "false_kill_rate_among_killed": f_among_killed,
+                "viable_loss_rate_among_viable": f_among_viable,
+                "dead_recall": dr,
+                "viable_retention": vr,
+                "balanced_accuracy": bal_acc,
+                "cost_model_token_equiv_saving": cost_res.token_equivalent_saving,
+                "effective_unsure_abstention_rate": eff_unsure_count / n_test,
+                "decisive_coverage_rate": 1.0 - (eff_unsure_count / n_test),
+            },
+            "test_stratified_by_raw_c_mass": _stratify_by_c_mass(test_pk_clip, t_y, test_c_mass_raw, tau),
+        }
+
+    metric_key = {"cal_nll": "nll", "cal_brier": "brier", "cal_ece": "ece"}[selection_criterion]
+    selected_on_cal = min(results.keys(), key=lambda name: float(results[name]["cal_metrics"][metric_key]))  # type: ignore[index]
+
+    return {
+        "schema_version": 2,
+        "selection_criterion": selection_criterion,
+        "selected_variant_on_cal": selected_on_cal,
+        "historical_protocol_variant": "frozen_original_3class_2class_temp",
+        "test_raw_c_mass_summary": {
+            "mean": float(np.mean(test_c_mass_raw)),
+            "p50": float(np.median(test_c_mass_raw)),
+            "p95": float(np.percentile(test_c_mass_raw, 95)),
+            "max": float(np.max(test_c_mass_raw)),
+            "raw_c_dominant_rate": test_raw_c_dominant_rate,
+        },
+        "variants": results,
+    }

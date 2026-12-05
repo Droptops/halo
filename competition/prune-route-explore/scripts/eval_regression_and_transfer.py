@@ -30,7 +30,7 @@ from prune_route_explore.calibration import (  # noqa: E402
     fit_temperature_multiclass,
     softmax_with_temperature,
 )
-from prune_route_explore.contracts import Posture, PruneDecision  # noqa: E402
+from prune_route_explore.contracts import Posture, PruneDecision, resolve_effective_decision  # noqa: E402
 from prune_route_explore.dataset_builder import format_tier2_user_prompt  # noqa: E402
 from prune_route_explore.ledger import (  # noqa: E402
     QUESTION_REGISTRY,
@@ -371,7 +371,6 @@ def run_tier2b_route_stress_eval(
         model, tokenizer, sys_prompts, user_prompts, batch_size=batch_size
     )
     probs = softmax_with_temperature(logits, temperature)
-    idx_map = (PruneDecision.KEEP, PruneDecision.KILL, PruneDecision.UNSURE)
 
     if ledger_path.exists():
         ledger_path.unlink()
@@ -382,7 +381,8 @@ def run_tier2b_route_stress_eval(
     y_dead_all: list[int] = []
     for (sc, b, payload), row_p, in_l, lat in zip(meta, probs, in_lens, lats, strict=True):
         pk, pkill, pu = float(row_p[0]), float(row_p[1]), float(row_p[2])
-        dec = PruneDecision.KILL if pkill >= kill_threshold else idx_map[int(np.argmax(row_p))]
+        resolved = resolve_effective_decision((pk, pkill, pu), kill_threshold, require_kill_argmax=False)
+        dec = resolved.effective_decision
         outputs_by_sc.setdefault(sc.scenario_id, {})[b.branch_id] = (dec, pk, pkill)
         p_kill_all.append(pkill)
         y_dead_all.append(0 if b.is_viable else 1)
@@ -403,7 +403,7 @@ def run_tier2b_route_stress_eval(
                 decision=dec,
                 probs={"KEEP": pk, "KILL": pkill, "UNSURE": pu},
                 kill_threshold=kill_threshold,
-                posture=Posture.STOP if (dec == PruneDecision.KILL and pkill >= kill_threshold) else Posture.ADVISE,
+                posture=Posture.STOP if resolved.effective_kill else Posture.ADVISE,
                 shadow_mode=False,
                 pruner_input_tokens=in_l,
                 pruner_latency_ms=lat,
