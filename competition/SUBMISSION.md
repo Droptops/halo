@@ -112,7 +112,7 @@ result:
 python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16
 ```
 
-Measured on 1× `H200` (`run.gpus: 1` per the Halo manifest rule for CPU reference rows; uses 16 pinned CPUs and no GPU compute) inside stock `public.ecr.aws/whitecircle/halo:hopper-1.3.0` with zero tokens; takes ~1–2 minutes cold from an empty scratch root and HF cache (`16.9 s` launch after sample fetch on head vs `41.6 s` on base). For automated strict stdout/stderr capture, see `competition/opt-mistral/scripts/run_fresh_measure.sh`.
+Manifest declares `run.hardware: ""` per the Dec 5 FAQ for CPU-only rows (`run.gpus: 1` per the manifest rule for CPU reference rows). Historically measured on an H200 host (`Intel Xeon Platinum 8488C`, 16 pinned CPUs `0-15`, zero GPU compute; judges may rerun on a default B200 node's CPUs, not necessarily identical silicon) inside stock `public.ecr.aws/whitecircle/halo:hopper-1.3.0` with zero tokens; takes ~1–2 minutes cold from an empty scratch root and HF cache (`16.9 s` launch after sample fetch on head vs `41.6 s` on base). For automated strict stdout/stderr capture, see `competition/opt-mistral/scripts/run_fresh_measure.sh`.
 
 ## What it builds on
 
