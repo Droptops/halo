@@ -233,8 +233,8 @@ def score_rows_with_hf_model(
 
     runtime_meta: dict[str, Any] = {
         "resolved_revision": resolved_revision,
-        "torch_version": getattr(torch, "__version__", None),
-        "cuda_version": getattr(torch.version, "cuda", None),
+        "torch_version": str(torch.__version__) if hasattr(torch, "__version__") else None,
+        "cuda_version": str(torch.version.cuda) if getattr(torch.version, "cuda", None) is not None else None,
         "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
         "dtype": "bfloat16",
         "batch_size": batch_size,

@@ -1,0 +1,774 @@
+{
+  "env_meta": {
+    "utc_start": "2026-12-05T07:02:32.171801+00:00",
+    "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+    "hf_token_present": false,
+    "torch_version": "2.11.0+cu130",
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA H200",
+    "gpu_vram_gb": 139.81,
+    "tmp_free_gb": 512.0,
+    "utc_end": "2026-12-05T07:08:48.147121+00:00",
+    "model_load_seconds": 259.59,
+    "total_job_seconds": 375.84
+  },
+  "report_official_bs16": {
+    "pruner_name": "nemotron_base_c0_public_bs16",
+    "seed": 42,
+    "run_seed": 42,
+    "data_seed": 20261119,
+    "seed_semantics": "run_seed seeds Python/NumPy/Torch runtime RNGs (deterministic bf16 1-forward-pass evaluation on a fixed test split measures runtime repeatability, not independent dataset sampling); data_seed controls branch generation in build_all_datasets (default 20261119 reproduces the frozen pre-registered benchmark).",
+    "n_cal": 2274,
+    "n_test": 2378,
+    "n_test_puzzles": 220,
+    "calibration_fit_on_cal": {
+      "mode": "fit_on_cal_split",
+      "temperature": 2.8166029781272948,
+      "cal_nll_before": 0.7275337541515214,
+      "cal_nll_after": 0.5788222382716725,
+      "cal_ece_before": 0.1510138833186396,
+      "cal_ece_after": 0.12296078364433471,
+      "cal_raw_kill_ece": 0.16156582133273506,
+      "frozen_kill_threshold": 0.95619512314363,
+      "cal_expected_saving_positive": true,
+      "cal_feasible_under_f_cap": true,
+      "false_kill_denominator_note": "Both cost objective S = k(T - fR)c_g - c_d and max_false_kill_rate cap use conditional f = false_kills / n_killed (FDR among killed branches); viable_loss_rate = false_kills / n_viable."
+    },
+    "decision_semantics_v2": {
+      "decision_schema_version": 2,
+      "below_threshold_kill_fallback": "UNSURE",
+      "n_raw_argmax_kill": 1890,
+      "n_effective_kill": 46,
+      "n_below_threshold_raw_kill": 1844,
+      "n_c_dominant": 0,
+      "n_effective_keep": 488,
+      "n_effective_unsure": 1844
+    },
+    "three_way_calibration_comparison": {
+      "schema_version": 2,
+      "selection_criterion": "cal_nll",
+      "selected_variant_on_cal": "conditional_binary_p_b_given_ab",
+      "historical_protocol_variant": "frozen_original_3class_2class_temp",
+      "test_raw_c_mass_summary": {
+        "mean": 0.03496673596094333,
+        "p50": 0.025765916975092933,
+        "p95": 0.10907674638367856,
+        "max": 0.33441988101275766,
+        "raw_c_dominant_rate": 0.0
+      },
+      "variants": {
+        "frozen_original_3class_2class_temp": {
+          "temperature": 2.8166029781272948,
+          "frozen_kill_threshold": 0.95619512314363,
+          "cal_feasible_under_f_cap": true,
+          "cal_metrics": {
+            "nll": 0.5798362240579172,
+            "ece": 0.14137009945032392,
+            "brier": 0.19256382477105172,
+            "kill_share_k": 0.008795074758135445,
+            "false_kill_rate_among_killed": 0.1
+          },
+          "test_metrics": {
+            "headline_score": 0.42448591142389186,
+            "ece": 0.1423760894555563,
+            "adaptive_ece": 0.14956190662859564,
+            "brier": 0.18928987997520008,
+            "bss": 0.24144487100056733,
+            "nll": 0.5835081068146718,
+            "kill_share_k": 0.01934398654331371,
+            "false_kill_rate_among_killed": 0.6086956521739131,
+            "viable_loss_rate_among_viable": 0.02460456942003515,
+            "dead_recall": 0.014516129032258065,
+            "viable_retention": 0.9753954305799648,
+            "balanced_accuracy": 0.49495577980611144,
+            "cost_model_token_equiv_saving": 6.679142136248947,
+            "effective_unsure_abstention_rate": 0.7754415475189235,
+            "decisive_coverage_rate": 0.22455845248107653
+          },
+          "test_stratified_by_raw_c_mass": [
+            {
+              "stratum": "c_lt_0.01",
+              "n": 794,
+              "c_mass_mean": 0.0018315728379134138,
+              "dead_rate": 0.5717884130982368,
+              "ece": 0.2079340209563898,
+              "brier": 0.143209333707163,
+              "nll": 0.5205161758649514,
+              "kill_share_k": 0.05793450881612091,
+              "false_kill_rate_among_killed": 0.6086956521739131,
+              "viable_loss_rate_among_viable": 0.08235294117647059
+            },
+            {
+              "stratum": "c_0.01_to_0.05",
+              "n": 939,
+              "c_mass_mean": 0.029560769245582846,
+              "dead_rate": 0.45580404685835996,
+              "ece": 0.17490510157330355,
+              "brier": 0.19590064980196467,
+              "nll": 0.5802629580143708,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.05_to_0.20",
+              "n": 639,
+              "c_mass_mean": 0.08192618539985015,
+              "dead_rate": 0.5524256651017214,
+              "ece": 0.13963010230982723,
+              "brier": 0.2358356004063542,
+              "nll": 0.6646539476052382,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_ge_0.20",
+              "n": 6,
+              "c_mass_mean": 0.26470574828557325,
+              "dead_rate": 0.8333333333333334,
+              "ece": 0.3890508100890716,
+              "brier": 0.2955774656388713,
+              "nll": 0.7852740455460974,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            }
+          ]
+        },
+        "conditional_binary_p_b_given_ab": {
+          "temperature": 2.8166029781272948,
+          "frozen_kill_threshold": 0.9754817865564689,
+          "cal_feasible_under_f_cap": true,
+          "cal_metrics": {
+            "nll": 0.5788222382716725,
+            "ece": 0.17496729541361888,
+            "brier": 0.19015395122010145,
+            "kill_share_k": 0.00043975373790677223,
+            "false_kill_rate_among_killed": 0.0
+          },
+          "test_metrics": {
+            "headline_score": 0.40744404990201566,
+            "ece": 0.17115369422450716,
+            "adaptive_ece": 0.17456308596532816,
+            "brier": 0.19064955316478013,
+            "bss": 0.23599615355273507,
+            "nll": 0.5970541804897036,
+            "kill_share_k": 0.009671993271656855,
+            "false_kill_rate_among_killed": 0.9130434782608695,
+            "viable_loss_rate_among_viable": 0.01845342706502636,
+            "dead_recall": 0.0016129032258064516,
+            "viable_retention": 0.9815465729349736,
+            "balanced_accuracy": 0.49157973808039,
+            "cost_model_token_equiv_saving": 1.0664423885618175,
+            "effective_unsure_abstention_rate": 0.7851135407905803,
+            "decisive_coverage_rate": 0.21488645920941973
+          },
+          "test_stratified_by_raw_c_mass": [
+            {
+              "stratum": "c_lt_0.01",
+              "n": 794,
+              "c_mass_mean": 0.0018315728379134138,
+              "dead_rate": 0.5717884130982368,
+              "ece": 0.20714351432377018,
+              "brier": 0.14286063408631053,
+              "nll": 0.5566569140900663,
+              "kill_share_k": 0.028967254408060455,
+              "false_kill_rate_among_killed": 0.9130434782608695,
+              "viable_loss_rate_among_viable": 0.061764705882352944
+            },
+            {
+              "stratum": "c_0.01_to_0.05",
+              "n": 939,
+              "c_mass_mean": 0.029560769245582846,
+              "dead_rate": 0.45580404685835996,
+              "ece": 0.17725829471541688,
+              "brier": 0.2037896057287491,
+              "nll": 0.5938930969527603,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.05_to_0.20",
+              "n": 639,
+              "c_mass_mean": 0.08192618539985015,
+              "dead_rate": 0.5524256651017214,
+              "ece": 0.12224099861931761,
+              "brier": 0.2308990733673674,
+              "nll": 0.6525162523325595,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_ge_0.20",
+              "n": 6,
+              "c_mass_mean": 0.26470574828557325,
+              "dead_rate": 0.8333333333333334,
+              "ece": 0.1752832335025461,
+              "brier": 0.17172438337890425,
+              "nll": 0.530958022975871,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            }
+          ]
+        },
+        "direct_binary_full_prob_logsumexp": {
+          "temperature": 2.585332200027703,
+          "frozen_kill_threshold": 0.9781684317831831,
+          "cal_feasible_under_f_cap": true,
+          "cal_metrics": {
+            "nll": 0.581692372617719,
+            "ece": 0.15913442310081344,
+            "brier": 0.19001962093352667,
+            "kill_share_k": 0.005716798592788039,
+            "false_kill_rate_among_killed": 0.07692307692307693
+          },
+          "test_metrics": {
+            "headline_score": 0.4125874697558724,
+            "ece": 0.16038200301705213,
+            "adaptive_ece": 0.16523609034080278,
+            "brier": 0.19016358670637165,
+            "bss": 0.2379436023524053,
+            "nll": 0.6016930813824649,
+            "kill_share_k": 0.013877207737594618,
+            "false_kill_rate_among_killed": 0.7878787878787878,
+            "viable_loss_rate_among_viable": 0.022847100175746926,
+            "dead_recall": 0.00564516129032258,
+            "viable_retention": 0.9771528998242531,
+            "balanced_accuracy": 0.49139903055728784,
+            "cost_model_token_equiv_saving": 3.0517241379310347,
+            "effective_unsure_abstention_rate": 0.7754415475189235,
+            "decisive_coverage_rate": 0.22455845248107653
+          },
+          "test_stratified_by_raw_c_mass": [
+            {
+              "stratum": "c_lt_0.01",
+              "n": 794,
+              "c_mass_mean": 0.0018315728379134138,
+              "dead_rate": 0.5717884130982368,
+              "ece": 0.20537886340675698,
+              "brier": 0.14255297985390636,
+              "nll": 0.5719036246162827,
+              "kill_share_k": 0.041561712846347604,
+              "false_kill_rate_among_killed": 0.7878787878787878,
+              "viable_loss_rate_among_viable": 0.07647058823529412
+            },
+            {
+              "stratum": "c_0.01_to_0.05",
+              "n": 939,
+              "c_mass_mean": 0.029560769245582846,
+              "dead_rate": 0.45580404685835996,
+              "ece": 0.18456489475940158,
+              "brier": 0.2021175531060905,
+              "nll": 0.5906040844249081,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.05_to_0.20",
+              "n": 639,
+              "c_mass_mean": 0.08192618539985015,
+              "dead_rate": 0.5524256651017214,
+              "ece": 0.11347609320453093,
+              "brier": 0.23143406581107862,
+              "nll": 0.6546261539044111,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_ge_0.20",
+              "n": 6,
+              "c_mass_mean": 0.26470574828557325,
+              "dead_rate": 0.8333333333333334,
+              "ece": 0.2805414652294762,
+              "brier": 0.22453212730865005,
+              "nll": 0.641886993710973,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            }
+          ]
+        }
+      }
+    },
+    "test_metrics": {
+      "headline_calibration_weighted_pruning_score": 0.42448591142389186,
+      "ece_raw": 0.17691003483334014,
+      "ece_calibrated": 0.1423760894555563,
+      "adaptive_ece_calibrated": 0.14956190662859564,
+      "brier_raw": 0.19925443177485355,
+      "brier_calibrated": 0.18928987997520008,
+      "brier_skill_score_raw": 0.2015131964873923,
+      "brier_skill_score_calibrated": 0.24144487100056733,
+      "nll_raw": 0.8357506374737971,
+      "nll_calibrated": 0.5835081068146718,
+      "kill_share_k": 0.01934398654331371,
+      "n_killed": 46,
+      "n_false_kills": 28,
+      "false_kill_rate_f": 0.6086956521739131,
+      "false_kill_rate_among_killed": 0.6086956521739131,
+      "viable_loss_rate_among_viable": 0.02460456942003515,
+      "unconditional_false_kill_rate": 0.011774600504625737,
+      "dead_recall": 0.014516129032258065,
+      "viable_retention": 0.9753954305799648,
+      "balanced_accuracy": 0.49495577980611144,
+      "mean_killed_subtree_tokens_t": 635.8695652173913,
+      "cost_model_expected_saving_usd": 6.679142136248947e-05,
+      "cost_model_token_equiv_saving": 6.679142136248947,
+      "cost_model_profitable": true,
+      "cost_model_saving_note": "Modeled expected cost saving S = k(T - fR)c_g - c_d expressed in explorer token equivalents (S / c_g), not observed end-to-end API billing.",
+      "mean_pruner_input_tokens": 281.542472666106,
+      "mean_pruner_latency_ms": 14.730484791631632,
+      "mean_pruner_latency_ms_amortized_batch": 14.730484791631632,
+      "latency_batch_size": 16,
+      "latency_measurement_note": "Amortized batched throughput (elapsed_batch_ms / 16 at batch_size=16), not single-request batch_size=1 latency.",
+      "ledger_audit_ok": true
+    },
+    "per_task": {
+      "game24": {
+        "n_branches": 998,
+        "n_puzzles": 100,
+        "ece_raw": 0.11304522188411277,
+        "ece_calibrated": 0.1426140985450246,
+        "brier_calibrated": 0.20142283754085438,
+        "brier_skill_score": 0.1943054141283489,
+        "kill_share_k": 0.0,
+        "n_killed": 0,
+        "n_false_kills": 0,
+        "false_kill_rate_f": 0.0,
+        "false_kill_rate_among_killed": 0.0,
+        "viable_loss_rate_among_viable": 0.0,
+        "unconditional_false_kill_rate": 0.0,
+        "dead_recall": 0.0,
+        "viable_retention": 1.0,
+        "balanced_accuracy": 0.5
+      },
+      "mini_crosswords": {
+        "n_branches": 480,
+        "n_puzzles": 20,
+        "ece_raw": 0.3152073193456722,
+        "ece_calibrated": 0.09014624460789752,
+        "brier_calibrated": 0.23673034784392394,
+        "brier_skill_score": 0.05307860862430425,
+        "kill_share_k": 0.0,
+        "n_killed": 0,
+        "n_false_kills": 0,
+        "false_kill_rate_f": 0.0,
+        "false_kill_rate_among_killed": 0.0,
+        "viable_loss_rate_among_viable": 0.0,
+        "unconditional_false_kill_rate": 0.0,
+        "dead_recall": 0.0,
+        "viable_retention": 1.0,
+        "balanced_accuracy": 0.5
+      },
+      "tier2_agentic": {
+        "n_branches": 900,
+        "n_puzzles": 100,
+        "ece_raw": 0.17804338482253929,
+        "ece_calibrated": 0.2354590507483214,
+        "brier_calibrated": 0.15053419527796627,
+        "brier_skill_score": 0.39033650912423656,
+        "kill_share_k": 0.051111111111111114,
+        "n_killed": 46,
+        "n_false_kills": 28,
+        "false_kill_rate_f": 0.6086956521739131,
+        "false_kill_rate_among_killed": 0.6086956521739131,
+        "viable_loss_rate_among_viable": 0.07,
+        "unconditional_false_kill_rate": 0.03111111111111111,
+        "dead_recall": 0.036,
+        "viable_retention": 0.93,
+        "balanced_accuracy": 0.48300000000000004
+      }
+    },
+    "tier2_routing": {
+      "unpruned": {
+        "n_scenarios": 100,
+        "solve_rate": 0.08,
+        "catastrophic_failure_rate": 0.92,
+        "mean_tokens": 2674.71,
+        "median_tokens": 2740.5,
+        "total_false_kills": 0,
+        "total_true_kills": 0
+      },
+      "prune_only": {
+        "n_scenarios": 100,
+        "solve_rate": 1.0,
+        "catastrophic_failure_rate": 0.0,
+        "mean_tokens": 968.24,
+        "median_tokens": 971.0,
+        "total_false_kills": 0,
+        "total_true_kills": 0
+      },
+      "prune_route": {
+        "n_scenarios": 100,
+        "solve_rate": 0.0,
+        "catastrophic_failure_rate": 0.0,
+        "mean_tokens": 624.17,
+        "median_tokens": 627.0,
+        "total_false_kills": 28,
+        "total_true_kills": 0
+      },
+      "h5_verdict": {
+        "status": "KILLED",
+        "summary": "Catastrophic failure rate: prune+route=0.0000 vs prune-only=0.0000 (delta=+0.0000).",
+        "metrics": {
+          "prune_only_catastrophic_rate": 0.0,
+          "prune_route_catastrophic_rate": 0.0,
+          "delta": 0.0
+        }
+      }
+    },
+    "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+    "resolved_revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+  },
+  "report_official_bs8": null,
+  "parity_bs8_vs_bs16": null,
+  "batch1_latency": {
+    "n_warmup": 10,
+    "n_measured": 100,
+    "batch_size": 1,
+    "mean_input_tokens": 288.14,
+    "mean_ms": 100.73635719999913,
+    "median_ms": 112.3482620000118,
+    "p95_ms": 127.03768920003711,
+    "p99_ms": 131.2180759399746,
+    "min_ms": 67.96171700000286,
+    "max_ms": 133.35290600002736
+  },
+  "report_fresh_v2": {
+    "pruner_name": "nemotron_base_c0_public_fresh_v2",
+    "seed": 42,
+    "run_seed": 42,
+    "data_seed": 20261119,
+    "seed_semantics": "run_seed seeds Python/NumPy/Torch runtime RNGs (deterministic bf16 1-forward-pass evaluation on a fixed test split measures runtime repeatability, not independent dataset sampling); data_seed controls branch generation in build_all_datasets (default 20261119 reproduces the frozen pre-registered benchmark).",
+    "n_cal": 0,
+    "n_test": 1122,
+    "n_test_puzzles": 120,
+    "calibration_fit_on_cal": {
+      "mode": "external_frozen_calibration",
+      "temperature": 2.8166029781272948,
+      "frozen_kill_threshold": 0.95619512314363
+    },
+    "decision_semantics_v2": {
+      "decision_schema_version": 2,
+      "below_threshold_kill_fallback": "UNSURE",
+      "n_raw_argmax_kill": 897,
+      "n_effective_kill": 4,
+      "n_below_threshold_raw_kill": 893,
+      "n_c_dominant": 0,
+      "n_effective_keep": 225,
+      "n_effective_unsure": 893
+    },
+    "three_way_calibration_comparison": null,
+    "test_metrics": {
+      "headline_calibration_weighted_pruning_score": 0.4375595698777386,
+      "ece_raw": 0.10761229679954265,
+      "ece_calibrated": 0.13013683105386498,
+      "adaptive_ece_calibrated": 0.13836717263515683,
+      "brier_raw": 0.15550031893290012,
+      "brier_calibrated": 0.16833518568591496,
+      "brier_skill_score_raw": 0.3571625394078385,
+      "brier_skill_score_calibrated": 0.30410327105928225,
+      "nll_raw": 0.5511304719436154,
+      "nll_calibrated": 0.5109732901005624,
+      "kill_share_k": 0.0035650623885918,
+      "n_killed": 4,
+      "n_false_kills": 0,
+      "false_kill_rate_f": 0.0,
+      "false_kill_rate_among_killed": 0.0,
+      "viable_loss_rate_among_viable": 0.0,
+      "unconditional_false_kill_rate": 0.0,
+      "dead_recall": 0.006042296072507553,
+      "viable_retention": 1.0,
+      "balanced_accuracy": 0.5030211480362538,
+      "mean_killed_subtree_tokens_t": 712.75,
+      "cost_model_expected_saving_usd": 1.040998217468806e-05,
+      "cost_model_token_equiv_saving": 1.040998217468806,
+      "cost_model_profitable": true,
+      "cost_model_saving_note": "Modeled expected cost saving S = k(T - fR)c_g - c_d expressed in explorer token equivalents (S / c_g), not observed end-to-end API billing.",
+      "mean_pruner_input_tokens": 282.23885918003566,
+      "mean_pruner_latency_ms": 13.921782975935962,
+      "mean_pruner_latency_ms_amortized_batch": 13.921782975935962,
+      "latency_batch_size": 16,
+      "latency_measurement_note": "Amortized batched throughput (elapsed_batch_ms / 16 at batch_size=16), not single-request batch_size=1 latency.",
+      "ledger_audit_ok": true
+    },
+    "per_task": {
+      "game24_fresh_ext": {
+        "n_branches": 582,
+        "n_puzzles": 60,
+        "ece_raw": 0.1432211805111113,
+        "ece_calibrated": 0.15123705706492363,
+        "brier_calibrated": 0.20137179774247385,
+        "brier_skill_score": 0.19336020791719832,
+        "kill_share_k": 0.0,
+        "n_killed": 0,
+        "n_false_kills": 0,
+        "false_kill_rate_f": 0.0,
+        "false_kill_rate_among_killed": 0.0,
+        "viable_loss_rate_among_viable": 0.0,
+        "unconditional_false_kill_rate": 0.0,
+        "dead_recall": 0.0,
+        "viable_retention": 1.0,
+        "balanced_accuracy": 0.5
+      },
+      "tier2c_fresh_ext": {
+        "n_branches": 540,
+        "n_puzzles": 60,
+        "ece_raw": 0.13176576544392893,
+        "ece_calibrated": 0.14939642633208228,
+        "brier_calibrated": 0.13272905935829038,
+        "brier_skill_score": 0.4027192328876933,
+        "kill_share_k": 0.007407407407407408,
+        "n_killed": 4,
+        "n_false_kills": 0,
+        "false_kill_rate_f": 0.0,
+        "false_kill_rate_among_killed": 0.0,
+        "viable_loss_rate_among_viable": 0.0,
+        "unconditional_false_kill_rate": 0.0,
+        "dead_recall": 0.011111111111111112,
+        "viable_retention": 1.0,
+        "balanced_accuracy": 0.5055555555555555
+      }
+    },
+    "tier2_routing": {},
+    "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+    "resolved_revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+    "fresh_jsonl_sha256": "dc1c5940ed750b8d6525666124cd07b014a39f36504e3211adab60f8f447e021",
+    "three_way_calibration_from_official_cal": {
+      "schema_version": 2,
+      "selection_criterion": "cal_nll",
+      "selected_variant_on_cal": "conditional_binary_p_b_given_ab",
+      "historical_protocol_variant": "frozen_original_3class_2class_temp",
+      "test_raw_c_mass_summary": {
+        "mean": 0.0326071750412094,
+        "p50": 0.022348998203236603,
+        "p95": 0.09766482477333682,
+        "max": 0.19684199114708595,
+        "raw_c_dominant_rate": 0.0
+      },
+      "variants": {
+        "frozen_original_3class_2class_temp": {
+          "temperature": 2.8166029781272948,
+          "frozen_kill_threshold": 0.95619512314363,
+          "cal_feasible_under_f_cap": true,
+          "cal_metrics": {
+            "nll": 0.5798362240579172,
+            "ece": 0.14137009945032392,
+            "brier": 0.19256382477105172,
+            "kill_share_k": 0.008795074758135445,
+            "false_kill_rate_among_killed": 0.1
+          },
+          "test_metrics": {
+            "headline_score": 0.4375595698777386,
+            "ece": 0.13013683105386498,
+            "adaptive_ece": 0.13836717263515683,
+            "brier": 0.16833518568591496,
+            "bss": 0.30410327105928225,
+            "nll": 0.5109732901005624,
+            "kill_share_k": 0.0035650623885918,
+            "false_kill_rate_among_killed": 0.0,
+            "viable_loss_rate_among_viable": 0.0,
+            "dead_recall": 0.006042296072507553,
+            "viable_retention": 1.0,
+            "balanced_accuracy": 0.5030211480362538,
+            "cost_model_token_equiv_saving": 1.040998217468806,
+            "effective_unsure_abstention_rate": 0.7959001782531194,
+            "decisive_coverage_rate": 0.20409982174688057
+          },
+          "test_stratified_by_raw_c_mass": [
+            {
+              "stratum": "c_lt_0.01",
+              "n": 394,
+              "c_mass_mean": 0.0025414262812718654,
+              "dead_rate": 0.7055837563451777,
+              "ece": 0.09702889795085291,
+              "brier": 0.1042431166442573,
+              "nll": 0.3576342834086678,
+              "kill_share_k": 0.01015228426395939,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.01_to_0.05",
+              "n": 438,
+              "c_mass_mean": 0.027740405622384383,
+              "dead_rate": 0.4680365296803653,
+              "ece": 0.20458959679468716,
+              "brier": 0.17238046839239493,
+              "nll": 0.52916267277837,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.05_to_0.20",
+              "n": 290,
+              "c_mass_mean": 0.08080562337521198,
+              "dead_rate": 0.6172413793103448,
+              "ece": 0.141775338068834,
+              "brier": 0.24930222491686282,
+              "nll": 0.6918305970789305,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_ge_0.20",
+              "n": 0
+            }
+          ]
+        },
+        "conditional_binary_p_b_given_ab": {
+          "temperature": 2.8166029781272948,
+          "frozen_kill_threshold": 0.9754817865564689,
+          "cal_feasible_under_f_cap": true,
+          "cal_metrics": {
+            "nll": 0.5788222382716725,
+            "ece": 0.17496729541361888,
+            "brier": 0.19015395122010145,
+            "kill_share_k": 0.00043975373790677223,
+            "false_kill_rate_among_killed": 0.0
+          },
+          "test_metrics": {
+            "headline_score": 0.4500394498480587,
+            "ece": 0.10666831844253408,
+            "adaptive_ece": 0.1197471794224934,
+            "brier": 0.16019867250249267,
+            "bss": 0.3377395716713911,
+            "nll": 0.49582691229508025,
+            "kill_share_k": 0.004456327985739751,
+            "false_kill_rate_among_killed": 0.0,
+            "viable_loss_rate_among_viable": 0.0,
+            "dead_recall": 0.0075528700906344415,
+            "viable_retention": 1.0,
+            "balanced_accuracy": 0.5037764350453172,
+            "cost_model_token_equiv_saving": 1.793226381461676,
+            "effective_unsure_abstention_rate": 0.7950089126559715,
+            "decisive_coverage_rate": 0.2049910873440285
+          },
+          "test_stratified_by_raw_c_mass": [
+            {
+              "stratum": "c_lt_0.01",
+              "n": 394,
+              "c_mass_mean": 0.0025414262812718654,
+              "dead_rate": 0.7055837563451777,
+              "ece": 0.06515633025716716,
+              "brier": 0.1045243305403925,
+              "nll": 0.3641310144361034,
+              "kill_share_k": 0.012690355329949238,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.01_to_0.05",
+              "n": 438,
+              "c_mass_mean": 0.027740405622384383,
+              "dead_rate": 0.4680365296803653,
+              "ece": 0.17909364729276894,
+              "brier": 0.16823137600296081,
+              "nll": 0.5198865157826914,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.05_to_0.20",
+              "n": 290,
+              "c_mass_mean": 0.08080562337521198,
+              "dead_rate": 0.6172413793103448,
+              "ece": 0.056418164659629205,
+              "brier": 0.22370683319167342,
+              "nll": 0.6384133861877117,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_ge_0.20",
+              "n": 0
+            }
+          ]
+        },
+        "direct_binary_full_prob_logsumexp": {
+          "temperature": 2.585332200027703,
+          "frozen_kill_threshold": 0.9781684317831831,
+          "cal_feasible_under_f_cap": true,
+          "cal_metrics": {
+            "nll": 0.581692372617719,
+            "ece": 0.15913442310081344,
+            "brier": 0.19001962093352667,
+            "kill_share_k": 0.005716798592788039,
+            "false_kill_rate_among_killed": 0.07692307692307693
+          },
+          "test_metrics": {
+            "headline_score": 0.45333118899279246,
+            "ece": 0.10013419156453196,
+            "adaptive_ece": 0.11218035845014071,
+            "brier": 0.16005712006160225,
+            "bss": 0.3383247486811045,
+            "nll": 0.4949489042407787,
+            "kill_share_k": 0.004456327985739751,
+            "false_kill_rate_among_killed": 0.0,
+            "viable_loss_rate_among_viable": 0.0,
+            "dead_recall": 0.0075528700906344415,
+            "viable_retention": 1.0,
+            "balanced_accuracy": 0.5037764350453172,
+            "cost_model_token_equiv_saving": 1.793226381461676,
+            "effective_unsure_abstention_rate": 0.7896613190730838,
+            "decisive_coverage_rate": 0.2103386809269162
+          },
+          "test_stratified_by_raw_c_mass": [
+            {
+              "stratum": "c_lt_0.01",
+              "n": 394,
+              "c_mass_mean": 0.0025414262812718654,
+              "dead_rate": 0.7055837563451777,
+              "ece": 0.0642568344883376,
+              "brier": 0.1031065038996539,
+              "nll": 0.3593590551657191,
+              "kill_share_k": 0.012690355329949238,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.01_to_0.05",
+              "n": 438,
+              "c_mass_mean": 0.027740405622384383,
+              "dead_rate": 0.4680365296803653,
+              "ece": 0.17866553875447522,
+              "brier": 0.16598894422391103,
+              "nll": 0.5149212076556277,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_0.05_to_0.20",
+              "n": 290,
+              "c_mass_mean": 0.08080562337521198,
+              "dead_rate": 0.6172413793103448,
+              "ece": 0.05560612330124358,
+              "brier": 0.22847230552614156,
+              "nll": 0.6489990133437775,
+              "kill_share_k": 0.0,
+              "false_kill_rate_among_killed": 0.0,
+              "viable_loss_rate_among_viable": 0.0
+            },
+            {
+              "stratum": "c_ge_0.20",
+              "n": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

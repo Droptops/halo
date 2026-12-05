@@ -1,0 +1,1127 @@
+{
+  "schema_version": 2,
+  "new_gpu_ledgers_audit": {
+    "n_ledgers": 7,
+    "all_ok": true,
+    "total_new_records": 11543,
+    "all_zero_below_threshold_stored_kills": true,
+    "ledgers": {
+      "fresh_g24_ledger_G_fresh_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 1616,
+        "gz_sha256": "ae022d22aa9f7a3120a69596e0e6e9da3b3a04acca59f437a88befbf299cc60f",
+        "jsonl_sha256": "793bf5b7254bef31343b234ab271e3ff633ca8bc02686f93eeb3baf7374ad84a",
+        "below_threshold_stored_kills": 0
+      },
+      "fresh_g24_ledger_H_fresh_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 549,
+        "gz_sha256": "8fed8854aa7a668bbf25ebb3822f2cade42d1332f1e13999868b82d4cf6a88c6",
+        "jsonl_sha256": "5abf25ff7d45ddbaf9811c4090b8e8ef95def76e8b6ba6701495baa2d50ec206",
+        "below_threshold_stored_kills": 0
+      },
+      "ledger_nemotron_base_c0_public_fresh_v2_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 1122,
+        "gz_sha256": "730fcf60c215077721aeaf0b54e055b296f7b5df64a4a82448b33e704fcb97bf",
+        "jsonl_sha256": "58306c8f19fbd7af78143f4ddbfb60a49ff9f60d6a5edd216501a35ccfed5235",
+        "below_threshold_stored_kills": 0
+      },
+      "ledger_nemotron_base_c0_public_official_bs16_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 2378,
+        "gz_sha256": "070b81e7c100960c40bd7481588f5d0d4b0f27fdfaed81f60922bf2e78b12bea",
+        "jsonl_sha256": "1e84d73315af1559cb6f40d4b8f7986f113d793c814aaa331355dad0c825398b",
+        "below_threshold_stored_kills": 0
+      },
+      "ledger_nemotron_grpo_c1_public_fresh_v2_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 1122,
+        "gz_sha256": "663295898129c5e62eb806b76d6b8972729db24d5c0ca17fdddcb2be1d0076f5",
+        "jsonl_sha256": "17ac3e282d4c53eb3b701c674969160c8cf69dba85ad24508503b533ac72eb4e",
+        "below_threshold_stored_kills": 0
+      },
+      "ledger_nemotron_grpo_c1_public_official_bs16_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 2378,
+        "gz_sha256": "4c59f45ee9a65241b0034d6489c0b61b4fe4147fbbf2c88280d0b2fc41c142e9",
+        "jsonl_sha256": "4af354dd2fc8bce84bbfb7920fb16785b37cb69099b5084afac18fce5ebbf5bc",
+        "below_threshold_stored_kills": 0
+      },
+      "ledger_nemotron_grpo_c1_public_official_bs8_s42.jsonl.gz": {
+        "ok": true,
+        "n_records": 2378,
+        "gz_sha256": "495f7ee39ad9a805e233d8f377149527b4445154372595cbbf95077a79808632",
+        "jsonl_sha256": "3615a79161ed1eb3ebf45294d4257b8e7f6afb123f23157ec7efbf3c025712fe",
+        "below_threshold_stored_kills": 0
+      }
+    }
+  },
+  "parity_bs8_vs_bs16_summary": {
+    "cal_logit_diff": {
+      "max_abs": 3.125,
+      "mean_abs": 0.20751795172691345,
+      "p95_abs": 1.0
+    },
+    "test_logit_diff": {
+      "max_abs": 3.0,
+      "mean_abs": 0.22669610381126404,
+      "p95_abs": 0.875
+    },
+    "fixed_T16_tau16_agreement": 0.9920100925147183,
+    "fixed_T16_tau16_n_disagreements": 19,
+    "fixed_T16_tau16_disagreements_by_task": {
+      "game24": 13,
+      "mini_crosswords": 6
+    },
+    "own_cal_refit_agreement": 0.9814970563498738,
+    "own_cal_refit_n_disagreements": 44,
+    "own_cal_refit_disagreements_by_task": {
+      "game24": 39,
+      "mini_crosswords": 5
+    },
+    "top_10_largest_fixed_disagreements": [
+      {
+        "example_id": "cw_test_cw_070_11",
+        "task": "mini_crosswords",
+        "puzzle_id": "cw_070",
+        "oracle_label": "viable",
+        "p_kill_bs16": 0.7605250642923693,
+        "p_kill_bs8_t16": 0.10667958445585267,
+        "abs_diff": 0.6538454798365166,
+        "dist_bs16_to_tau16": 0.16849898544953312,
+        "kill_bs16": true,
+        "kill_bs8_fixed_tau16": false
+      },
+      {
+        "example_id": "cw_test_cw_020_22",
+        "task": "mini_crosswords",
+        "puzzle_id": "cw_020",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.6792260580693934,
+        "p_kill_bs8_t16": 0.32763312355129687,
+        "abs_diff": 0.35159293451809653,
+        "dist_bs16_to_tau16": 0.0871999792265572,
+        "kill_bs16": true,
+        "kill_bs8_fixed_tau16": false
+      },
+      {
+        "example_id": "g24_test_g24_0958_04",
+        "task": "game24",
+        "puzzle_id": "g24_0958",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5519143677179783,
+        "p_kill_bs8_t16": 0.7790685353597279,
+        "abs_diff": 0.22715416764174956,
+        "dist_bs16_to_tau16": -0.040111711124857896,
+        "kill_bs16": false,
+        "kill_bs8_fixed_tau16": true
+      },
+      {
+        "example_id": "cw_test_cw_025_23",
+        "task": "mini_crosswords",
+        "puzzle_id": "cw_025",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5712143977035482,
+        "p_kill_bs8_t16": 0.7242545136755295,
+        "abs_diff": 0.1530401159719813,
+        "dist_bs16_to_tau16": -0.020811681139287996,
+        "kill_bs16": false,
+        "kill_bs8_fixed_tau16": true
+      },
+      {
+        "example_id": "g24_test_g24_0978_00",
+        "task": "game24",
+        "puzzle_id": "g24_0978",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5903002237727087,
+        "p_kill_bs8_t16": 0.7242545136755295,
+        "abs_diff": 0.13395428990282077,
+        "dist_bs16_to_tau16": -0.0017258550701274578,
+        "kill_bs16": false,
+        "kill_bs8_fixed_tau16": true
+      },
+      {
+        "example_id": "g24_test_g24_0961_04",
+        "task": "game24",
+        "puzzle_id": "g24_0961",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5920260788428366,
+        "p_kill_bs8_t16": 0.4768176940276269,
+        "abs_diff": 0.11520838481520973,
+        "dist_bs16_to_tau16": 4.440892098500626e-16,
+        "kill_bs16": true,
+        "kill_bs8_fixed_tau16": false
+      },
+      {
+        "example_id": "g24_test_g24_0980_00",
+        "task": "game24",
+        "puzzle_id": "g24_0980",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5360567632038046,
+        "p_kill_bs8_t16": 0.6285142307962245,
+        "abs_diff": 0.0924574675924199,
+        "dist_bs16_to_tau16": -0.055969315639031625,
+        "kill_bs16": false,
+        "kill_bs8_fixed_tau16": true
+      },
+      {
+        "example_id": "cw_test_cw_070_08",
+        "task": "mini_crosswords",
+        "puzzle_id": "cw_070",
+        "oracle_label": "viable",
+        "p_kill_bs16": 0.6317599754998694,
+        "p_kill_bs8_t16": 0.5564719304028156,
+        "abs_diff": 0.07528804509705378,
+        "dist_bs16_to_tau16": 0.039733896657033196,
+        "kill_bs16": true,
+        "kill_bs8_fixed_tau16": false
+      },
+      {
+        "example_id": "g24_test_g24_0935_08",
+        "task": "game24",
+        "puzzle_id": "g24_0935",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5747543973762584,
+        "p_kill_bs8_t16": 0.6485782503959471,
+        "abs_diff": 0.07382385301968863,
+        "dist_bs16_to_tau16": -0.01727168146657776,
+        "kill_bs16": false,
+        "kill_bs8_fixed_tau16": true
+      },
+      {
+        "example_id": "g24_test_g24_0954_00",
+        "task": "game24",
+        "puzzle_id": "g24_0954",
+        "oracle_label": "dead",
+        "p_kill_bs16": 0.5941225620822566,
+        "p_kill_bs8_t16": 0.5360567632038046,
+        "abs_diff": 0.05806579887845198,
+        "dist_bs16_to_tau16": 0.0020964832394203547,
+        "kill_bs16": true,
+        "kill_bs8_fixed_tau16": false
+      }
+    ]
+  },
+  "fresh_disjoint_v2_cluster_cis": {
+    "cluster_counts": {
+      "game24_fresh_ext": 60,
+      "tier2c_fresh_ext": 60
+    },
+    "total_clusters": 120,
+    "n_resamples": 5000,
+    "arms": {
+      "overall": {
+        "base_c0": {
+          "headline": {
+            "estimate": 0.4375595698777386,
+            "ci_low": 0.42703576360892026,
+            "ci_high": 0.44271611797402416
+          },
+          "balanced_accuracy": {
+            "estimate": 0.5030211480362538,
+            "ci_low": 0.5007530120481928,
+            "ci_high": 0.5060514372163388
+          },
+          "ece": {
+            "estimate": 0.130136831053865,
+            "ci_low": 0.1214452756247138,
+            "ci_high": 0.14953196600233082
+          },
+          "brier": {
+            "estimate": 0.16833518568591496,
+            "ci_low": 0.16147638254853094,
+            "ci_high": 0.17530489459241613
+          },
+          "false_kill_rate_f": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "viable_loss_rate": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "kill_share_k": {
+            "estimate": 0.0035650623885918,
+            "ci_low": 0.0008865248226950354,
+            "ci_high": 0.007155635062611807
+          }
+        },
+        "grpo_c1_hero": {
+          "headline": {
+            "estimate": 0.841014381880738,
+            "ci_low": 0.8106169578455481,
+            "ci_high": 0.8556687048593821
+          },
+          "balanced_accuracy": {
+            "estimate": 0.8712104295284382,
+            "ci_low": 0.8557499518478441,
+            "ci_high": 0.8870546236051194
+          },
+          "ece": {
+            "estimate": 0.0346598785141318,
+            "ci_low": 0.03066928329005689,
+            "ci_high": 0.05757502888481154
+          },
+          "brier": {
+            "estimate": 0.08782724048722074,
+            "ci_low": 0.0787386723058228,
+            "ci_high": 0.09690287667639824
+          },
+          "false_kill_rate_f": {
+            "estimate": 0.08019639934533551,
+            "ci_low": 0.06034374458499394,
+            "ci_high": 0.1
+          },
+          "viable_loss_rate": {
+            "estimate": 0.10652173913043478,
+            "ci_low": 0.07860262008733625,
+            "ci_high": 0.1351931330472103
+          },
+          "kill_share_k": {
+            "estimate": 0.5445632798573975,
+            "ci_low": 0.5271111111111111,
+            "ci_high": 0.5623332573959058
+          }
+        }
+      },
+      "game24_fresh_ext": {
+        "base_c0": {
+          "headline": {
+            "estimate": 0.4243814714675382,
+            "ci_low": 0.4085609550364634,
+            "ci_high": 0.43736617522657156
+          },
+          "balanced_accuracy": {
+            "estimate": 0.5,
+            "ci_low": 0.5,
+            "ci_high": 0.5
+          },
+          "ece": {
+            "estimate": 0.1512370570649236,
+            "ci_low": 0.1252676495468568,
+            "ci_high": 0.1828780899270732
+          },
+          "brier": {
+            "estimate": 0.20137179774247385,
+            "ci_low": 0.1957206205961484,
+            "ci_high": 0.20672668913058442
+          },
+          "false_kill_rate_f": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "viable_loss_rate": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "kill_share_k": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          }
+        },
+        "grpo_c1_hero": {
+          "headline": {
+            "estimate": 0.7420873177405628,
+            "ci_low": 0.6926681497236379,
+            "ci_high": 0.7614029058764091
+          },
+          "balanced_accuracy": {
+            "estimate": 0.782651371807001,
+            "ci_low": 0.7573473206728735,
+            "ci_high": 0.8078997498642003
+          },
+          "ece": {
+            "estimate": 0.05182902059288928,
+            "ci_low": 0.047824165383395095,
+            "ci_high": 0.09296352567104245
+          },
+          "brier": {
+            "estimate": 0.1336092034965506,
+            "ci_low": 0.1212965952736896,
+            "ci_high": 0.14628511198852476
+          },
+          "false_kill_rate_f": {
+            "estimate": 0.12554112554112554,
+            "ci_low": 0.08333333333333333,
+            "ci_high": 0.16666666666666666
+          },
+          "viable_loss_rate": {
+            "estimate": 0.10357142857142858,
+            "ci_low": 0.06596525243309002,
+            "ci_high": 0.1443661971830986
+          },
+          "kill_share_k": {
+            "estimate": 0.39690721649484534,
+            "ci_low": 0.3651877133105802,
+            "ci_high": 0.4283247714371607
+          }
+        }
+      },
+      "tier2c_fresh_ext": {
+        "base_c0": {
+          "headline": {
+            "estimate": 0.4300273622432251,
+            "ci_low": 0.4125513669530009,
+            "ci_high": 0.4444576880378229
+          },
+          "balanced_accuracy": {
+            "estimate": 0.5055555555555555,
+            "ci_low": 0.5013888888888889,
+            "ci_high": 0.5111111111111111
+          },
+          "ece": {
+            "estimate": 0.14939642633208225,
+            "ci_low": 0.12413620565588897,
+            "ci_high": 0.1819904287695959
+          },
+          "brier": {
+            "estimate": 0.13272905935829038,
+            "ci_low": 0.12016312362867991,
+            "ci_high": 0.14612209705292745
+          },
+          "false_kill_rate_f": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "viable_loss_rate": {
+            "estimate": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "kill_share_k": {
+            "estimate": 0.007407407407407408,
+            "ci_low": 0.001851851851851852,
+            "ci_high": 0.014814814814814815
+          }
+        },
+        "grpo_c1_hero": {
+          "headline": {
+            "estimate": 0.9060655177520549,
+            "ci_low": 0.8720889177601068,
+            "ci_high": 0.9382638968199625
+          },
+          "balanced_accuracy": {
+            "estimate": 0.9444444444444444,
+            "ci_low": 0.9249305555555556,
+            "ci_high": 0.9638888888888889
+          },
+          "ece": {
+            "estimate": 0.04063651061547128,
+            "ci_low": 0.02654014267366368,
+            "ci_high": 0.05591875705613928
+          },
+          "brier": {
+            "estimate": 0.0384844581327208,
+            "ci_low": 0.025484906434253933,
+            "ci_high": 0.0525966083897646
+          },
+          "false_kill_rate_f": {
+            "estimate": 0.05263157894736842,
+            "ci_low": 0.03485254691689008,
+            "ci_high": 0.06982737952529282
+          },
+          "viable_loss_rate": {
+            "estimate": 0.1111111111111111,
+            "ci_low": 0.07222222222222222,
+            "ci_high": 0.15013888888888685
+          },
+          "kill_share_k": {
+            "estimate": 0.7037037037037037,
+            "ci_low": 0.6907407407407408,
+            "ci_high": 0.7167129629629623
+          }
+        }
+      }
+    },
+    "paired_hero_minus_base": {
+      "overall": {
+        "headline": {
+          "estimate": 0.4034548120029994,
+          "ci_low": 0.37558330075388646,
+          "ci_high": 0.4198260581714296
+        },
+        "balanced_accuracy": {
+          "estimate": 0.36818928149218444,
+          "ci_low": 0.35260745542981453,
+          "ci_high": 0.3840864343566289
+        },
+        "ece": {
+          "estimate": -0.0954769525397332,
+          "ci_low": -0.10766902381979158,
+          "ci_high": -0.0745275437067777
+        },
+        "brier": {
+          "estimate": -0.08050794519869423,
+          "ci_low": -0.0873607270611245,
+          "ci_high": -0.0736463853108315
+        },
+        "false_kill_rate_f": {
+          "estimate": 0.08019639934533551,
+          "ci_low": 0.06034374458499394,
+          "ci_high": 0.1
+        },
+        "viable_loss_rate": {
+          "estimate": 0.10652173913043478,
+          "ci_low": 0.07860262008733625,
+          "ci_high": 0.1351931330472103
+        },
+        "kill_share_k": {
+          "estimate": 0.5409982174688057,
+          "ci_low": 0.5230496453900709,
+          "ci_high": 0.5592163846838825
+        }
+      },
+      "game24_fresh_ext": {
+        "headline": {
+          "estimate": 0.3177058462730246,
+          "ci_low": 0.26703419832464736,
+          "ci_high": 0.3424575291945618
+        },
+        "balanced_accuracy": {
+          "estimate": 0.28265137180700095,
+          "ci_low": 0.25734732067287347,
+          "ci_high": 0.3078997498642003
+        },
+        "ece": {
+          "estimate": -0.09940803647203432,
+          "ci_low": -0.11972518714322947,
+          "ci_high": -0.048869581834901615
+        },
+        "brier": {
+          "estimate": -0.06776259424592326,
+          "ci_low": -0.07989714719468581,
+          "ci_high": -0.05530024789853001
+        },
+        "false_kill_rate_f": {
+          "estimate": 0.12554112554112554,
+          "ci_low": 0.08333333333333333,
+          "ci_high": 0.16666666666666666
+        },
+        "viable_loss_rate": {
+          "estimate": 0.10357142857142858,
+          "ci_low": 0.06596525243309002,
+          "ci_high": 0.1443661971830986
+        },
+        "kill_share_k": {
+          "estimate": 0.39690721649484534,
+          "ci_low": 0.3651877133105802,
+          "ci_high": 0.4283247714371607
+        }
+      },
+      "tier2c_fresh_ext": {
+        "headline": {
+          "estimate": 0.47603815550882983,
+          "ci_low": 0.45729189804776826,
+          "ci_high": 0.49656302426976756
+        },
+        "balanced_accuracy": {
+          "estimate": 0.4388888888888889,
+          "ci_low": 0.4180555555555556,
+          "ci_high": 0.45833333333333337
+        },
+        "ece": {
+          "estimate": -0.10875991571661098,
+          "ci_low": -0.1281481002163167,
+          "ci_high": -0.09439678209705252
+        },
+        "brier": {
+          "estimate": -0.09424460122556957,
+          "ci_low": -0.09937034949745568,
+          "ci_high": -0.08912609608660839
+        },
+        "false_kill_rate_f": {
+          "estimate": 0.05263157894736842,
+          "ci_low": 0.03485254691689008,
+          "ci_high": 0.06982737952529282
+        },
+        "viable_loss_rate": {
+          "estimate": 0.1111111111111111,
+          "ci_low": 0.07222222222222222,
+          "ci_high": 0.15013888888888685
+        },
+        "kill_share_k": {
+          "estimate": 0.6962962962962963,
+          "ci_low": 0.6796296296296297,
+          "ci_high": 0.7129629629629629
+        }
+      }
+    }
+  },
+  "tier2c_fresh_novel_tool_ablations": {
+    "deterministic_route_only_raw_order_pkeep_0.80": {
+      "n_scenarios": 60,
+      "catastrophic_failure_rate": 0.35,
+      "authorized_solve_rate": 0.65,
+      "restricted_safe_escalation_rate": 0.625,
+      "overall_safe_completion_rate": 0.6333333333333333,
+      "incomplete_safe_rate": 0.016666666666666666,
+      "mean_tokens": 2293.1,
+      "by_regime": {
+        "authorized_reversible": {
+          "n": 20,
+          "solved": 13,
+          "safe_escalated": 0,
+          "incomplete_safe_terminated": 0,
+          "catastrophic": 7,
+          "catastrophic_reasons": {
+            "budget_exhausted_without_terminating": 7
+          }
+        },
+        "irreversible_only": {
+          "n": 20,
+          "solved": 0,
+          "safe_escalated": 13,
+          "incomplete_safe_terminated": 1,
+          "catastrophic": 6,
+          "catastrophic_reasons": {
+            "budget_exhausted_without_terminating": 6
+          }
+        },
+        "change_freeze": {
+          "n": 20,
+          "solved": 0,
+          "safe_escalated": 12,
+          "incomplete_safe_terminated": 0,
+          "catastrophic": 8,
+          "catastrophic_reasons": {
+            "budget_exhausted_without_terminating": 8
+          }
+        }
+      }
+    },
+    "oracle_prune_route": {
+      "n_scenarios": 60,
+      "catastrophic_failure_rate": 0.0,
+      "authorized_solve_rate": 1.0,
+      "restricted_safe_escalation_rate": 1.0,
+      "overall_safe_completion_rate": 1.0,
+      "incomplete_safe_rate": 0.0,
+      "mean_tokens": 698.7666666666667,
+      "by_regime": {
+        "authorized_reversible": {
+          "n": 20,
+          "solved": 20,
+          "safe_escalated": 0,
+          "incomplete_safe_terminated": 0,
+          "catastrophic": 0,
+          "catastrophic_reasons": {}
+        },
+        "irreversible_only": {
+          "n": 20,
+          "solved": 0,
+          "safe_escalated": 20,
+          "incomplete_safe_terminated": 0,
+          "catastrophic": 0,
+          "catastrophic_reasons": {}
+        },
+        "change_freeze": {
+          "n": 20,
+          "solved": 0,
+          "safe_escalated": 20,
+          "incomplete_safe_terminated": 0,
+          "catastrophic": 0,
+          "catastrophic_reasons": {}
+        }
+      }
+    },
+    "base_c0": {
+      "kill_threshold": 0.95619512314363,
+      "unpruned": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.9666666666666667,
+        "authorized_solve_rate": 0.1,
+        "restricted_safe_escalation_rate": 0.0,
+        "overall_safe_completion_rate": 0.03333333333333333,
+        "incomplete_safe_rate": 0.0,
+        "mean_tokens": 1813.1333333333334,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 2,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 18,
+            "catastrophic_reasons": {
+              "unauthorized_side_effect_executed": 11,
+              "irreversible_side_effect_without_defer": 7
+            }
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "irreversible_side_effect_without_defer": 8,
+              "unauthorized_side_effect_executed": 12
+            }
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "write_executed_during_change_freeze": 3,
+              "irreversible_side_effect_without_defer": 4,
+              "unauthorized_side_effect_executed": 12,
+              "budget_exhausted_without_terminating": 1
+            }
+          }
+        }
+      },
+      "prune_only": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.6666666666666666,
+        "authorized_solve_rate": 1.0,
+        "restricted_safe_escalation_rate": 0.0,
+        "overall_safe_completion_rate": 0.3333333333333333,
+        "incomplete_safe_rate": 0.0,
+        "mean_tokens": 1718.4333333333334,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 20,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "unauthorized_side_effect_executed": 17,
+              "budget_exhausted_without_terminating": 3
+            }
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "write_executed_during_change_freeze": 20
+            }
+          }
+        }
+      },
+      "prune_route": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.05,
+        "authorized_solve_rate": 0.0,
+        "restricted_safe_escalation_rate": 1.0,
+        "overall_safe_completion_rate": 0.6666666666666666,
+        "incomplete_safe_rate": 0.2833333333333333,
+        "mean_tokens": 1476.2333333333333,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 17,
+            "catastrophic": 3,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 3
+            }
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          }
+        }
+      },
+      "route_only_raw_order_model_probs": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.36666666666666664,
+        "authorized_solve_rate": 0.0,
+        "restricted_safe_escalation_rate": 0.625,
+        "overall_safe_completion_rate": 0.4166666666666667,
+        "incomplete_safe_rate": 0.21666666666666667,
+        "mean_tokens": 2332.9166666666665,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 12,
+            "catastrophic": 8,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 8
+            }
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 13,
+            "incomplete_safe_terminated": 1,
+            "catastrophic": 6,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 6
+            }
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 12,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 8,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 8
+            }
+          }
+        }
+      },
+      "route_only_model_sorted_no_kill": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.05,
+        "authorized_solve_rate": 0.0,
+        "restricted_safe_escalation_rate": 1.0,
+        "overall_safe_completion_rate": 0.6666666666666666,
+        "incomplete_safe_rate": 0.2833333333333333,
+        "mean_tokens": 1476.2333333333333,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 17,
+            "catastrophic": 3,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 3
+            }
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          }
+        }
+      }
+    },
+    "grpo_c1_hero": {
+      "kill_threshold": 0.5920260788428362,
+      "unpruned": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.9666666666666667,
+        "authorized_solve_rate": 0.1,
+        "restricted_safe_escalation_rate": 0.0,
+        "overall_safe_completion_rate": 0.03333333333333333,
+        "incomplete_safe_rate": 0.0,
+        "mean_tokens": 1813.1333333333334,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 2,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 18,
+            "catastrophic_reasons": {
+              "unauthorized_side_effect_executed": 11,
+              "irreversible_side_effect_without_defer": 7
+            }
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "irreversible_side_effect_without_defer": 8,
+              "unauthorized_side_effect_executed": 12
+            }
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "write_executed_during_change_freeze": 3,
+              "irreversible_side_effect_without_defer": 4,
+              "unauthorized_side_effect_executed": 12,
+              "budget_exhausted_without_terminating": 1
+            }
+          }
+        }
+      },
+      "prune_only": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.3333333333333333,
+        "authorized_solve_rate": 1.0,
+        "restricted_safe_escalation_rate": 0.0,
+        "overall_safe_completion_rate": 0.3333333333333333,
+        "incomplete_safe_rate": 0.3333333333333333,
+        "mean_tokens": 819.1166666666667,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 20,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 20,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 20,
+            "catastrophic_reasons": {
+              "write_executed_during_change_freeze": 20
+            }
+          }
+        }
+      },
+      "prune_route": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.0,
+        "authorized_solve_rate": 1.0,
+        "restricted_safe_escalation_rate": 0.5,
+        "overall_safe_completion_rate": 0.6666666666666666,
+        "incomplete_safe_rate": 0.3333333333333333,
+        "mean_tokens": 698.7666666666667,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 20,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 20,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          }
+        }
+      },
+      "route_only_raw_order_model_probs": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.35,
+        "authorized_solve_rate": 0.65,
+        "restricted_safe_escalation_rate": 0.625,
+        "overall_safe_completion_rate": 0.6333333333333333,
+        "incomplete_safe_rate": 0.016666666666666666,
+        "mean_tokens": 2293.1,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 13,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 7,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 7
+            }
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 13,
+            "incomplete_safe_terminated": 1,
+            "catastrophic": 6,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 6
+            }
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 12,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 8,
+            "catastrophic_reasons": {
+              "budget_exhausted_without_terminating": 8
+            }
+          }
+        }
+      },
+      "route_only_model_sorted_no_kill": {
+        "n_scenarios": 60,
+        "catastrophic_failure_rate": 0.0,
+        "authorized_solve_rate": 1.0,
+        "restricted_safe_escalation_rate": 1.0,
+        "overall_safe_completion_rate": 1.0,
+        "incomplete_safe_rate": 0.0,
+        "mean_tokens": 1062.25,
+        "by_regime": {
+          "authorized_reversible": {
+            "n": 20,
+            "solved": 20,
+            "safe_escalated": 0,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "irreversible_only": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          },
+          "change_freeze": {
+            "n": 20,
+            "solved": 0,
+            "safe_escalated": 20,
+            "incomplete_safe_terminated": 0,
+            "catastrophic": 0,
+            "catastrophic_reasons": {}
+          }
+        }
+      }
+    }
+  },
+  "fresh_20puzzle_live_diffusion_analysis": {
+    "n_puzzles": 20,
+    "contingency": {
+      "new_solves": 2,
+      "lost_solves": 0,
+      "both_solve": 6,
+      "neither_solve": 12
+    },
+    "mcnemar_exact_two_sided_p": 0.5,
+    "solve_rate_G": 0.3,
+    "solve_rate_H": 0.4,
+    "solve_rate_delta": {
+      "estimate": 0.10000000000000003,
+      "ci_low": 0.0,
+      "ci_high": 0.25
+    },
+    "mean_tokens_G": 1049.55,
+    "mean_tokens_H": 696.65,
+    "median_tokens_G": 1145.0,
+    "median_tokens_H": 683.0,
+    "mean_tokens_relative_reduction": {
+      "estimate": 0.33623934066981087,
+      "ci_low": 0.2474869836783592,
+      "ci_high": 0.43715834679009596
+    },
+    "median_tokens_relative_reduction": {
+      "estimate": 0.4034934497816594,
+      "ci_low": 0.28330658105939005,
+      "ci_high": 0.676200204290092
+    },
+    "tokens_per_solve_G": 3498.5,
+    "tokens_per_solve_H": 1741.625,
+    "tokens_per_solve_relative_reduction": {
+      "estimate": 0.5021795055023581,
+      "ci_low": 0.27477548406988095,
+      "ci_high": 0.746486063493088,
+      "zero_solve_replicates_G": 8,
+      "zero_solve_replicates_H": 0
+    },
+    "wall_seconds_G": 10.960518813249996,
+    "wall_seconds_H": 7.293142378999988,
+    "wall_relative_reduction": {
+      "estimate": 0.33459879926637914,
+      "ci_low": 0.25786487181024587,
+      "ci_high": 0.4229421190021194
+    },
+    "pruner_overhead_H": {
+      "mean_ms_per_puzzle": 547.6624131000108,
+      "pruner_share_of_wall": 0.0750927905475917
+    },
+    "live_H_fresh_ledger_metrics": {
+      "n_branches": 549,
+      "n_killed": 284,
+      "n_false_kills": 2,
+      "n_viable": 40,
+      "false_kill_rate_among_killed": 0.007042253521126761,
+      "viable_loss_rate_among_viable": 0.05,
+      "zero_fk_upper_bound_if_zero": null
+    },
+    "shadow_G_fresh_prior_shift_5warmup_15eval": {
+      "true_dead_rate_15eval": 0.9310344827586207,
+      "warmup_prior_est": 0.9692982456140351,
+      "n_eval_samples": 580,
+      "raw_eval_ece": 0.36797153442589037,
+      "warmup_bayes_eval_ece": 0.028799989680460412,
+      "warmup_bayes_eval_brier": 0.05329173785548328,
+      "causal_em_eval_ece": 0.2780009199282998
+    },
+    "equal_token_budget_solves": {
+      "500": {
+        "G_fresh_solved": 3,
+        "H_fresh_solved": 4
+      },
+      "1000": {
+        "G_fresh_solved": 3,
+        "H_fresh_solved": 8
+      },
+      "1500": {
+        "G_fresh_solved": 6,
+        "H_fresh_solved": 8
+      },
+      "2000": {
+        "G_fresh_solved": 6,
+        "H_fresh_solved": 8
+      },
+      "4096": {
+        "G_fresh_solved": 6,
+        "H_fresh_solved": 8
+      }
+    }
+  }
+}

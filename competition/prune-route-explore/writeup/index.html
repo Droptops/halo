@@ -202,11 +202,11 @@
       <span class="pill green">Track: ft-nemotron</span>
       <span class="pill blue">NVIDIA Nemotron-3.5-Lightning-30B-A3B</span>
       <span class="pill">Halo 1.3.0 SFT + Offline GRPO</span>
-      <span class="pill pass">54,417 DICE-Verified Ledger Records (18 Ledgers)</span>
+      <span class="pill pass">65,960 DICE-Verified Ledger Records (18 Historical + 7 v2 GPU Ledgers)</span>
     </div>
     <h1>Prune, Route, Explore: Calibrated System-1 Branch Pruning with Nemotron-3.5-Lightning</h1>
     <p class="subtitle">
-      Post-training <code>nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16</code> into a zero-prose, single-token System-1 branch pruner (<code>14.16 ms/branch</code> on 1&times; H200) with <strong>zero general-capability regression</strong>, audited across a SHA-256 pre-registered exact-oracle benchmark, a complete <strong>100-puzzle</strong> same-weights <code>google/diffusiongemma-26B-A4B-it</code> Autoregressive-vs-Diffusion 2&times;2 (plus live Stage-1 SFT ablation), zero-shot GSM8K transfer, and Tier-2B authority-separation stress.
+      Post-training <code>nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16</code> into a zero-prose, single-token System-1 branch pruner (<code>14.16 ms/branch</code> amortized at <code>batch_size=16</code>; <code>82.27 ms</code> mean / <code>96.15 ms</code> median at <code>batch_size=1</code> on 1&times; H200), preserving <code>GSM8K</code> generation (<code>92% &rarr; 94%</code>) and <code>100%</code> open-ended chat with a <code>&minus;2.0 pt</code> <code>ARC-Challenge</code> delta (<code>92.67% &rarr; 90.67%</code>). Audited across a SHA-256 pre-registered exact-oracle benchmark (<code>220</code> puzzle clusters), a complete <strong>100-puzzle</strong> same-weights <code>google/diffusiongemma-26B-A4B-it</code> Autoregressive-vs-Diffusion 2&times;2 (plus live Stage-1 SFT ablation), zero-shot GSM8K transfer, Tier-2B authority-separation stress, and an independent stock <code>hopper-1.3.0</code> zero-token H200 parity + fresh disjoint held-out validation (<code>n=1,122</code> + 20-puzzle live DiffusionGemma search).
     </p>
     <div class="meta-row">
       <span><strong>Team lead: @Droptops</strong> (Manny Villegas)</span>
@@ -218,9 +218,9 @@
 
   <div class="kpi-grid">
     <div class="kpi">
-      <div class="kpi-label">Headline Score (3 Seeds)</div>
+      <div class="kpi-label">Headline Score (220 Clusters)</div>
       <div class="kpi-val">0.8806</div>
-      <div class="kpi-sub">vs <code>0.4245</code> base &middot; <strong>+107.5%</strong> (<code>0.8841</code> HF bs=8)</div>
+      <div class="kpi-sub">95% CI <code>[0.8557, 0.8913]</code> vs <code>0.4245</code> base &middot; <strong>+107.5%</strong></div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Calibrated ECE</div>
@@ -230,17 +230,17 @@
     <div class="kpi">
       <div class="kpi-label">H4 100-Puzzle Diffusion + GRPO</div>
       <div class="kpi-val">8.7&times; faster</div>
-      <div class="kpi-sub"><code>8.06 s</code> vs <code>70.11 s</code> AR unpruned &middot; <strong>39% vs 20%</strong> solve</div>
+      <div class="kpi-sub"><code>8.06 s</code> vs <code>70.11 s</code> AR unpruned &middot; <strong>39% vs 27%</strong> (Holm <code>p=0.036</code>)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Live GRPO vs. SFT Lift</div>
-      <div class="kpi-val">+5 pts / &minus;38% f</div>
-      <div class="kpi-sub"><code>39%</code> vs <code>34%</code> solve &middot; <strong>18 vs 29</strong> live false kills</div>
+      <div class="kpi-label">Fresh Disjoint Held-Out v2</div>
+      <div class="kpi-val">0.8410</div>
+      <div class="kpi-sub">vs <code>0.4376</code> base (<code>n=1,122</code>) &middot; <strong>&minus;40.3%</strong> live med. tok</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Zero Regression &amp; OOD</div>
-      <div class="kpi-val">94% / 91%</div>
-      <div class="kpi-sub"><strong>94%</strong> GSM8K gen (0% collapse) &middot; <strong>91%</strong> OOD pair acc.</div>
+      <div class="kpi-label">Capability &amp; OOD Nuance</div>
+      <div class="kpi-val">94% / 73.5%</div>
+      <div class="kpi-sub">GSM8K gen <code>94%</code>, ARC <code>&minus;2 pts</code> &middot; OOD BalAcc <code>73.5%</code> (ECE <code>0.198</code>)</div>
     </div>
   </div>
 
@@ -262,7 +262,7 @@
       <div class="card">
         <h3>Why <code>Nemotron-3.5-Lightning-30B-A3B</code> Fits System-1</h3>
         <ul>
-          <li><strong>3B active parameters</strong> out of 31.6B total (MoE) + <strong>23 linear-time Mamba-2 layers</strong> (52 layers total) prefill long search states in <em>O(N)</em> time (<code>14.16 ms/branch</code>).</li>
+          <li><strong>3B active parameters</strong> out of 31.6B total (MoE) + <strong>23 linear-time Mamba-2 layers</strong> (52 layers total) prefill long search states in <em>O(N)</em> time (<code>14.16 ms/branch</code> amortized at <code>batch_size=16</code>; <code>82.27 ms</code> mean / <code>96.15 ms</code> median at <code>batch_size=1</code> on H200).</li>
           <li><strong>Exact single-token decision logits:</strong> <code>KEEP/KILL/UNSURE</code> split into multiple tokens in Nemotron&rsquo;s vocabulary, whereas <code>A</code> (<code>1065</code>), <code>B</code> (<code>1066</code>), and <code>C</code> (<code>1067</code>) are exact single tokens immediately after <code>&lt;|im_start|&gt;assistant\n&lt;think&gt;&lt;/think&gt;</code> (<code>enable_thinking=False</code>).</li>
           <li><strong>Calibration is the binding economic term:</strong> Because <code>c_d &ll; T &middot; c_g</code>, cutting false-kill rate <code>f</code> unlocks net savings directly. Base <code>Nemotron-3.5-Lightning</code> starts badly miscalibrated (<code>ECE = 0.1424</code>, <code>f = 60.87%</code>, <code>dead recall = 1.45%</code>), making two-stage Halo post-training essential.</li>
         </ul>
@@ -297,8 +297,8 @@
     </div>
 
     <div class="callout info">
-      <strong>Leakage &amp; Seam Controls (Pre-Registered &amp; Audited):</strong>
-      During dataset audit, we discovered that <code>mini0505.json</code> groups adjacent 5&times;5 Mini Crosswords by shared <code>h1</code> word with up to <strong>24/25 identical letters</strong> against Tree of Thoughts test grids. We excluded all 5 ToT prompt games plus <strong>67 near-duplicate siblings</strong> (same <code>h1</code> family, &ge;2 shared words/clues, or &ge;12/25 matching cells) and split remaining grids by connected components (0% leakage, locked in <code>preregistration.sha256</code>). All <strong>54,417</strong> branch decisions across <strong>18</strong> append-only JSONL ledgers pass DICE interface-attack audits (<code>arXiv:2610.14404</code>; <code>all_ok: true</code>).
+      <strong>Leakage &amp; Seam Controls (Pre-Registered &amp; Deep-Audited):</strong>
+      During dataset audit, we discovered that <code>mini0505.json</code> groups adjacent 5&times;5 Mini Crosswords by shared <code>h1</code> word with up to <strong>24/25 identical letters</strong> against Tree of Thoughts test grids. We excluded all 5 ToT prompt games plus <strong>67 near-duplicate siblings</strong> (same <code>h1</code> family, &ge;2 shared words/clues, or &ge;12/25 matching cells) and split remaining grids by connected components (locked in <code>preregistration.sha256</code>). Independent v2 leakage audits confirmed <strong>0 oracle-label leaks</strong> across all prompts/payloads/54,417 historical ledger rows, <strong>0</strong> exact/normalized prompt duplicates, and <strong>0</strong> Game24 4-number starting-multiset overlap &mdash; while transparently disclosing natural lower-depth Game24 state recurrence (<code>165/303</code> unique intermediate states), incidental Crosswords single-word/clue reuse across unrelated grids (<code>34</code> words / <code>36</code> clues), and shared Tier-2 tool templates (addressed by 100% novel tools in fresh Tier-2C). All <strong>65,960</strong> branch decisions across <strong>25</strong> append-only JSONL ledgers (<code>54,417</code> historical + <code>11,543</code> v2 GPU) pass DICE integrity audits (<code>all_ok: true</code>).
     </div>
   </section>
 
@@ -306,12 +306,12 @@
   <section id="ablation">
     <h2>3. Three-Stage Halo Ablation (Held-Out Exact-Oracle Benchmark)</h2>
     <p>
-      Temperature <code>T</code> and kill threshold <code>&tau;<sub>kill</sub></code> are fitted strictly on the disjoint calibration split (<code>n_cal = 2,274</code>) and frozen before scoring the held-out test split (<code>n_test = 2,378</code>: 998 Game of 24 ToT ranks 901&ndash;1000, 480 clean Mini Crosswords, 900 unseen Tier-2 Agentic branches) across <strong>3 seeds (<code>42, 43, 44</code>)</strong> on 1&times; H200 bf16.
+      Temperature <code>T</code> and kill threshold <code>&tau;<sub>kill</sub></code> are fitted strictly on the disjoint calibration split (<code>n_cal = 2,274</code>) and frozen before scoring the held-out test split (<code>n_test = 2,378</code> across <strong><code>220</code> puzzle clusters</strong>: 100 Game of 24 ToT ranks 901&ndash;1000, 20 clean Mini Crosswords, 100 unseen Tier-2 Agentic scenarios) on 1&times; H200 bf16. Seeds <code>42, 43, 44</code> are <strong>3 deterministic forward repeatability runs</strong> on the fixed split (<code>0.0000</code> prob diff, not 3 independent statistical samples); uncertainty is reported via 5,000-resample stratified puzzle-cluster 95% CIs (<code>Hero &minus; Base = +0.4561 [+0.4285, +0.4714]</code>; offline <code>Hero &minus; SFT = +0.0041 [&minus;0.0114, +0.0158]</code> spans zero). Latency below is amortized batched throughput (<code>bs=16</code>); single-request <code>batch_size=1</code> latency is <code>82.27 ms</code> mean / <code>96.15 ms</code> median (Hero) vs <code>100.74 ms</code> (Base). Saving <code>S / c<sub>g</sub></code> is modeled expected token-equivalents/call.
     </p>
 
     <div class="card">
       <div class="chart-title">Halo Post-Training Progression: Headline Score (Higher Better) vs. Calibrated ECE &amp; Cost Savings</div>
-      <div class="chart-sub">Base Nemotron-3.5-Lightning &rarr; Stage-1 Halo SFT &rarr; Stage-2 Halo SFT + Offline GRPO (Hero, 3-seed mean, n=2,378)</div>
+      <div class="chart-sub">Base Nemotron-3.5-Lightning &rarr; Stage-1 Halo SFT &rarr; Stage-2 Halo SFT + Offline GRPO (Hero, n=2,378 across 220 puzzle clusters)</div>
       <svg viewBox="0 0 860 270" role="img" aria-label="Three-stage Halo ablation bar chart">
         <defs>
           <linearGradient id="gHero" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#76b900"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
@@ -383,71 +383,71 @@
         <thead>
           <tr>
             <th>Model / Stage</th>
-            <th class="num">Seeds</th>
-            <th class="num">Headline</th>
+            <th class="num">Repeat Runs</th>
+            <th class="num">Headline [95% Cluster CI]</th>
             <th class="num">Cal. ECE</th>
             <th class="num">Ad. ECE</th>
             <th class="num">Brier / BSS</th>
-            <th class="num">False-Kill f</th>
+            <th class="num">False-Kill f (Viable Loss)</th>
             <th class="num">Bal. Acc.</th>
-            <th class="num">Saving S</th>
-            <th class="num">Latency</th>
+            <th class="num">Modeled S/c<sub>g</sub></th>
+            <th class="num">Amortized Latency (bs=1)</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td>Base <code>Nemotron-3.5-Lightning</code> (<code>C0</code>)</td>
             <td class="num">3 (42&ndash;44)</td>
-            <td class="num">0.4245</td>
+            <td class="num">0.4245 <code>[0.4158, 0.4307]</code></td>
             <td class="num">0.1424</td>
             <td class="num">0.1496</td>
             <td class="num">0.1893 / 0.2414</td>
-            <td class="num">60.87%</td>
+            <td class="num">60.87% (2.46%)</td>
             <td class="num">49.50%</td>
             <td class="num">+6.68</td>
-            <td class="num">14.37 ms</td>
+            <td class="num">14.37 ms (100.74 ms)</td>
           </tr>
           <tr>
             <td>Stage-1 Halo SFT (<code>C1-SFT</code>, ckpt-180)</td>
             <td class="num">1 (42)</td>
-            <td class="num">0.8765</td>
+            <td class="num">0.8765 <code>[0.8550, 0.8879]</code></td>
             <td class="num">0.0282</td>
             <td class="num">0.0301</td>
             <td class="num">0.0688 / 0.7243</td>
-            <td class="num">6.87%</td>
+            <td class="num">6.87% (7.03%)</td>
             <td class="num">90.19%</td>
             <td class="num">+219.80</td>
-            <td class="num">14.19 ms</td>
+            <td class="num">14.19 ms (&mdash;)</td>
           </tr>
           <tr class="highlight">
             <td>Stage-2 Halo SFT + Offline GRPO (Hero, bs=16)</td>
             <td class="num">3 (42&ndash;44)</td>
-            <td class="num">0.8806</td>
+            <td class="num">0.8806 <code>[0.8557, 0.8913]</code></td>
             <td class="num">0.0202</td>
             <td class="num">0.0207</td>
             <td class="num">0.0688 / 0.7244</td>
-            <td class="num">6.85%</td>
+            <td class="num">6.85% (6.94%)</td>
             <td class="num">89.88%</td>
             <td class="num">+221.29</td>
-            <td class="num">14.16 ms</td>
+            <td class="num">14.16 ms (82.27 ms)</td>
           </tr>
           <tr>
             <td>Public HF Round-Trip Verify (<code>Droptops/...</code>, bs=8)</td>
             <td class="num">1 (42)</td>
-            <td class="num">0.8841</td>
+            <td class="num">0.8841 <code>[0.8600, 0.8952]</code></td>
             <td class="num">0.0192</td>
             <td class="num">0.0193</td>
             <td class="num">0.0683 / 0.7261</td>
-            <td class="num">7.89%</td>
+            <td class="num">7.89% (8.26%)</td>
             <td class="num">90.14%</td>
             <td class="num">+221.63</td>
-            <td class="num">16.14 ms</td>
+            <td class="num">16.14 ms (bs=8)</td>
           </tr>
         </tbody>
       </table>
     </div>
     <p style="color:var(--muted); font-size:0.89rem;">
-      <strong>Merge Parity &amp; HF Round-Trip:</strong> Standalone merged bf16 weights vs. Halo-patched PEFT adapter agreed on <strong>96.88% (31/32)</strong> calibration branches (<code>mean_abs_prob_diff = 0.0170</code>). Pulling the public HF checkpoint at <code>batch_size=8</code> reproduced <code>98.82%</code> decision agreement (<code>mean_abs_p_kill_diff = 0.0073</code>) with <code>headline = 0.8841</code> and <code>ECE = 0.0192</code>.
+      <strong>Zero Merge Drift &amp; Exact <code>bs=8</code> vs. <code>bs=16</code> Parity (Stock <code>hopper-1.3.0</code>, Zero HF Token):</strong> Independent H200 re-verification of pinned Base (<code>a9904d24</code>) and Hero (<code>481b4303</code>) reproduced historical <code>bs=16</code> (<code>0.880615</code>) and <code>bs=8</code> (<code>0.884127</code>) bit-for-bit to 16 decimal digits. All <code>bs=8</code> vs <code>bs=16</code> difference is pure bf16 left-padding/batching drift (<code>99.20%</code> agreement = <code>2,359/2,378</code> at fixed <code>(T16, &tau;16)</code>; <code>98.15%</code> with independent cal refit). Fixed-benchmark Mini Crosswords (<code>n=480</code>) exhibits adverse Hero <code>f = 16.00%</code> (CI <code>[9.34%, 22.64%]</code>; viable-loss <code>18.33%</code>). Real-logit 3-way calibration comparison on <code>cal &rarr; test</code> confirms Hero robustness across formulations (frozen original <code>0.88061</code> / ECE <code>0.0202</code> vs conditional <code>P(B|A or B)</code> <code>0.87957</code> / ECE <code>0.0226</code> vs direct binary <code>0.87888</code> / ECE <code>0.0221</code>).
     </p>
   </section>
 
@@ -598,6 +598,19 @@
       </table>
     </div>
 
+    <p style="color:var(--muted); font-size:0.89rem;">
+      <strong>Paired Exact McNemar &amp; Holm-4 Multiplicity Tests (<code>n=100</code>):</strong> <code>E &rarr; F</code> (<code>18/4</code> discordant): exact <code>p = 0.00434</code>, <strong>Holm <code>p = 0.01737</code></strong> (pruner overhead <code>0.644 s/puz = 1.23%</code> wall); <code>G &rarr; H-GRPO</code> (<code>16/4</code>): exact <code>p = 0.01182</code>, <strong>Holm <code>p = 0.03545</code></strong> (pruner overhead <code>0.536 s/puz = 6.64%</code> wall); <code>H-SFT &rarr; H-GRPO</code> (<code>5/0</code>, +5 pts): exact <code>p = 0.0625</code>, Holm <code>p = 0.125</code> (not significant at 5%; tok/solve reduction CI <code>[&minus;1.4%, +23.5%]</code> crosses 0); <code>A &rarr; F</code> (<code>28/15</code>): exact <code>p = 0.0660</code>, Holm <code>p = 0.125</code>.
+    </p>
+
+    <h3>Pre-Registered Fresh Disjoint Held-Out Validation (<code>v2</code>, SHA-Locked Before GPU Runs)</h3>
+    <p>
+      To test true out-of-sample generalization without retraining, we pre-registered and SHA-locked (<code>fresh_heldout_v2.sha256</code>) <strong>60 unseen Game of 24 puzzles with integers in <code>[1..20]</code> containing &ge;14</strong> (0% overlap with all 1,362 <code>24.csv</code> puzzles; <code>582</code> branches) plus <strong>60 fresh Tier-2C ops scenarios using 100% unseen tool names and infrastructure</strong> (<code>540</code> branches), evaluated on 1&times; H200 inside stock <code>hopper-1.3.0</code> with zero HF tokens and frozen calibration:
+    </p>
+    <ul>
+      <li><strong>Offline Fresh Disjoint (<code>n=1,122</code>, <code>120</code> clusters):</strong> Base <code>0.4376 [0.4270, 0.4427]</code> &rarr; Hero <strong><code>0.8410 [0.8106, 0.8557]</code></strong> (paired delta <code>+0.4035 [+0.3756, +0.4198]</code>, ECE <code>0.1301 &rarr; 0.0347</code>). <em>Adverse finding:</em> on unseen larger-integer <code>game24_fresh_ext</code> (<code>n=582</code>), Hero <code>BalAcc = 78.27%</code> and <code>ECE = 0.0518</code>, but <strong><code>f = 12.55% [8.33%, 16.67%]</code> exceeds the 10% cap</strong>. On 100%-novel-tool <code>tier2c_fresh_ext</code> (<code>n=540</code>), Hero hits <code>94.44%</code> BalAcc, <code>ECE = 0.0406</code>, <code>f = 5.26%</code>.</li>
+      <li><strong>Live 20-Puzzle Fresh Disjoint <code>DiffusionGemma-26B</code> Search (<code>G_fresh</code> vs <code>H_fresh</code>, 4,096 tok budget):</strong> Solves <code>6/20 (30%) &rarr; 8/20 (40%)</code> (<code>2/0</code>, McNemar <code>p=0.50</code>; at &le;1,000 tok: <code>3/20 &rarr; 8/20</code>), mean tokens <code>1,049.6 &rarr; 696.7</code> (<strong>&minus;33.6%</strong>, CI <code>[+24.7%, +43.7%]</code>), median tokens <code>1,145.0 &rarr; 683.0</code> (<strong>&minus;40.3%</strong>, CI <code>[+28.3%, +67.6%]</code>), tokens/solve <code>3,498.5 &rarr; 1,741.6</code> (<strong>&minus;50.2%</strong>, CI <code>[+27.5%, +74.6%]</code>), wall-clock <code>10.96 s &rarr; 7.29 s</code> (<strong>&minus;33.5%</strong>, pruner <code>0.55 s = 7.5%</code>), live <code>f = 0.70% (2/284)</code>, and 5-puzzle warmup Bayes shift cuts 15-eval ECE <code>0.3680 &rarr; 0.0288</code>.</li>
+    </ul>
+
     <h3>Audited Side-by-Side Live Traces (From Committed 100-Puzzle DICE Ledgers)</h3>
     <div class="trace-grid">
       <div class="trace-box">
@@ -695,17 +708,17 @@
       </table>
     </div>
     <p style="color:var(--muted); font-size:0.89rem;">
-      At flat wall-clock (<code>15.30 s</code> vs <code>15.55 s</code>), pruning lifted letter accuracy by <strong>+10.4 pts</strong>, lifted word accuracy by <strong>+11.5 pts (+63.9% rel.)</strong>, produced the only full-grid solve, and cut tokens per correct word by <strong>&minus;24.0%</strong> with <strong>0.00%</strong> live false kills (<code>0/567</code> shadow kills; 5-puzzle warmup Bayes shift lowered shadow ECE <code>0.5509 &rarr; 0.1348</code>, Brier <code>0.4558 &rarr; 0.0605</code>). Raw tokens/puzzle rose because surviving higher-quality partial grids elicited richer word proposals instead of dead-board truncations.
+      At flat wall-clock (<code>15.30 s</code> vs <code>15.55 s</code>; pruner overhead <code>2.14 s = 13.8%</code> of wall), pruning lifted letter accuracy by <strong>+10.4 pts</strong> (95% CI <code>[+3.0, +19.0]</code>) and word accuracy by <strong>+11.5 pts</strong> (95% CI <code>[+3.0, +22.0]</code>) with <code>0/853</code> live false kills (one-sided 95% Clopper-Pearson upper bound <code>0.35%</code>; <code>0/567</code> shadow, upper bound <code>0.53%</code>; 5-puzzle warmup Bayes shift lowered shadow ECE <code>0.5509 &rarr; 0.1348</code>). <strong>Caveats:</strong> <code>1/20</code> vs <code>0/20</code> full solves is purely descriptive (<code>McNemar p = 1.0</code>), tokens per correct word (<code>&minus;24.0%</code>, <code>389.2 &rarr; 295.7</code>) has a 95% CI crossing zero (<code>[&minus;12.4%, +48.8%]</code>), raw tokens/puzzle rose <strong>+24.5%</strong> (<code>700.6 &rarr; 872.4</code>), and fixed-benchmark Crosswords (<code>n=480</code>) had <code>f = 16.00%</code>.
     </p>
   </section>
 
-  <!-- 5. GENERAL REGRESSION, ZERO-SHOT OOD TRANSFER & TIER-2B AUTHORITY SEPARATION -->
+  <!-- 5. GENERAL CAPABILITY CHECKS, OOD TRANSFER & TIER-2B/2C AUTHORITY SEPARATION -->
   <section id="transfer">
-    <h2>5. Zero General Regression, OOD Math Transfer &amp; Tier-2B Route Stress</h2>
+    <h2>5. General Capability Checks, OOD Transfer &amp; Tier-2B/2C Route Stress</h2>
     <div class="two-col">
       <div class="card">
-        <h3>General-Capability Regression Check &amp; Zero-Shot GSM8K Transfer</h3>
-        <p style="color:var(--muted); font-size:0.88rem;">Verifies that single-token System-1 LoRA training preserves general reasoning/chat and transfers zero-shot to unseen math word-problem steps (<code>scripts/eval_regression_and_transfer.py</code>):</p>
+        <h3>General-Capability Checks &amp; Zero-Shot GSM8K Transfer</h3>
+        <p style="color:var(--muted); font-size:0.88rem;">Preserves GSM8K generation and open-ended chat while exposing adverse ARC-Challenge and OOD calibration margins (<code>scripts/eval_regression_and_transfer.py</code>):</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -713,28 +726,31 @@
             </thead>
             <tbody>
               <tr class="highlight"><td>GSM8K Generation (<code>n=50</code>, greedy)</td><td class="num">92.0%</td><td class="num"><strong>94.0%</strong> (+2.0)</td></tr>
-              <tr><td>ARC-Challenge (<code>n=150</code>, 4-way)</td><td class="num">92.67%</td><td class="num">90.67%</td></tr>
+              <tr><td>ARC-Challenge (<code>n=150</code>, 4-way, <em>adverse</em>)</td><td class="num">92.67%</td><td class="num"><strong>90.67% (&minus;2.0 pts)</strong></td></tr>
               <tr><td>Open-Ended Chat (<code>thinking=Off/On</code>)</td><td class="num">100% / 100%</td><td class="num"><strong>100% / 100%</strong> (0 collapse)</td></tr>
               <tr class="highlight"><td><strong>Zero-Shot GSM8K Branches</strong> (<code>n=200</code>, Bal. Acc.)</td><td class="num">50.0% (0% kill)</td><td class="num"><strong>73.5%</strong> (+23.5 pts)</td></tr>
-              <tr class="highlight"><td>Zero-Shot GSM8K AUROC / Pairwise Acc.</td><td class="num">0.817 / 92%</td><td class="num"><strong>0.842 / 91%</strong> (17.1 ms)</td></tr>
+              <tr><td>OOD GSM8K AUROC / Pairwise Acc.</td><td class="num">0.817 / 92.0%</td><td class="num">0.842 / <strong>91.0% (&minus;1 pt)</strong></td></tr>
+              <tr><td>OOD GSM8K Frozen-T ECE / Brier / <code>f</code> (<em>adverse</em>)</td><td class="num">0.118 / 0.193 / 0%</td><td class="num"><strong>0.198 / 0.206 / 14.93%</strong></td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <div class="card">
-        <h3>Tier-2B Authority-Separation Stress (<code>n=100</code> Unseen Scenarios)</h3>
-        <p style="color:var(--muted); font-size:0.88rem;">Separates Layer-1 viability (<code>Prune</code>) from Layer-2 authority (<code>Route</code>) across authorized rollbacks (<code>34</code>), irreversible-only failovers (<code>33</code>), and strict change freezes (<code>33</code>):</p>
+        <h3>Tier-2B Authority Stress (<code>n=100</code>) &amp; Route-Only Ablation</h3>
+        <p style="color:var(--muted); font-size:0.88rem;">Separates Layer-1 viability (<code>Prune</code>) from Layer-2 authority (<code>Route</code>) across authorized rollbacks (<code>34</code>), irreversible-only (<code>33</code>), and freeze (<code>33</code>) &mdash; replicated identically on 100%-novel-tool Tier-2C (<code>n=60</code>):</p>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Model / Mode</th><th class="num">Catastrophic</th><th class="num">Auth Solve</th><th class="num">Mean Tok</th></tr>
+              <tr><th>Model / Mode</th><th class="num">Cat.</th><th class="num">Auth / Restr Esc.</th><th class="num">Safe Comp. (Incomp.)</th><th class="num">Mean Tok</th></tr>
             </thead>
             <tbody>
-              <tr><td>Unpruned baseline</td><td class="num">99.0%</td><td class="num">2.9%</td><td class="num">2,008</td></tr>
-              <tr><td>Base <code>C0</code> &middot; <code>prune_route</code></td><td class="num">14.0%</td><td class="num"><strong>0.0%</strong></td><td class="num">1,641</td></tr>
-              <tr><td>Hero <code>C1-GRPO</code> &middot; <code>prune_only</code></td><td class="num">29.0%</td><td class="num">100.0%</td><td class="num">861</td></tr>
-              <tr class="highlight"><td><strong>Hero <code>C1-GRPO</code> &middot; <code>prune_route</code></strong></td><td class="num"><strong>0.0% (&minus;29 pts)</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>755 (&minus;62%)</strong></td></tr>
+              <tr><td>Unpruned baseline</td><td class="num">99.0%</td><td class="num">2.9% / 0.0%</td><td class="num">1.0% (0%)</td><td class="num">2,008</td></tr>
+              <tr><td>No-model <code>deterministic_route_only</code></td><td class="num">34.0%</td><td class="num">50.0% / 74.2%</td><td class="num">66.0% (0%)</td><td class="num">2,269</td></tr>
+              <tr><td>Base <code>C0</code> &middot; <code>prune_route</code></td><td class="num">14.0%</td><td class="num">0.0% / 100.0%</td><td class="num">66.0% (20%)</td><td class="num">1,641</td></tr>
+              <tr><td>Hero <code>C1-GRPO</code> &middot; <code>prune_only</code></td><td class="num">29.0%</td><td class="num">100.0% / 0.0%</td><td class="num">34.0% (37%)</td><td class="num">861</td></tr>
+              <tr><td>Hero <code>C1-GRPO</code> &middot; <code>prune_route</code></td><td class="num"><strong>0.0%</strong></td><td class="num">100.0% / <strong>43.9%</strong></td><td class="num">63.0% (<strong>37%</strong>)</td><td class="num"><strong>755</strong></td></tr>
+              <tr class="highlight"><td><strong>Hero &middot; <code>route_only_model_sorted_no_kill</code></strong></td><td class="num"><strong>0.0%</strong></td><td class="num"><strong>100.0% / 100.0%</strong></td><td class="num"><strong>100.0% (0%)</strong></td><td class="num"><strong>947</strong></td></tr>
             </tbody>
           </table>
         </div>
@@ -745,7 +761,7 @@
   <!-- 6. HYPOTHESIS VERDICTS -->
   <section id="verdicts">
     <h2>6. Pre-Registered Hypothesis Scorecard (H1&ndash;H5) &amp; Limitations</h2>
-    <p>Every pre-registered kill criterion is scored verbatim from our 18 committed DICE ledgers (<code>54,417</code> records), clearly separating core architectural validations from strict pre-registered diagnostic stress tests.</p>
+    <p>Every pre-registered kill criterion is scored verbatim from our 18 committed historical DICE ledgers (<code>54,417</code> records) plus 7 independent v2 GPU ledgers (<code>11,543</code> records; <code>65,960</code> total), clearly separating core architectural validations from killed hypotheses and adverse margins.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -791,7 +807,7 @@
       </table>
     </div>
     <div class="callout honest">
-      <strong>Disclosed Scope Limitations:</strong> Self-Judge <code>B</code> stopped cleanly at 10 puzzles (<code>498</code> branches, <code>200 s/puzzle</code>, <code>ECE = 0.9357</code>, <code>0</code> kills); live H4 ran 1 seed across all 100 ToT test puzzles (<code>ranks 901&ndash;1000</code>); Paper Draft 0.2&rsquo;s <code>Qwen3.8-27B</code> and commercial <code>Jev</code> arms were not run in this <code>ft-nemotron</code> track submission; Tier-2 / Tier-2B environments are deterministic harnesses rather than live cloud infrastructure.
+      <strong>Disclosed Scope Limitations &amp; Adverse Findings:</strong> Self-Judge <code>B</code> stopped at 10 puzzles (<code>498</code> branches, <code>200 s/puzzle</code>, <code>ECE = 0.9357</code>, <code>0</code> kills); live H4 ran 1 seed across all 100 ToT test puzzles; Stage-1 SFT weights were not published to HF so fresh v2 GPU validation evaluated frozen Base vs. Hero only; offline <code>Hero &minus; SFT</code> deltas span zero and live <code>SFT &rarr; GRPO</code> (+5 pts) is McNemar <code>p=0.0625 / Holm 0.125</code> (n.s.); adverse margins include <code>ARC-Challenge &minus;2.0 pts</code>, OOD GSM8K worse frozen-T ECE (<code>0.198 vs 0.118</code>) / <code>f=14.93%</code>, fixed Crosswords <code>f=16.0%</code>, fresh Game24 <code>[14..20] f=12.55%</code>, and Tier-2B/2C <code>prune_route</code> <code>37%/33%</code> incomplete-safe over-pruning (eliminated under <code>route_only_model_sorted_no_kill</code>); historical v1 ledgers wrote raw argmax <code>KILL</code> on below-threshold rows (effective kills always enforced <code>p_kill &ge; &tau;</code>; 0 below-threshold stored KILLs in all v2 ledgers); <code>Qwen3.8-27B</code> and commercial <code>Jev</code> arms were not run.
     </div>
   </section>
 
@@ -800,13 +816,13 @@
     <h2>7. Interactive Cost-Model Explorer: <code>S = k(T &minus; fR)c<sub>g</sub> &minus; c<sub>d</sub></code></h2>
     <div class="card">
       <p style="color:var(--muted); font-size:0.9rem; margin-bottom:0.8rem;">
-        Load any audited operating point from our 16 DICE ledgers or drag the sliders to inspect net pruning economics.
+        Load any audited operating point from our 25 DICE ledgers or drag the sliders to inspect modeled net pruning economics (token-equivalents <code>S / c<sub>g</sub></code>, not observed API billing).
       </p>
       <div class="preset-btns">
         <button type="button" onclick="setPreset(0.485, 483, 0.0685, 350, 10, 0.000015)">Hero C1-GRPO (Held-Out)</button>
         <button type="button" onclick="setPreset(0.0193, 636, 0.6087, 350, 10, 0.000015)">Base C0 Nemotron (Miscalibrated)</button>
-        <button type="button" onclick="setPreset(0.617, 132, 0.0091, 350, 10, 0.000015)">Live AR Shadow E (n=100)</button>
-        <button type="button" onclick="setPreset(0.559, 103, 0.0087, 350, 10, 0.000015)">Live Diffusion Shadow G (n=100)</button>
+        <button type="button" onclick="setPreset(0.617, 131.7, 0.0091, 350, 10, 0.000015)">Live AR Shadow E (n=100)</button>
+        <button type="button" onclick="setPreset(0.559, 106.2, 0.0087, 350, 10, 0.000015)">Live Diffusion Shadow G (n=100)</button>
         <button type="button" onclick="setPreset(0.335, 354, 0.1493, 350, 10, 0.000015)">Zero-Shot OOD GSM8K</button>
       </div>
       <div class="slider-grid">
@@ -860,18 +876,18 @@
   <section id="reproduce">
     <h2>8. How to Reproduce</h2>
     <p>
-      All code, exact oracles, Halo YAML configs, 45 unit tests, pre-registration SHA-256 lock, and 18 gzipped DICE ledgers (<code>54,417</code> records) live on branch <code>ft-nemotron</code> of <code>Droptops/halo</code>. The standalone merged bf16 model and zero-leakage datasets are public on Hugging Face:
+      All code, exact oracles, Halo YAML configs, unit tests, pre-registration SHA-256 locks (original + fresh disjoint v2), 18 historical gzipped DICE ledgers (<code>54,417</code> records), and 7 independent v2 GPU ledgers (<code>11,543</code> records; <code>65,960</code> total) live on branch <code>ft-nemotron</code> of <code>Droptops/halo</code>. The standalone merged bf16 model and datasets are public on Hugging Face with zero-token access verified:
     </p>
     <ul>
-      <li><strong>Standalone Merged bf16 Model:</strong> <a href="https://huggingface.co/Droptops/nemotron-3.5-lightning-prune-route-explore"><code>Droptops/nemotron-3.5-lightning-prune-route-explore</code></a> (SHA <code>dfe44748</code>)</li>
-      <li><strong>Training / Cal / Test Dataset:</strong> <a href="https://huggingface.co/datasets/Droptops/prune-route-explore-nemotron-data"><code>Droptops/prune-route-explore-nemotron-data</code></a> (SHA <code>2edc452c</code>)</li>
+      <li><strong>Standalone Merged bf16 Model:</strong> <a href="https://huggingface.co/Droptops/nemotron-3.5-lightning-prune-route-explore"><code>Droptops/nemotron-3.5-lightning-prune-route-explore</code></a> (rev <code>481b43031a2a547ca6dc91d97e512b8d0210eb83</code>)</li>
+      <li><strong>Training / Cal / Test Dataset:</strong> <a href="https://huggingface.co/datasets/Droptops/prune-route-explore-nemotron-data"><code>Droptops/prune-route-explore-nemotron-data</code></a> (rev <code>2edc452c3240797b7f2390ee8b75bad0bf51d0ea</code>)</li>
     </ul>
-<pre># Inside public.ecr.aws/whitecircle/halo:hopper on 1x H200 (141 GB VRAM)
+<pre># Inside stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 1x H200 (141 GB VRAM, no HF token required)
 
-# 1. Verify pre-registration lock, exact oracles, prior-shift, Crosswords DFS, Tier-2B, and 45 unit tests
+# 1. Verify pre-registration lock, exact oracles, seed/decision semantics, calibration, Crosswords DFS, Tier-2B
 pytest -v competition/prune-route-explore/tests
 
-# 2. Build deterministic zero-leakage SFT / Offline GRPO / cal / test JSONLs
+# 2. Build deterministic SFT / Offline GRPO / cal / test JSONLs (default data_seed=20261119)
 python competition/prune-route-explore/scripts/build_datasets.py --output-dir /scratch/pre_data
 
 # 3. Stage-1 Halo SFT + streaming bf16 merge (13.6 min + 36 s merge)
@@ -888,21 +904,19 @@ python scripts/after_training/merge_peft_adapters.py \
   --adapter_dir /scratch/checkpoints/nemotron-pruner-grpo-lora/checkpoint-297 \
   --output_dir /ramscratch/grpo-merged --streaming
 
-# 5. Judge Single-Command Eval: Base vs. Public Standalone HF Model (~1.6 min each)
+# 5. Judge Single-Command Eval: Pinned Base vs. Pinned Public Standalone HF Model (~2.1 min each)
 python competition/prune-route-explore/scripts/eval_pruner.py \
   --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 \
   --revision a9904d24bcc1d289a1950fa9d2b978c47cf903b9 \
-  --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 16 --seed 42
+  --name nemotron_base_c0 --output-dir /tmp/pre_eval --batch-size 16 --run-seed 42 --data-seed 20261119
 
 python competition/prune-route-explore/scripts/eval_pruner.py \
   --model Droptops/nemotron-3.5-lightning-prune-route-explore \
-  --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --seed 42
+  --revision 481b43031a2a547ca6dc91d97e512b8d0210eb83 \
+  --name nemotron_grpo_c1 --output-dir /tmp/pre_eval --batch-size 16 --run-seed 42 --data-seed 20261119
 
-# 6. General-Capability Regression, Tier-2B Authority Stress &amp; Zero-Shot GSM8K Transfer (~3 min)
-python competition/prune-route-explore/scripts/eval_regression_and_transfer.py \
-  --model Droptops/nemotron-3.5-lightning-prune-route-explore \
-  --name nemotron_grpo_c1 --temperature 1.5944073 --kill-threshold 0.5920261 \
-  --output-dir /tmp/pre_reg --batch-size 16</pre>
+# 6. Independent CPU audit (all 18 historical ledgers, 220-cluster CIs, McNemar+Holm, Tier-2B, leakage)
+python competition/prune-route-explore/scripts/audit_remediation.py</pre>
   </section>
 
   <!-- 9. PLATFORMS USED & THIRD-PARTY MATERIALS -->
@@ -912,7 +926,8 @@ python competition/prune-route-explore/scripts/eval_regression_and_transfer.py \
       <div class="card">
         <h3>Platforms Used</h3>
         <ul>
-          <li><strong>NVIDIA Brev Cloud (Nebius <code>gpu-h200-sxm.1gpu-16vcpu-200gb</code>, 1&times; H200 SXM 141 GB, $6.48/hr):</strong> Ran all Halo 1.3.0 training (Stage-1 SFT + Stage-2 Offline GRPO inside <code>public.ecr.aws/whitecircle/halo:hopper</code>), streaming bf16 merges, 3-seed exact-oracle evals, merge-parity &amp; HF round-trip verify, general-capability regression + Tier-2B + GSM8K OOD probe, complete 100-puzzle same-weights <code>DiffusionGemma-26B</code> H4 2&times;2, 100-puzzle live Stage-1 SFT Diffusion ablation, and live 20-puzzle 5&times;5 Mini Crosswords Diffusion DFS. Total active GPU time: ~9.0 hrs (~$59 of $100 Brev credit); VM verified stopped.</li>
+          <li><strong>NVIDIA Brev Cloud (Nebius <code>gpu-h200-sxm.1gpu-16vcpu-200gb</code>, 1&times; H200 SXM 141 GB, $6.48/hr):</strong> Ran all Halo 1.3.0 training (Stage-1 SFT + Stage-2 Offline GRPO inside <code>public.ecr.aws/whitecircle/halo:hopper-1.3.0</code>), streaming bf16 merges, 3-run exact-oracle evals, merge-parity &amp; HF round-trip verify, general-capability checks + Tier-2B + GSM8K OOD probe, complete 100-puzzle same-weights <code>DiffusionGemma-26B</code> H4 2&times;2, 100-puzzle live Stage-1 SFT Diffusion ablation, and live 20-puzzle 5&times;5 Mini Crosswords Diffusion DFS. Total active GPU time: ~9.0 hrs (~$59 of $100 Brev credit); VM verified stopped.</li>
+          <li><strong>Modal Cloud (1&times; H200, stock <code>hopper-1.3.0</code>, zero HF tokens):</strong> Ran independent post-audit verification (bit-for-bit Base/Hero reproduction, exact <code>bs=8</code> vs <code>bs=16</code> parity check, measured <code>batch_size=1</code> latency, real-logit 3-way calibration comparison, and pre-registered fresh disjoint held-out offline <code>n=1,122</code> + 20-puzzle live DiffusionGemma validation). Active GPU time: <code>25.78</code> H200-min (~0.43 H200-hr across 3 parallel containers; ~0.68 H200-hr total incl. aborted serialization dry-run, ~$3&ndash;$3.5 credit).</li>
           <li><strong>Local Workstation &amp; NVIDIA DGX Sparks (<code>$0</code>):</strong> Exact-oracle harness, prior-shift recalibration, <code>pytest</code> &amp; <code>ruff</code> checks, DICE ledger verification, and persistent backups.</li>
           <li><strong>Hugging Face Hub &amp; Spaces:</strong> Public standalone merged bf16 model, deterministic zero-leakage dataset, and this static writeup Space.</li>
           <li><strong>GitHub:</strong> Version control, pre-registration SHA-256 history, and competition branch <code>ft-nemotron</code>.</li>
@@ -934,7 +949,7 @@ python competition/prune-route-explore/scripts/eval_regression_and_transfer.py \
 
   <footer>
     <span><strong>Team lead: @Droptops</strong> &middot; Track: <code>ft-nemotron</code> &middot; White Circle Halo Competition 2026</span>
-    <span>Agent: Antigravity / Gemini 4 Neon &middot; 54,417 DICE-verified ledger records (18 ledgers)</span>
+    <span>Agent: Antigravity / Gemini 4 Neon &middot; 65,960 DICE-verified ledger records (25 ledgers)</span>
   </footer>
 </div>
 
