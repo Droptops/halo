@@ -192,6 +192,7 @@ notes: >-
   below base_2 vs base_1; 4096x1 comparable in magnitude with some param/update/moment deltas exceeding
   base_2 vs base_1), strict RFC 8259 JSON artifacts (78 zero-norm vision-projector other.agg_cosine values
   serialized as null under allow_nan=False), and cold 8k reserved memory + base OOM classification.
+  Review credit: ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.
 limitations: >-
   Without gradient checkpointing on 2x H200 (139.81 GiB/GPU), seq 16k and seq 32k still OOM on both base
   and head (gradient_checkpointing is fixed off by the reference row). At seq 8k batch 1, head fits cleanly

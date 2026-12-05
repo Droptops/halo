@@ -101,3 +101,4 @@ Nothing beyond stock Halo 1.3.0 (`2edfc96f20515d17341b90bbee25ac3186076df2`) and
 ## Acknowledgment
 
 - Rules read and accepted by: @Droptops, 2026-12-02
+- Independent review: ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.

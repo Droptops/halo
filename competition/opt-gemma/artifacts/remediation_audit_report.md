@@ -54,7 +54,7 @@ Key kernel-level differential measurements (`remediation_gpu_kernel_audit.json`)
 
 ## 3. Controlled Paired Real-Model Equivalence Audit (`google/gemma-4-26B-A4B-it`, 2×H200 EP2)
 
-Identical weights (`rev: 4d7ae4984b7db7de8f8457170b3f1a419ee76d52`), identical seed (`42`), identical canonical UltraChat `data.py` batches (`100%` matching `batch_digests` on both ranks), and identical optimizer state across 25 steps at `2048x1` and `4096x1`. Stock-vs-stock (`base_2 vs base_1`) establishes the pre-declared baseline repeat-variability envelope.
+Identical weights (`rev: 4d7ae4984b7db7de8f8457170b3f1a419ee76d52`), identical seed (`42`), identical canonical UltraChat `data.py` batches (`100%` matching `batch_digests` on both ranks), and identical initial optimizer state, compared across 25 steps at `2048x1` and `4096x1`. Stock-vs-stock (`base_2 vs base_1`) provides an empirical stock repeat-variability reference, not a formal numerical-equivalence bound.
 
 ### 3.1 Step-1 Forward & Router Top-8 Flip Rate (30 MoE Layers, Both Ranks)
 
@@ -127,4 +127,8 @@ This proves three conclusions decisively:
 ## 5. Confirmed Non-Default Compatibility Finding (Disclosed Transparently)
 
 - **`FLASH_ATTENTION_DETERMINISTIC=1` at `head_dim=256` on Hopper SM90:** In `halo/models/attention/sdpa_flex_sliding.py`, `_run_flash_backward` forwards `deterministic = flash_attention_deterministic() or torch.are_deterministic_algorithms_enabled()` to Hopper FA3 `_flash_attn_backward`. On `head_dim=128`, FA3 deterministic backward passes bit-exact (`3/3` repeats). On `head_dim=256` (Gemma 4's sliding layers), upstream FA3 raises `RuntimeError: mha_bwd, /tmp/flash-attention-fa3/hopper/flash_api_stable.cpp:1441, Deterministic backward not supported for hdim 256.`
-- **Impact & Workaround:** Does not affect default training (`deterministic=False`) or Halo's `full_determinism: true` mode (which already rejects `sdpa_flex_sliding` via `reject_full_determinism_after_warmup`). Users manually setting `FLASH_ATTENTION_DETERMINISTIC=1` on `head_dim=256` models on Hopper should set `HALO_FLEX_SLIDING=0` to disable FA3 sliding backward. Because all default paths and numerical equivalence audits passed with zero defects, `halo/` was left untouched (`git diff 79331d06..HEAD -- halo/` empty) so the verified 102.4-minute official benchmark artifact remains strictly aligned with executable HEAD.
+- **Impact & Workaround:** Does not affect default training (`deterministic=False`) or Halo's `full_determinism: true` mode (which already rejects `sdpa_flex_sliding` via `reject_full_determinism_after_warmup`). Users manually setting `FLASH_ATTENTION_DETERMINISTIC=1` on `head_dim=256` models on Hopper should set `HALO_FLEX_SLIDING=0` to disable FA3 sliding backward. Because the default benchmark paths remained validated and the observed numerical differences are disclosed, `halo/` was left untouched (`git diff 79331d06..HEAD -- halo/` empty) so the verified 102.4-minute official benchmark artifact remains strictly aligned with executable HEAD.
+
+## Independent review credit
+
+- ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.
