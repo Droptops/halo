@@ -1,3 +1,4 @@
 cfeb9c087c68e57cd347e3227ee5804fc7d92774c514cf02498f589ba2d95a2d  qwen3-4b-offline-grpo-1gpu-report.txt
 a579f92cb1161ed178e5df4d16199300d92c81952e71824ff57d699c23f80d81  qwen3-4b-offline-grpo-1gpu-result.json
 95c2234469b59f31f5fb500b96d4b6061ace0fc3c30e371896c20478d219a645  v4_validation_and_sweep_run.log
+63d8c95e47ab08a8e52c892197febeb76e9da853f3ea1c89bf3b0eae5fb8ae19  trajectories.tar.gz

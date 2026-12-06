@@ -123,8 +123,16 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 
 final_review: true
-trajectories: []
-builds_on: []
+# Redacted excerpts of original Antigravity engineering actions. See the archive README for scope.
+trajectories:
+  - "competition/opt-hf/artifacts/trajectories.tar.gz"
+builds_on:
+  - "https://github.com/whitecircle/halo/tree/71fadc48426797d70e9f69a90944587dd86d839a"
+  - "https://github.com/Dao-AILab/flash-attention/tree/c46b8144f2d5039d3d3de05da1b668325130bb35/hopper"
+  - "https://pypi.org/project/triton/3.6.0/"
+  - "https://github.com/pytorch/pytorch/releases/tag/v2.11.0"
+  - "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/tree/cdbee75f17c01a7cc42f958dc650907174af0554"
+  - "https://huggingface.co/datasets/openbmb/UltraFeedback/tree/40b436560ca83a8dba36114c22ab3c66e43f6d5e"
 writeup: "https://huggingface.co/spaces/Droptops/halo-opt-hf-writeup"
 artifacts:
   - "competition/opt-hf/artifacts/qwen3-4b-offline-grpo-1gpu-result.json"
@@ -133,6 +141,8 @@ artifacts:
   - "competition/opt-hf/artifacts/sha256_manifest.txt"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
+  - {name: "ChatGPT", model: "OpenAI GPT-6.2"}
+  - {name: "Codex", model: "GPT-6"}
 notes: >-
   Verified on stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 1x NVIDIA H200 SXM
   (qwen3-4b-offline-grpo-1gpu, --repeats 5, model rev cdbee75f17c01a7cc42f958dc650907174af0554):
@@ -145,9 +155,7 @@ notes: >-
   bit-exact step1_grad_norm 3.328125, loss_mean delta +0.000082 inside 0.000396 budget);
   6144x8 3.0153x (11.4358 -> 34.4818 samples/s/GPU, 31.65 -> 45.86 GiB, loss_mean delta +0.000531
   inside 0.002614 budget). Geometric mean gain 2.09014x (+109.01%, 2/2 points outside noise),
-  0 failed checks, 398/398 stepped parameters. Zero substantial code overlap with any other
-  Droptops submission (opt-gemma, opt-mistral, opt-inkling, opt-meta, opt-gpt-oss, opt-nemotron,
-  ft-inkling, ft-nemotron). Contributors: Manny Villegas (@Droptops), Antigravity (Gemini 4 Neon),
+  0 failed checks, 398/398 stepped parameters. Contributors: Manny Villegas (@Droptops), Antigravity (Gemini 4 Neon),
   and ChatGPT (OpenAI GPT-6.2, independent technical and artifact review).
 limitations: >-
   Benchmarked on 1x NVIDIA H200 SXM (139.81 GiB) using Hopper FlashAttention-3 varlen; non-Hopper
