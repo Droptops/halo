@@ -4,6 +4,7 @@ stop at the start of each packed document, and the block and message attention r
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import math
 
@@ -13,8 +14,21 @@ import torch.nn.functional as F
 import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
 import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
 
+from halo.env import env_flag
+from halo.kernels.inkling2 import (
+    inkling2_attn_residual,
+    inkling2_chunked_head_ce,
+    inkling2_dual_norm_cat,
+    inkling2_message_mix,
+    inkling2_rms_norm,
+    inkling2_softcapped_swiglu,
+    inkling2_unweighted_rms_norm,
+)
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
 from halo.models.gradient_checkpointing import patch_layer_forward
+from halo.models.head_transform import resolve_head_transform
+from halo.models.introspection.config_access import text_config
+from halo.models.introspection.loops import layer_passes
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
 from halo.models.segment_markers import positions_restart
 from halo.models.upstream.upstream_guard import takes_legacy_cache_names, verify_upstream_parameters
@@ -45,11 +59,114 @@ def _router_forward(self, hidden_states: torch.Tensor) -> tuple[torch.Tensor, to
     return logits, weights * self.routed_scaling_factor, indices
 
 
+def _inkling2_fast_kernels_enabled() -> bool:
+    return env_flag("HALO_INKLING2_FAST_KERNELS", True)
+
+
+def _inkling2_adaptive_ckpt_enabled() -> bool:
+    return env_flag("HALO_INKLING2_ADAPTIVE_CKPT", True)
+
+
+_INKLING2_CKPT_SAFETY_BYTES = 28 * (1024**3)
+
+
+def _select_uncheckpointed_inkling2_layers(backbone: nn.Module, tokens: int, device: torch.device) -> list[nn.Module]:
+    """Pass-aware selective uncheckpointing for Inkling-2-Mini's looped decoder (layers 6..17 run 3 passes)."""
+    if (
+        not _inkling2_adaptive_ckpt_enabled()
+        or not backbone.training
+        or not getattr(backbone, "gradient_checkpointing", False)
+        or device.type != "cuda"
+        or not hasattr(backbone, "layers")
+    ):
+        return []
+    layers = list(backbone.layers)
+    if len(layers) < 16 or tokens <= 0 or tokens > 8192:
+        return []
+    cfg = getattr(backbone, "config", None)
+    hidden = int(getattr(cfg, "hidden_size", 0))
+    moe_inter = int(getattr(cfg, "moe_intermediate_size", 0))
+    top_k = int(getattr(cfg, "num_experts_per_tok", 1))
+    if hidden <= 0:
+        return []
+    passes = layer_passes(cfg)
+    if len(passes) != len(layers):
+        passes = tuple(1 for _ in layers)
+
+    free_driver, _total = torch.cuda.mem_get_info(device)
+    cached_free = max(0, int(torch.cuda.memory_reserved(device)) - int(torch.cuda.memory_allocated(device)))
+    available = int(free_driver) + cached_free - _INKLING2_CKPT_SAFETY_BYTES
+    if available <= 0:
+        return []
+
+    # Conservative per-pass activation estimate (MoE sorted_tokens + gate/up + gated + expert_out + attn + convs).
+    per_pass_bytes = int(tokens * (20 * hidden + 4 * top_k * (hidden + moe_inter)) * 2 * 1.35)
+    if per_pass_bytes <= 0:
+        return []
+
+    # Prioritize post-loop (1-pass), then looped (3-pass), then pre-loop (1-pass) from deep to shallow.
+    order = list(range(len(layers) - 1, -1, -1))
+    chosen: list[nn.Module] = []
+    budget = available
+    for idx in order:
+        cost = passes[idx] * per_pass_bytes
+        if cost <= budget:
+            chosen.append(layers[idx])
+            budget -= cost
+    return chosen
+
+
+@contextlib.contextmanager
+def _adaptive_uncheckpoint_inkling2(model: nn.Module, input_ids, inputs_embeds):
+    if not _inkling2_adaptive_ckpt_enabled() or not model.training:
+        yield
+        return
+    ref = input_ids if input_ids is not None else inputs_embeds
+    if ref is None or not ref.is_cuda:
+        yield
+        return
+    tokens = int(ref.shape[0] * ref.shape[1]) if ref.ndim >= 2 else int(ref.numel())
+    inner = getattr(model, "model", None)
+    backbone = getattr(inner, "language_model", inner)
+    if backbone is None:
+        yield
+        return
+    chosen = _select_uncheckpointed_inkling2_layers(backbone, tokens, ref.device)
+    if not chosen:
+        yield
+        return
+    prev = [getattr(layer, "gradient_checkpointing", False) for layer in chosen]
+    try:
+        for layer in chosen:
+            layer.gradient_checkpointing = False
+        yield
+    finally:
+        for layer, flag in zip(chosen, prev, strict=True):
+            layer.gradient_checkpointing = flag
+
+
+def _has_hooks(module: nn.Module) -> bool:
+    return bool(
+        module._forward_hooks
+        or module._forward_pre_hooks
+        or module._backward_hooks
+        or module._backward_pre_hooks
+    )
+
+
 def _block_attention_residual_forward(self, block_states, partial_block_states):
-    """Each position's queries attend over its block states, as two matmuls and a softmax over the blocks. Under SDPA the
-    memory-efficient kernel's backward holds a gradient tile of a whole query block per position, three times this peak
-    at Inkling-2-Small's width; upstream's attention interface runs the eager attention for this family, the same two
-    matmuls."""
+    """Each position's queries attend over its block states. On CUDA runs a single-pass Triton kernel fusing
+    concatenation, unweighted RMSNorm, dot products, softmax, and weighted sum; falls back to two matmuls otherwise."""
+    if (
+        _inkling2_fast_kernels_enabled()
+        and block_states.is_cuda
+        and partial_block_states.is_cuda
+        and self.query.is_cuda
+        and type(self.query) is nn.Parameter
+        and not _has_hooks(self.norm)
+    ):
+        eps = float(getattr(self.norm, "eps", 1e-6))
+        return inkling2_attn_residual(block_states, partial_block_states, self.query, eps=eps).unbind(-2)
     stacked_states = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
     stacked_states = self.norm(stacked_states)
     hidden_size = stacked_states.shape[-1]
@@ -67,8 +184,21 @@ def _gate_projection(linear: nn.Module, inputs: torch.Tensor) -> torch.Tensor:
 
 
 def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tensor) -> torch.Tensor:
-    """Inkling-2-Mini's ``(1 - forget) * hidden + gain * message``. Upstream runs the two gate projections on fp32
-    inputs against the weights it pins to fp32, which the run dtype casts."""
+    """Inkling-2-Mini's ``(1 - forget) * hidden + gain * message``. On CUDA fuses the two unweighted norms and concat
+    into one Triton pass and the two tanh/mix elementwise ops into one pass."""
+    if (
+        _inkling2_fast_kernels_enabled()
+        and hidden_states.is_cuda
+        and message.is_cuda
+        and not _has_hooks(self.norm)
+        and hasattr(self.down_proj, "weight")
+    ):
+        eps = float(getattr(self.norm, "eps", 1e-6))
+        gate_hidden = inkling2_dual_norm_cat(hidden_states, message, eps, self.down_proj.weight.dtype)
+        gate_hidden = self.down_proj(gate_hidden).float()
+        forget_pre = _gate_projection(self.forget_gate_proj, gate_hidden)
+        message_pre = _gate_projection(self.message_gate_proj, gate_hidden)
+        return inkling2_message_mix(hidden_states, message, forget_pre, message_pre)
     hidden_states, message = hidden_states.float(), message.float()
     gate_hidden_states = torch.cat([self.norm(hidden_states), self.norm(message)], dim=-1)
     gate_hidden_states = self.down_proj(gate_hidden_states.to(self.down_proj.weight.dtype)).float()
@@ -78,9 +208,17 @@ def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tens
 
 
 def _message_attention_residual_forward(self, block_states, partial_block_states, loop_layer_idx):
-    """Inkling-2-Mini's messages: a looped layer's four queries (query, key, value, MLP) attend over the previous
-    pass's block states, as :func:`_block_attention_residual_forward`. Upstream hands them to the attention interface,
-    which under ``inkling2_relative_flex`` would run the toolkit kernel on a call that has no heads."""
+    """Inkling-2-Mini's messages: a looped layer's four queries attend over the previous pass's block states."""
+    if (
+        _inkling2_fast_kernels_enabled()
+        and block_states.is_cuda
+        and partial_block_states.is_cuda
+        and self.query.is_cuda
+        and type(self.query) is nn.Parameter
+        and not _has_hooks(self.norm)
+    ):
+        eps = float(getattr(self.norm, "eps", 1e-6))
+        return inkling2_attn_residual(block_states, partial_block_states, self.query[loop_layer_idx], eps=eps)
     stacked_states = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
     stacked_states = self.norm(stacked_states)
     hidden_size = stacked_states.shape[-1]
@@ -88,6 +226,156 @@ def _message_attention_residual_forward(self, block_states, partial_block_states
     # [..., blocks, 4], normalized over the blocks -> [..., 4, hidden]
     weights = (stacked_states @ queries.T * hidden_size**-0.5).softmax(dim=-2)
     return weights.transpose(-1, -2) @ stacked_states
+
+
+def _softcapped_swiglu_forward(upstream):
+    def forward(self, gate: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
+        if _inkling2_fast_kernels_enabled() and gate.is_cuda and up.is_cuda:
+            return inkling2_softcapped_swiglu(gate, up, self.gate_softcap.softcap, self.up_softcap.softcap)
+        return upstream(self, gate, up)
+
+    return forward
+
+
+def _rms_norm_forward(upstream):
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        if _inkling2_fast_kernels_enabled() and hidden_states.is_cuda and type(self.weight) is nn.Parameter:
+            return inkling2_rms_norm(hidden_states, self.weight, self.variance_epsilon)
+        return upstream(self, hidden_states)
+
+    return forward
+
+
+def _unweighted_rms_norm_forward(upstream):
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        if _inkling2_fast_kernels_enabled() and hidden_states.is_cuda:
+            return inkling2_unweighted_rms_norm(hidden_states, self.eps)
+        return upstream(self, hidden_states)
+
+    return forward
+
+
+def _can_use_chunked_head_ce(model: nn.Module, hidden_states: torch.Tensor, labels, shift_labels, logits_to_keep) -> bool:
+    if not _inkling2_fast_kernels_enabled() or not hidden_states.is_cuda or hidden_states.device.type != "cuda":
+        return False
+    if labels is None and shift_labels is None:
+        return False
+    if not isinstance(logits_to_keep, int) or logits_to_keep != 0:
+        return False
+    head = getattr(model, "lm_head", None)
+    if (
+        type(head) is not nn.Linear
+        or type(head.weight) is not nn.Parameter
+        or (head.bias is not None and type(head.bias) is not nn.Parameter)
+        or _has_hooks(head)
+    ):
+        return False
+    if getattr(getattr(model, "loss_function", None), "__name__", "") != "ForCausalLMLoss":
+        return False
+    return True
+
+
+def _cond_gen_forward(upstream, output_cls):
+    @functools.wraps(upstream)
+    def forward(
+        self,
+        input_ids=None,
+        pixel_values=None,
+        image_grid_thw=None,
+        attention_mask=None,
+        position_ids=None,
+        cache=None,
+        inputs_embeds=None,
+        labels=None,
+        use_cache=None,
+        logits_to_keep=0,
+        mm_encoder_outputs=None,
+        **kwargs,
+    ):
+        skip_logits = bool(kwargs.pop("_halo_skip_logits", False))
+        if not (skip_logits and self.training and (labels is not None or kwargs.get("shift_labels") is not None)):
+            return upstream(
+                self,
+                input_ids=input_ids,
+                pixel_values=pixel_values,
+                image_grid_thw=image_grid_thw,
+                attention_mask=attention_mask,
+                position_ids=position_ids,
+                cache=cache,
+                inputs_embeds=inputs_embeds,
+                labels=labels,
+                use_cache=use_cache,
+                logits_to_keep=logits_to_keep,
+                mm_encoder_outputs=mm_encoder_outputs,
+                **kwargs,
+            )
+
+        shift_labels = kwargs.pop("shift_labels", None)
+        num_items_in_batch = kwargs.pop("num_items_in_batch", None)
+        with _adaptive_uncheckpoint_inkling2(self, input_ids, inputs_embeds):
+            outputs = self.model(
+                input_ids=input_ids,
+                pixel_values=pixel_values,
+                image_grid_thw=image_grid_thw,
+                attention_mask=attention_mask,
+                position_ids=position_ids,
+                cache=cache,
+                inputs_embeds=inputs_embeds,
+                use_cache=use_cache,
+                mm_encoder_outputs=mm_encoder_outputs,
+                **kwargs,
+            )
+        hidden_states = outputs.last_hidden_state
+        if not _can_use_chunked_head_ce(self, hidden_states, labels, shift_labels, logits_to_keep):
+            logits = self.lm_head(hidden_states).float()
+            logits = self.logit_softcap(logits)
+            loss_kwargs = dict(kwargs)
+            if num_items_in_batch is not None:
+                loss_kwargs["num_items_in_batch"] = num_items_in_batch
+            if shift_labels is not None:
+                loss_kwargs["shift_labels"] = shift_labels
+            loss = self.loss_function(logits=logits, labels=labels, vocab_size=logits.shape[-1], **loss_kwargs)
+            return output_cls(
+                loss=loss,
+                logits=logits,
+                cache=outputs.cache,
+                hidden_states=outputs.hidden_states,
+                attentions=outputs.attentions,
+                image_outputs=outputs.image_outputs,
+                video_outputs=outputs.video_outputs,
+                router_logits=outputs.router_logits,
+            )
+
+        ht = resolve_head_transform(self)
+        w_kept, b_kept = ht.kept_rows(self.lm_head.weight, self.lm_head.bias)
+        softcap = (
+            ht.softcap
+            if ht.softcap is not None
+            else (float(self.logit_softcap.softcap) if hasattr(self, "logit_softcap") else None)
+        )
+        loss, token_accuracy = inkling2_chunked_head_ce(
+            hidden_states,
+            w_kept,
+            b_kept,
+            labels,
+            shift_labels=shift_labels,
+            softcap=softcap,
+            num_items_in_batch=num_items_in_batch,
+        )
+        result = output_cls(
+            loss=loss,
+            logits=None,
+            cache=outputs.cache,
+            hidden_states=outputs.hidden_states,
+            attentions=outputs.attentions,
+            image_outputs=outputs.image_outputs,
+            video_outputs=outputs.video_outputs,
+            router_logits=outputs.router_logits,
+        )
+        result.token_accuracy = token_accuracy
+        return result
+
+    return forward
 
 
 def _relative_distance_forward(upstream):
@@ -323,6 +611,16 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
     for name in decoder_layers:
         layer = cls(name)
         patch_layer_forward(layer, _decoder_layer_forward(layer.forward))
+    swiglu = cls("SoftcappedSwiGLU")
+    patch_layer_forward(swiglu, _softcapped_swiglu_forward(swiglu.forward))
+    rms = cls("RMSNorm")
+    patch_layer_forward(rms, _rms_norm_forward(rms.forward))
+    unweighted_rms = cls("UnweightedRMSNorm")
+    patch_layer_forward(unweighted_rms, _unweighted_rms_norm_forward(unweighted_rms.forward))
+    cg_cls = cls("ForConditionalGeneration")
+    out_cls = cls("CausalLMOutputWithPast")
+    patch_layer_forward(cg_cls, _cond_gen_forward(cg_cls.forward, out_cls))
+    cg_cls._HALO_SUPPORTS_SKIP_LOGITS = True
 
 
 def apply_inkling2_patches() -> None:
