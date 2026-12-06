@@ -137,7 +137,7 @@ class _TritonSelectiveHeadLogprobsFn(torch.autograd.Function):
                 logits_c.stride(0),
                 inv_temp,
                 HAS_TEMP=has_temp,
-                BLOCK_V=4096,
+                BLOCK_V=8192,
                 num_warps=8,
             )
             del logits_c
@@ -167,7 +167,9 @@ class _TritonSelectiveHeadLogprobsFn(torch.autograd.Function):
         chunk_rows = ctx.chunk_rows
 
         dh = torch.empty((m_tokens, hidden_size), device=hidden.device, dtype=hidden.dtype) if need_dh else None
-        dw_acc = torch.zeros((vocab_size, hidden_size), device=weight.device, dtype=torch.float32) if need_dw else None
+        num_chunks = (m_tokens + chunk_rows - 1) // chunk_rows
+        direct_dw_dtype = weight.dtype if num_chunks <= 4 else torch.float32
+        dw_acc = None
         db_acc = torch.zeros((vocab_size,), device=bias.device, dtype=torch.float32) if need_db else None
 
         g_f = grad_logps.contiguous().to(torch.float32)
@@ -195,7 +197,7 @@ class _TritonSelectiveHeadLogprobsFn(torch.autograd.Function):
                 logits_c.stride(0),
                 inv_temp,
                 HAS_TEMP=has_temp,
-                BLOCK_V=4096,
+                BLOCK_V=8192,
                 num_warps=8,
             )
             # logits_c now holds unit-scaled u_c in compute_dtype.
@@ -204,12 +206,18 @@ class _TritonSelectiveHeadLogprobsFn(torch.autograd.Function):
                 dh[start:end] = (dh_unit.float() * mag_c.unsqueeze(-1)).to(hidden.dtype)
             if need_dw:
                 h_scaled = (h_cc.float() * mag_c.unsqueeze(-1)).to(compute_dtype)
-                dw_acc.add_((logits_c.t() @ h_scaled).float())
+                chunk_dw = logits_c.t() @ h_scaled
+                if direct_dw_dtype != chunk_dw.dtype:
+                    chunk_dw = chunk_dw.to(direct_dw_dtype)
+                if dw_acc is None:
+                    dw_acc = chunk_dw
+                else:
+                    dw_acc.add_(chunk_dw)
             if need_db:
                 db_acc.add_((logits_c.float() * mag_c.unsqueeze(-1)).sum(dim=0))
             del logits_c
 
-        dw = dw_acc.to(weight.dtype) if need_dw else None
+        dw = (dw_acc if dw_acc.dtype == weight.dtype else dw_acc.to(weight.dtype)) if need_dw else None
         db = db_acc.to(bias.dtype) if need_db else None
         return dh, dw, db, None, None, None
 
@@ -234,8 +242,8 @@ def triton_selective_head_logprobs(
         and targets.shape[0] == m_tokens
     ):
         vocab_size = weight.shape[0]
-        # Keep transient [chunk_rows, V] bf16 buffer <= ~384 MiB (1280 rows at V=151,936).
-        chunk_rows = max(128, min(1280, (192 * 1024 * 1024) // max(vocab_size, 1)))
+        # Keep transient [chunk_rows, V] bf16 buffer <= ~640 MiB (2048 rows at V=151,936).
+        chunk_rows = max(128, min(2048, (320 * 1024 * 1024) // max(vocab_size, 1)))
         return _TritonSelectiveHeadLogprobsFn.apply(hidden, weight, bias, targets, float(temperature), chunk_rows)
     logits = F.linear(hidden, weight, bias).float()
     if temperature != 1.0:

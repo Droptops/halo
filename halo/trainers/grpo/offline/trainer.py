@@ -13,6 +13,7 @@
 checkpoints them; CP owns token shards of the same rows, and every micro-batch divides by its share of the optimizer
 step's denominator."""
 
+import itertools
 import logging
 from collections.abc import Callable
 from typing import Any, Union
@@ -60,7 +61,11 @@ from halo.models.attention.selection import (
     remote_code_flash_loses_window,
 )
 from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
-from halo.models.families.qwen3 import adaptive_uncheckpoint_decoder, scoped_packed_flash_attention
+from halo.models.families.qwen3 import (
+    adaptive_uncheckpoint_decoder,
+    scoped_native_rms_norm,
+    scoped_packed_flash_attention,
+)
 from halo.models.head_transform import IDENTITY_HEAD_TRANSFORM
 from halo.models.introspection.config_access import text_config
 from halo.models.introspection.context_window import is_bounded_length
@@ -504,6 +509,16 @@ class OfflineGRPOTrainer(
         spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
         widths = [max(n_comp, 1) for n_comp in n_comps]
         rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped_model.config))
+        lengths = [hi - lo for lo, hi in spans]
+        if "cu_seq_lens_q" not in rows.kwargs:
+            cu_seq_lens = torch.tensor(
+                [0, *itertools.accumulate(lengths)], dtype=torch.int32, device=input_ids.device
+            )
+            max_len = max(lengths)
+            rows.kwargs["cu_seq_lens_q"] = cu_seq_lens
+            rows.kwargs["cu_seq_lens_k"] = cu_seq_lens
+            rows.kwargs["max_length_q"] = max_len
+            rows.kwargs["max_length_k"] = max_len
         total_tokens = int(rows.input_ids.shape[1])
         flash_impl = self._resolve_packed_flash_impl(unwrapped_model)
         if not getattr(self, "_logged_packed_triton_active", False):
@@ -511,11 +526,13 @@ class OfflineGRPOTrainer(
             if is_global_main_process():
                 logger.info(
                     f"OfflineGRPOTrainer: packed varlen + Triton selective head logprobs active "
-                    f"(attn={flash_impl}, packed_tokens={total_tokens} vs padded={input_ids.numel()})"
+                    f"(attn={flash_impl}, packed_tokens={total_tokens} vs padded={input_ids.numel()}, "
+                    f"varlen_docs={len(lengths)})"
                 )
         with (
             adaptive_uncheckpoint_decoder(unwrapped_model, total_tokens, input_ids.device),
             scoped_packed_flash_attention(unwrapped_model, flash_impl),
+            scoped_native_rms_norm(unwrapped_model),
         ):
             hidden = self._packed_hidden_state(unwrapped_model, rows)
         completion_ids = input_ids[:, -logits_to_keep:]

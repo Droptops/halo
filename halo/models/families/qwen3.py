@@ -6,12 +6,13 @@ import contextlib
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 from transformers.models.qwen3 import modeling_qwen3
 
 from halo.env import env_flag
 from halo.kernels.fused_glu import is_silu_activation
-from halo.kernels.qwen3 import qwen3_head_norm_rope, qwen3_rms_norm, qwen3_swiglu
+from halo.kernels.qwen3 import qwen3_head_norm_rope, qwen3_qk_head_norm_rope, qwen3_rms_norm, qwen3_swiglu
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.upstream.upstream_guard import verify_upstream_parameters
@@ -98,8 +99,16 @@ def _attention_forward(
     k_raw = self.k_proj(hidden_states).view(hidden_shape)
     value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
 
-    query_states = qwen3_head_norm_rope(q_raw, self.q_norm.weight, cos, sin, _rms_norm_eps(self.q_norm))
-    key_states = qwen3_head_norm_rope(k_raw, self.k_norm.weight, cos, sin, _rms_norm_eps(self.k_norm))
+    query_states, key_states = qwen3_qk_head_norm_rope(
+        q_raw,
+        self.q_norm.weight,
+        k_raw,
+        self.k_norm.weight,
+        cos,
+        sin,
+        _rms_norm_eps(self.q_norm),
+        _rms_norm_eps(self.k_norm),
+    )
 
     attention_interface = ALL_ATTENTION_FUNCTIONS.get_interface(
         self.config._attn_implementation, modeling_qwen3.eager_attention_forward
@@ -268,6 +277,57 @@ def scoped_packed_flash_attention(model: nn.Module, flash_impl: str):
             layer._gradient_checkpointing_func = orig
         for c, prev in zip(cfg_objs, prev_impls, strict=True):
             c._attn_implementation = prev
+
+
+@contextlib.contextmanager
+def scoped_native_rms_norm(model: nn.Module):
+    """Temporarily route standard LigerRMSNorm decoder norms through native C++ F.rms_norm to eliminate Python
+    autograd.Function + Triton launch overhead on packed small-batch Offline GRPO steps."""
+    if not _qwen3_fast_kernels_enabled():
+        yield
+        return
+    base = base_transformers_model(model)
+    backbone = getattr(base, "model", None)
+    if backbone is None or not hasattr(backbone, "layers"):
+        yield
+        return
+    targets: list[nn.Module] = []
+    for layer in backbone.layers:
+        for attr in ("input_layernorm", "post_attention_layernorm"):
+            mod = getattr(layer, attr, None)
+            if mod is not None and type(mod).__name__ == "LigerRMSNorm" and _is_standard_rms_norm(mod):
+                targets.append(mod)
+    final_norm = getattr(backbone, "norm", None)
+    if final_norm is not None and type(final_norm).__name__ == "LigerRMSNorm" and _is_standard_rms_norm(final_norm):
+        targets.append(final_norm)
+    if not targets:
+        yield
+        return
+
+    saved: list[tuple[nn.Module, object, bool]] = []
+
+    def _make_fast_fwd(mod: nn.Module):
+        eps = _rms_norm_eps(mod)
+        norm_shape = (int(mod.weight.shape[0]),)
+
+        def _fast_fwd(x: torch.Tensor) -> torch.Tensor:
+            return F.rms_norm(x, norm_shape, mod.weight, eps)
+
+        return _fast_fwd
+
+    try:
+        for mod in targets:
+            had_inst = "forward" in mod.__dict__
+            prev = mod.__dict__.get("forward")
+            saved.append((mod, prev, had_inst))
+            mod.forward = _make_fast_fwd(mod)
+        yield
+    finally:
+        for mod, prev, had_inst in saved:
+            if had_inst:
+                mod.__dict__["forward"] = prev
+            else:
+                mod.__dict__.pop("forward", None)
 
 
 def apply_qwen3_patches() -> None:

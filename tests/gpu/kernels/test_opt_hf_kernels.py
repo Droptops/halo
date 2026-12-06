@@ -222,6 +222,64 @@ def test_e2e_packed_offline_grpo(device: torch.device) -> None:
             assert s_lp_diff < 6e-2 and s_loss_diff < 5e-3 and s_grad_err < 4e-2
         finally:
             os.environ.pop("HALO_OFFLINE_GRPO_ADAPTIVE_CKPT", None)
+
+    print("=== [6/6] Fused 2D-Tiled qwen3_qk_head_norm_rope Parity + B=1 Varlen Kwargs ===", flush=True)
+    from halo.kernels.qwen3 import qwen3_qk_head_norm_rope
+    torch.manual_seed(7)
+    b, s, h_q, h_k, d = 1, 777, 32, 8, 128
+    q_in = torch.randn(b, s, h_q, d, device=device, dtype=torch.bfloat16)
+    k_in = torch.randn(b, s, h_k, d, device=device, dtype=torch.bfloat16)
+    qw = torch.randn(d, device=device, dtype=torch.bfloat16)
+    kw = torch.randn(d, device=device, dtype=torch.bfloat16)
+    theta = torch.randn(b, s, d // 2, device=device, dtype=torch.float32)
+    cos = torch.cat([theta.cos(), theta.cos()], dim=-1).to(torch.bfloat16)
+    sin = torch.cat([theta.sin(), theta.sin()], dim=-1).to(torch.bfloat16)
+    eps = 1e-6
+
+    def _eager_head_norm_rope(x, w):
+        xf = x.float()
+        n = (w * (xf * torch.rsqrt(xf.pow(2).mean(-1, keepdim=True) + eps)).to(x.dtype)).transpose(1, 2)
+        c, sn = cos.unsqueeze(1), sin.unsqueeze(1)
+        rot = torch.cat((-n[..., d // 2 :], n[..., : d // 2]), dim=-1)
+        return (n * c) + (rot * sn)
+
+    q_r, k_r = q_in.detach().clone().requires_grad_(True), k_in.detach().clone().requires_grad_(True)
+    qw_r, kw_r = qw.detach().clone().requires_grad_(True), kw.detach().clone().requires_grad_(True)
+    oq_r, ok_r = _eager_head_norm_rope(q_r, qw_r), _eager_head_norm_rope(k_r, kw_r)
+    gq = torch.randn_like(oq_r)
+    gk = torch.randn_like(ok_r)
+    (oq_r * gq).sum().backward()
+    (ok_r * gk).sum().backward()
+
+    q_t, k_t = q_in.detach().clone().requires_grad_(True), k_in.detach().clone().requires_grad_(True)
+    qw_t, kw_t = qw.detach().clone().requires_grad_(True), kw.detach().clone().requires_grad_(True)
+    oq_t, ok_t = qwen3_qk_head_norm_rope(q_t, qw_t, k_t, kw_t, cos, sin, eps, eps)
+    ((oq_t * gq).sum() + (ok_t * gk).sum()).backward()
+
+    assert torch.equal(oq_t, oq_r), f"Q fwd mismatch: max={(oq_t.float()-oq_r.float()).abs().max()}"
+    assert torch.equal(ok_t, ok_r), f"K fwd mismatch: max={(ok_t.float()-ok_r.float()).abs().max()}"
+    dq_rel = rel_l2(q_t.grad, q_r.grad)
+    dk_rel = rel_l2(k_t.grad, k_r.grad)
+    dqw_rel = rel_l2(qw_t.grad, qw_r.grad)
+    dkw_rel = rel_l2(kw_t.grad, kw_r.grad)
+    print(f"  qk_fused fwd=BIT-EXACT dq_rel={dq_rel:.2e} dk_rel={dk_rel:.2e} dqw_rel={dqw_rel:.2e} dkw_rel={dkw_rel:.2e}")
+    assert dq_rel < 5e-3 and dk_rel < 5e-3 and dqw_rel < 5e-3 and dkw_rel < 5e-3
+
+    # Verify B=1 single-row varlen path matches baseline
+    m_b1 = copy.deepcopy(m_base)
+    m_b1.config._attn_implementation = "sdpa"
+    m_b1.zero_grad(set_to_none=True)
+    in_b1 = input_ids[:1]
+    am_b1 = attn_mask[:1]
+    cm_b1 = comp_mask[:1]
+    lp_b1_ref = F.log_softmax(
+        m_b1(input_ids=in_b1, attention_mask=am_b1, logits_to_keep=max_c + 1, use_cache=False).logits[:, :-1, :][:, -max_c:].float(),
+        dim=-1,
+    ).gather(-1, in_b1[:, -max_c:].unsqueeze(-1)).squeeze(-1)
+    lp_b1_opt = trainer._get_per_token_logps(m_b1, in_b1, am_b1, max_c)
+    b1_diff = (lp_b1_opt.detach()[cm_b1.bool()] - lp_b1_ref.detach()[cm_b1.bool()]).abs().max().item()
+    print(f"  B=1 varlen lp_max_diff={b1_diff:.2e}")
+    assert b1_diff < 5e-2
     print("ALL_OPT_HF_GPU_PARITY_CHECKS_PASSED", flush=True)
 
 
