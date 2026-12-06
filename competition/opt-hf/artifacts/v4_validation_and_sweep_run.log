@@ -1,0 +1,175 @@
+Cloning into '/tmp/repo'...
+Note: switching to '5018772797e9dbe75191126d58f5d08b82c48bb3'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 50187727 opt-hf v4 test: match [2/6] rel_l2<1e-3 fwd tolerance for 1-ULP RMSNorm reduction order in fused QK-Norm+RoPE test
+5018772797e9dbe75191126d58f5d08b82c48bb3
+=== [1/3] OFFLINE GRPO + QWEN3 + CONVENTIONS CPU TESTS (CUDA_VISIBLE_DEVICES='') ===
+Running 54 items in this shard
+....................................uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 68%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 68%]
+uuuuuuuuuuuu..uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 72%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuu.....uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu [ 81%]
+uuuuuu........uuuu...                                                    [100%]
+=============================== warnings summary ===============================
+../../usr/local/lib/python3.12/dist-packages/torchao/dtypes/uintx/__init__.py:1
+  /usr/local/lib/python3.12/dist-packages/torchao/dtypes/uintx/__init__.py:1: DeprecationWarning: Importing from torchao.dtypes.uintx.dyn_int8_act_int4_wei_cpu_layout is deprecated. Please use 'from torchao.prototype.dtypes import Int8DynamicActInt4WeightCPULayout' instead. This import path will be removed in a future release of torchao. See https://github.com/pytorch/ao/issues/2752 for more details.
+    from .dyn_int8_act_int4_wei_cpu_layout import (
+
+../../usr/local/lib/python3.12/dist-packages/torchao/dtypes/uintx/__init__.py:22
+  /usr/local/lib/python3.12/dist-packages/torchao/dtypes/uintx/__init__.py:22: DeprecationWarning: Importing from torchao.dtypes.uintx.uintx_layout is deprecated. Please use 'from torchao.prototype.dtypes import UintxLayout, UintxTensor' instead. This import path will be removed in a future release of torchao. See https://github.com/pytorch/ao/issues/2752 for more details.
+    from .uintx_layout import (
+
+../../usr/local/lib/python3.12/dist-packages/torchao/dtypes/__init__.py:23
+  /usr/local/lib/python3.12/dist-packages/torchao/dtypes/__init__.py:23: DeprecationWarning: Importing BlockSparseLayout from torchao.dtypes is deprecated. Please use 'from torchao.prototype.dtypes import BlockSparseLayout' instead. This import path will be removed in a future torchao release. Please check issue: https://github.com/pytorch/ao/issues/2752 for more details. 
+    from .uintx.block_sparse_layout import BlockSparseLayout
+
+../../usr/local/lib/python3.12/dist-packages/torch/jit/_script.py:365: 14 warnings
+  /usr/local/lib/python3.12/dist-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+../../usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62
+  /usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+    _cpu_device_warning()
+
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-reference_sweep]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[mistral4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[mistral4-reference_sweep]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[mistral3-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[mistral3-reference_sweep]
+  /usr/local/lib/python3.12/dist-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+    warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+tests/cpu/grpo/test_offline_grpo_row_positions.py::test_a_full_run_forwards_every_row_alone_with_no_flag_set[deepseek_v4-no_reference]
+  /usr/local/lib/python3.12/dist-packages/multiprocess/popen_fork.py:66: DeprecationWarning: This process (pid=520) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    self.pid = os.fork()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+54 passed, 33 warnings, 903 subtests passed in 25.13s
+=== [2/3] GPU KERNEL & E2E PARITY [6/6] ===
+=== [1/4] qwen3_rms_norm (D=2560) ===
+  fwd_rel=1.07e-05 dx_vs_eager=3.27e-03 dx_f64=1.66e-03 (e64=2.82e-03) dw_f64=1.71e-03 (e64=2.87e-03)
+=== [2/4] qwen3_head_norm_rope (Q=32, K=8, D=128) ===
+  H=32: fwd_rel=1.62e-05 dx_f64=1.66e-03 (e64=3.74e-03) dw_f64=1.66e-03 (e64=3.56e-03)
+  H=8: fwd_rel=0.00e+00 dx_f64=1.66e-03 (e64=3.74e-03) dw_f64=1.69e-03 (e64=3.84e-03)
+=== [3/4] triton_selective_head_logprobs (V=151936, M=2048, signed/tiny GRPO grads) ===
+  max_lp_diff=9.54e-07 dh_vs_eager=3.32e-03 dh_f32=2.34e-03 (e32=2.39e-03) dw_f32=1.68e-03 (e32=2.37e-03)
+=== [4/4] End-to-End Packed Offline GRPO (Qwen3 + FA3 + padded batch=4) ===
+[WARNING|logging.py:340] 2026-12-06 04:59:35,305 >> You are attempting to use Flash Attention 3 without specifying a dtype. This might lead to unexpected behaviour
+[INFO|configuration_utils.py:1154] 2026-12-06 04:59:35,340 >> Generate config GenerationConfig {
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "use_cache": true
+}
+
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+[INFO|configuration_utils.py:1154] 2026-12-06 04:59:35,632 >> Generate config GenerationConfig {
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "use_cache": true
+}
+
+  valid_lp_max_diff=9.21e-03 loss_b=-4.262483 loss_o=-4.262464 loss_diff=1.91e-05 max_grad_rel=2.40e-02
+=== [5/5] SDPA -> FA3 Scoped Upgrade Parity (uncheckpointed + forced-GC recompute) ===
+[INFO|configuration_utils.py:1154] 2026-12-06 04:59:38,078 >> Generate config GenerationConfig {
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "use_cache": true
+}
+
+  force_ckpt=False: lp_diff=9.81e-03 loss_diff=4.06e-04 max_grad_rel=2.08e-02
+[INFO|configuration_utils.py:1154] 2026-12-06 04:59:38,149 >> Generate config GenerationConfig {
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "use_cache": true
+}
+
+  force_ckpt=True: lp_diff=9.81e-03 loss_diff=4.06e-04 max_grad_rel=2.08e-02
+=== [6/6] Fused 2D-Tiled qwen3_qk_head_norm_rope Parity + B=1 Varlen Kwargs ===
+  qk_fused oq_rel=5.35e-06 ok_rel=4.18e-06 dq_rel=3.72e-03 dk_rel=3.71e-03 dqw_rel=4.09e-03 dkw_rel=4.03e-03
+[INFO|configuration_utils.py:1154] 2026-12-06 04:59:39,991 >> Generate config GenerationConfig {
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "use_cache": true
+}
+
+  B=1 varlen lp_max_diff=9.81e-03
+ALL_OPT_HF_GPU_PARITY_CHECKS_PASSED
+=== [3/3] OFFICIAL 2-POINT 5-REPEAT SWEEP: qwen3-4b-offline-grpo-1gpu ===
+[compare] scratch root /tmp/ref (from --root)
+[compare] qwen3-4b-offline-grpo-1gpu: 20 measured launches and 4 discarded warm-up launches, each a model load and 100 steps. A launch an earlier run of the same base, head and kit finished is read back.
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+12/06/2026 05:00:03 - WARNING - bitsandbytes.backends.cpu.ops - Failed to load CPU gemm_4bit_forward from kernels-community: No module named 'kernels'. Please make sure you already `pip install kernels` and the kernels >= 0.11.1
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+12/06/2026 05:00:04 - WARNING - huggingface_hub.utils._http - Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+ultrachat.jsonl: reconstructing file:   0%|          |  0.00B /  182MB            [Aultrachat.jsonl: downloading bytes:           |  0.00B            ultrachat.jsonl: downloading bytes:           |  173kB            
+ultrachat.jsonl: reconstructing file:  37%|███▋      | 67.1MB /  182MB            [Aultrachat.jsonl: downloading bytes: ██████████| 73.7MB, 6.83MB/s  ultrachat.jsonl: downloading bytes: ██████████| 73.7MB, 6.83MB/s  
+ultrachat.jsonl: reconstructing file: 100%|██████████|  182MB /  182MB, 17.2MB/s  
+[data] qwen3-4b-offline-grpo-1gpu seq 6144: 1 data-parallel ranks, sha256 41fa6a12783ba30cac5276b7bb7eaa9315932d2f5ab6157a51f372f50841f5b5
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/warm-up-head
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/warm-up-base
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/base-1
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/head-1
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/head-2
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/base-2
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/base-3
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/head-3
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/head-4
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/base-4
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/base-5
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 1 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x1/head-5
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/warm-up-base
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/warm-up-head
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/head-1
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/base-1
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/base-2
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/head-2
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/head-3
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/base-3
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/base-4
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/head-4
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 head in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/head-5
+[compare] qwen3-4b-offline-grpo-1gpu seq 6k, batch 8 base in /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/6144x8/base-5
+qwen3-4b-offline-grpo-1gpu: base 71fadc484267, head 5018772797e9
+point                   base samples/s/GPU  head samples/s/GPU  speedup  base GiB  head GiB  checks
+seq 6k, batch 1                       4.59                6.66    1.449      31.5      30.8  finite_loss ok, batch_digests ok, step1_loss ok, loss_mean ok
+seq 6k, batch 8                       11.4                34.5    3.015      31.6      45.9  finite_loss ok, batch_digests ok, step1_loss ok, loss_mean ok
+gain (geometric mean over 2 of 2 points): 2.090 (+109.0%, 2 points outside noise)
+[compare] wrote /outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/result.json
+COMPARE_RC=0
+/outputs/opt-hf/p4-opt-hf-v4-fullsweep-5rep-20261206T045835Z/compare_out/result.json/result.json does not exist: `report` reads the directory a `run` or `rl` wrote with --out
