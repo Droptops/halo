@@ -912,7 +912,7 @@ class _MuseChunkedSoftcapCEFn(torch.autograd.Function):
         need_dh = ctx.needs_input_grad[0]
         need_dw = ctx.needs_input_grad[1]
         need_db = bias is not None and ctx.needs_input_grad[2]
-        need_grad = torch.is_grad_enabled() and (need_dh or need_dw or need_db)
+        need_grad = need_dh or need_dw or need_db
 
         dh_valid = torch.empty((m_tokens, hidden_size), device=h_valid.device, dtype=h_valid.dtype) if need_dh else None
         dw_acc = torch.zeros_like(weight, dtype=torch.float32) if need_dw else None
