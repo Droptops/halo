@@ -528,7 +528,7 @@ class _FlaMamba2SSDFn(torch.autograd.Function):
             output_final_state=output_final_state,
             cu_seqlens=cu_seqlens,
             chunk_size=chunk_size,
-            states_in_fp32=True,
+            states_in_fp32=False,
             state_v_first=True,
         )
         o = _fla_chunk_fwd_o(
