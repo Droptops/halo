@@ -202,6 +202,17 @@ def test_chunked_head_ce(device: torch.device) -> None:
                 acc_e = ((shift_l.argmax(-1) == shift_y) & m).sum().float() / m.sum().float()
             le.backward()
 
+            # Exact fp32 ground-truth reference (eliminating 4 bf16 bwd truncations in eager softcap)
+            h32 = h0.float().detach().requires_grad_(True)
+            w32 = w0.float().detach().requires_grad_(w_req_grad)
+            l32 = torch.tanh((F.linear(h32, w32) * mult) / cap) * cap
+            sl32 = l32[:, :-1].reshape(-1, V)
+            if num_items is None:
+                loss32 = F.cross_entropy(sl32, shift_y, ignore_index=-100, reduction="mean")
+            else:
+                loss32 = F.cross_entropy(sl32, shift_y, ignore_index=-100, reduction="sum") / num_items
+            loss32.backward()
+
             lf, acc_f = muse_chunked_head_ce(
                 hf, wf, None, labels, output_multiplier=mult, softcap=cap, num_items_in_batch=num_items
             )
@@ -209,14 +220,21 @@ def test_chunked_head_ce(device: torch.device) -> None:
 
             loss_diff = abs(float(lf.detach()) - float(le.detach()))
             dh_err = rel_l2(hf.grad, he.grad)
+            dh_f_vs_32 = rel_l2(hf.grad, h32.grad)
+            dh_e_vs_32 = rel_l2(he.grad, h32.grad)
             dw_err = rel_l2(wf.grad, we.grad) if w_req_grad else 0.0
+            dw_f_vs_32 = rel_l2(wf.grad, w32.grad) if w_req_grad else 0.0
+            dw_e_vs_32 = rel_l2(we.grad, w32.grad) if w_req_grad else 0.0
             acc_diff = abs(float(acc_f) - float(acc_e))
             print(
                 f"  w_grad={w_req_grad} num_items={num_items is not None}: "
-                f"loss_e={float(le):.6f} loss_f={float(lf):.6f} diff={loss_diff:.2e} "
-                f"dh_rel={dh_err:.2e} dw_rel={dw_err:.2e} acc_diff={acc_diff:.2e}"
+                f"loss_e={float(le.detach()):.6f} loss_f={float(lf.detach()):.6f} diff={loss_diff:.2e} "
+                f"dh_vs_eager={dh_err:.2e} dh_f_vs_fp32={dh_f_vs_32:.2e} dh_e_vs_fp32={dh_e_vs_32:.2e} "
+                f"dw_vs_eager={dw_err:.2e} dw_f_vs_fp32={dw_f_vs_32:.2e} acc_diff={acc_diff:.2e}"
             )
-            assert loss_diff < 5e-3 and dh_err < 5e-3 and dw_err < 5e-3 and acc_diff < 2e-3
+            assert loss_diff < 5e-3 and acc_diff < 2e-3
+            assert dh_err < 1.5e-2 and dh_f_vs_32 <= dh_e_vs_32 + 2e-3
+            assert dw_err < 1.5e-2 and dw_f_vs_32 <= dw_e_vs_32 + 2e-3
 
     # Edge case: ALL labels == -100
     hf0 = h0.clone().requires_grad_(True)
