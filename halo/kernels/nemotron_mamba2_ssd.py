@@ -18,9 +18,10 @@ _CUDA_DTYPES = (torch.bfloat16, torch.float16)
 _REDUCE_CHUNKS = 32
 
 try:
+    from fla.ops.common.chunk_h import chunk_bwd_dh as _fla_chunk_bwd_dh
     from fla.ops.common.chunk_h import chunk_fwd_h as _fla_chunk_fwd_h
+    from fla.ops.common.chunk_o import chunk_bwd_dv as _fla_chunk_bwd_dv
     from fla.ops.common.chunk_o import chunk_fwd_o as _fla_chunk_fwd_o
-    from fla.ops.simple_gla.chunk import chunk_simple_gla_bwd as _fla_chunk_simple_gla_bwd
     from fla.ops.utils import chunk_local_cumsum as _fla_chunk_local_cumsum
     from fla.ops.utils import prepare_chunk_indices as _fla_prepare_chunk_indices
     from fla.ops.utils.constant import RCP_LN2 as _FLA_RCP_LN2
@@ -484,8 +485,179 @@ class _Mamba2DSkipAddFn(torch.autograd.Function):
 # ---------------------------------------------------------------------------
 
 
+@triton.jit(do_not_specialize=["T_total"])
+def _nemotron_ssd_bwd_dqkg_kernel(
+    q_ptr,
+    k_ptr,
+    v_ptr,
+    g_ptr,
+    h_ptr,
+    do_ptr,
+    dh_ptr,
+    dq_ptr,
+    dk_ptr,
+    dg_ptr,
+    cu_seqlens_ptr,
+    chunk_indices_ptr,
+    T_total,
+    B: tl.constexpr,
+    H: tl.constexpr,
+    K: tl.constexpr,
+    V: tl.constexpr,
+    BT: tl.constexpr,
+    BK: tl.constexpr,
+    BV: tl.constexpr,
+    NK: tl.constexpr,
+    IS_VARLEN: tl.constexpr,
+):
+    """Hopper-safe Triton backward kernel for gated Mamba-2 SSD (dq, dk, dg).
+
+    Avoids the Triton 3.4-3.7.0 Hopper WGMMA post-elementwise accumulator reuse bug (#640)
+    by using fresh tl.dot accumulators for the intra-chunk diagonal contractions.
+    """
+    pid0 = tl.program_id(0).to(tl.int64)
+    i_k = pid0 % NK
+    i_t = pid0 // NK
+    i_bh = tl.program_id(1).to(tl.int64)
+    i_b = i_bh // H
+    i_h = i_bh % H
+
+    t_tot64 = tl.cast(T_total, tl.int64)
+    all_bt = tl.cast(B, tl.int64) * t_tot64
+    if IS_VARLEN:
+        i_tg = i_t
+        i_n = tl.load(chunk_indices_ptr + i_t * 2).to(tl.int64)
+        i_t_local = tl.load(chunk_indices_ptr + i_t * 2 + 1).to(tl.int64)
+        bos = tl.load(cu_seqlens_ptr + i_n).to(tl.int64)
+        eos = tl.load(cu_seqlens_ptr + i_n + 1).to(tl.int64)
+        t_seq = eos - bos
+    else:
+        nt_seq = tl.cdiv(t_tot64, BT)
+        i_tg = i_b * nt_seq + i_t
+        i_t_local = i_t
+        bos = i_b * t_tot64
+        t_seq = t_tot64
+
+    q_base = q_ptr + (bos * H + i_h) * K
+    k_base = k_ptr + (bos * H + i_h) * K
+    v_base = v_ptr + (bos * H + i_h) * V
+    do_base = do_ptr + (bos * H + i_h) * V
+    h_base = h_ptr + (i_tg * H + i_h) * (V * K)
+    dh_base = dh_ptr + (i_tg * H + i_h) * (V * K)
+    dq_base = dq_ptr + (bos * H + i_h) * K
+    dk_base = dk_ptr + (bos * H + i_h) * K
+    g_base = g_ptr + bos * H + i_h
+    dg_base = dg_ptr + i_k * (all_bt * H) + bos * H + i_h
+
+    o_t = i_t_local * BT + tl.arange(0, BT)
+    m_t = o_t < t_seq
+    o_k = i_k * BK + tl.arange(0, BK)
+    m_k = o_k < K
+    m_qk = m_t[:, None] & m_k[None, :]
+
+    b_dq_off = tl.zeros([BT, BK], dtype=tl.float32)
+    b_dk_off = tl.zeros([BT, BK], dtype=tl.float32)
+    b_ds = tl.zeros([BT, BT], dtype=tl.float32)
+    b_dg_last_h = 0.0
+
+    for i_v in range(tl.cdiv(V, BV)):
+        o_v = i_v * BV + tl.arange(0, BV)
+        m_v = o_v < V
+        m_hv = m_t[:, None] & m_v[None, :]
+        m_h = m_v[:, None] & m_k[None, :]
+        b_v = tl.load(v_base + o_t[:, None] * (H * V) + o_v[None, :], mask=m_hv, other=0.0)
+        b_do = tl.load(do_base + o_t[:, None] * (H * V) + o_v[None, :], mask=m_hv, other=0.0)
+        b_h = tl.load(h_base + o_v[:, None] * K + o_k[None, :], mask=m_h, other=0.0).to(tl.float32)
+        b_dh = tl.load(dh_base + o_v[:, None] * K + o_k[None, :], mask=m_h, other=0.0).to(tl.float32)
+        b_dg_last_h += tl.sum(b_h * b_dh)
+        b_ds += tl.dot(b_do, tl.trans(b_v))
+        b_dq_off += tl.dot(b_do, b_h.to(b_do.dtype))
+        b_dk_off += tl.dot(b_v, b_dh.to(b_v.dtype))
+
+    b_g = tl.load(g_base + o_t * H, mask=m_t, other=0.0).to(tl.float32)
+    last_pos = tl.minimum(i_t_local * BT + BT, t_seq) - 1
+    b_g_last = tl.load(g_base + last_pos * H).to(tl.float32)
+
+    b_dq_scaled = b_dq_off * tl.math.exp2(b_g)[:, None]
+    b_dk_scaled = b_dk_off * tl.where(m_t, tl.math.exp2(b_g_last - b_g), 0.0)[:, None]
+
+    b_q = tl.load(q_base + o_t[:, None] * (H * K) + o_k[None, :], mask=m_qk, other=0.0)
+    b_k = tl.load(k_base + o_t[:, None] * (H * K) + o_k[None, :], mask=m_qk, other=0.0)
+
+    b_dg_last = b_dg_last_h * tl.math.exp2(b_g_last) + tl.sum(b_dk_scaled * b_k.to(tl.float32))
+
+    m_A = (o_t[:, None] >= o_t[None, :]) & (m_t[:, None] & m_t[None, :])
+    b_ds_g = tl.where(m_A, b_ds * tl.math.exp2(b_g[:, None] - b_g[None, :]), 0.0).to(b_k.dtype)
+
+    b_dq = b_dq_scaled + tl.dot(b_ds_g, b_k)
+    b_dk = b_dk_scaled + tl.dot(tl.trans(b_ds_g), b_q)
+
+    b_dg = tl.sum(b_dq * b_q.to(tl.float32), axis=1) - tl.sum(b_dk * b_k.to(tl.float32), axis=1)
+    b_dg = tl.where(o_t < last_pos, b_dg, b_dg + b_dg_last)
+
+    tl.store(dq_base + o_t[:, None] * (H * K) + o_k[None, :], b_dq, mask=m_qk)
+    tl.store(dk_base + o_t[:, None] * (H * K) + o_k[None, :], b_dk, mask=m_qk)
+    tl.store(dg_base + o_t * H, b_dg, mask=m_t)
+
+
+def _nemotron_chunk_bwd_dqkg(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    g: torch.Tensor,
+    h: torch.Tensor,
+    do: torch.Tensor,
+    dh: torch.Tensor,
+    cu_seqlens: torch.LongTensor | None,
+    chunk_indices: torch.LongTensor | None,
+    chunk_size: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    bsz, seqlen, heads, state_k = q.shape
+    head_v = v.shape[-1]
+    bk = min(max(triton.next_power_of_2(state_k), 16), 64)
+    bv = min(max(triton.next_power_of_2(head_v), 16), 64)
+    nk = triton.cdiv(state_k, bk)
+    is_varlen = cu_seqlens is not None
+    nt = len(chunk_indices) if is_varlen else triton.cdiv(seqlen, chunk_size)
+
+    dq = torch.empty_like(q)
+    dk = torch.empty_like(k)
+    dg_part = torch.empty((nk, bsz, seqlen, heads), device=g.device, dtype=torch.float32)
+
+    dummy_idx = q if not is_varlen else chunk_indices
+    dummy_cu = q if not is_varlen else cu_seqlens
+    _nemotron_ssd_bwd_dqkg_kernel[(nk * nt, bsz * heads)](
+        q,
+        k,
+        v,
+        g,
+        h,
+        do,
+        dh,
+        dq,
+        dk,
+        dg_part,
+        dummy_cu,
+        dummy_idx,
+        seqlen,
+        B=bsz,
+        H=heads,
+        K=state_k,
+        V=head_v,
+        BT=chunk_size,
+        BK=bk,
+        BV=bv,
+        NK=nk,
+        IS_VARLEN=is_varlen,
+        num_warps=4,
+        num_stages=2,
+    )
+    dg = dg_part.sum(dim=0)
+    return dq, dk, dg
+
+
 class _FlaMamba2SSDFn(torch.autograd.Function):
-    """Wraps FLA's Hopper Triton simple_gla kernels with states_in_fp32=True in BOTH forward and backward."""
+    """Hopper Tensor-Core Mamba-2 SSD scan with FLA chunk_h/chunk_o/chunk_bwd_dh/dv + Hopper-safe dq/dk/dg backward."""
 
     @staticmethod
     def forward(
@@ -556,20 +728,62 @@ class _FlaMamba2SSDFn(torch.autograd.Function):
         chunk_size = ctx.chunk_size
         do_c = do.contiguous()
         dht_c = dht.contiguous() if dht is not None else None
-        dq, dk, dv, dg, dh0 = _fla_chunk_simple_gla_bwd(
+
+        h, _ = _fla_chunk_fwd_h(
+            k=k_c,
+            v=v_c,
+            g=g_cum,
+            g_gamma=None,
+            gk=None,
+            gv=None,
+            h0=h0,
+            output_final_state=False,
+            cu_seqlens=cu_seqlens,
+            chunk_size=chunk_size,
+            states_in_fp32=True,
+            state_v_first=True,
+        )
+        dh, dh0 = _fla_chunk_bwd_dh(
             q=q_c,
             k=k_c,
             v=v_c,
             g=g_cum,
             g_gamma=None,
-            initial_state=h0,
+            gk=None,
+            gv=None,
             do=do_c,
+            h0=h0,
             dht=dht_c,
             scale=1.0,
+            cu_seqlens=cu_seqlens,
+            chunk_size=chunk_size,
+            states_in_fp32=True,
             state_v_first=True,
+        )
+        dq, dk, dg = _nemotron_chunk_bwd_dqkg(
+            q=q_c,
+            k=k_c,
+            v=v_c,
+            g=g_cum,
+            h=h,
+            do=do_c,
+            dh=dh,
+            cu_seqlens=cu_seqlens,
+            chunk_indices=chunk_indices,
+            chunk_size=chunk_size,
+        )
+        dv = _fla_chunk_bwd_dv(
+            q=q_c,
+            k=k_c,
+            g=g_cum,
+            g_gamma=None,
+            do=do_c,
+            dh=dh,
+            scale=1.0,
             cu_seqlens=cu_seqlens,
             chunk_size=chunk_size,
             chunk_indices=chunk_indices,
+            state_v_first=True,
         )
         dg = _fla_chunk_local_cumsum(
             dg,
