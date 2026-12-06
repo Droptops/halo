@@ -762,9 +762,10 @@ class _MuseLoraLinearFn(torch.autograd.Function):
 
         d_b = None
         if needs_db:
-            d_b = (dy_c.t() @ h_a).mul_(scaling)
+            d_b = dy_c.t() @ h_a
             if d_b.dtype != w_b.dtype:
                 d_b = d_b.to(w_b.dtype)
+            d_b.mul_(scaling)
 
         d_ha = None
         if needs_da or needs_dx:
@@ -772,9 +773,10 @@ class _MuseLoraLinearFn(torch.autograd.Function):
 
         d_a = None
         if needs_da:
-            d_a = (d_ha.t() @ x_c).mul_(scaling)
+            d_a = d_ha.t() @ x_c
             if d_a.dtype != w_a.dtype:
                 d_a = d_a.to(w_a.dtype)
+            d_a.mul_(scaling)
 
         dx = None
         if needs_dx:

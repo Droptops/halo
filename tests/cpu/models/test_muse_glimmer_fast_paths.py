@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import inspect
 import os
+import re
 from unittest.mock import patch
 
 import torch
 import torch.nn as nn
 from peft import LoraConfig, get_peft_model
-from transformers import MuseGlimmerConfig, MuseGlimmerForConditionalGeneration
+from transformers import MuseGlimmerConfig, MuseGlimmerForConditionalGeneration, MuseGlimmerTextModel
 
 from halo.kernels.muse_glimmer import muse_attn_gate, muse_centered_rms_norm, muse_head_norm_scale_rope
 from halo.models.families import muse_glimmer as mg_fam
@@ -86,15 +88,19 @@ def test_patches_are_idempotent_and_preserve_direct_logits_on_cpu():
 
 
 def test_adaptive_checkpointing_guards_cpu_dropout_and_env_toggle():
+    mg_fam.apply_muse_glimmer_patches()
+    # Pipeline-parallel source-inspection guard requires MuseGlimmerTextModel.forward to remain untouched.
+    reads = set(re.findall(r"config\.(\w+)\[", inspect.getsource(MuseGlimmerTextModel.forward)))
+    assert reads == {"layer_types", "layer_rope_theta"}
+
     model = MuseGlimmerForConditionalGeneration(_tiny_config())
     text_model = model.model.language_model
     text_model.gradient_checkpointing = True
     text_model.train()
-    cpu_embeds = torch.zeros(1, 16, 64)
-    assert mg_fam._compute_uncheckpointed_layer_count(text_model, cpu_embeds) == 0
+    assert mg_fam._compute_uncheckpointed_layer_count(text_model, 16, torch.device("cpu"), 2) == 0
 
     with patch.dict(os.environ, {"HALO_MUSE_GLIMMER_ADAPTIVE_CKPT": "0"}):
-        assert mg_fam._compute_uncheckpointed_layer_count(text_model, cpu_embeds) == 0
+        assert mg_fam._compute_uncheckpointed_layer_count(text_model, 16, torch.device("cpu"), 2) == 0
 
     # Non-zero LoRA dropout disables adaptive checkpoint skipping.
     lora = get_peft_model(

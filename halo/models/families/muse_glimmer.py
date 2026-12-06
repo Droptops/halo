@@ -9,6 +9,7 @@ stays on the stock logits path.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import logging
 from typing import Any
@@ -35,10 +36,10 @@ from halo.models.upstream.upstream_guard import verify_upstream_parameters
 logger = logging.getLogger(__name__)
 
 # Stored upstream forwards for idempotence, fallback, and parity tests.
+# MuseGlimmerTextModel.forward is intentionally left untouched so pipeline-parallel source-inspection gates stay exact.
 UPSTREAM_CENTERED_NORM_FORWARD = modeling_muse_glimmer.MuseGlimmerTextCenteredRMSNorm.forward
 UPSTREAM_ATTENTION_FORWARD = modeling_muse_glimmer.MuseGlimmerTextAttention.forward
 UPSTREAM_MLP_FORWARD = modeling_muse_glimmer.MuseGlimmerTextMLP.forward
-UPSTREAM_TEXT_MODEL_FORWARD = modeling_muse_glimmer.MuseGlimmerTextModel.forward
 UPSTREAM_COND_GEN_FORWARD = modeling_muse_glimmer.MuseGlimmerForConditionalGeneration.forward
 
 # Conservative VRAM headroom (24 GiB) reserved before uncheckpointing any decoder layer, and hard token cap
@@ -205,129 +206,85 @@ def _all_layers_dropout_free(model: nn.Module) -> bool:
     return True
 
 
-def _compute_uncheckpointed_layer_count(model: nn.Module, inputs_embeds: torch.Tensor) -> int:
+def _compute_uncheckpointed_layer_count(
+    model: nn.Module,
+    tokens: int,
+    device: torch.device,
+    elem_size: int,
+) -> int:
     """Analytical VRAM-budgeted count of trailing layers to run without activation checkpointing.
 
     Skipping checkpointing on the *trailing* ``n_skip`` layers means their saved activations are freed first during
-    backward, before any leading checkpointed layer performs recompute. Always returns ``0`` above 16,384 tokens or
-    when free GPU memory is tight, guaranteeing zero false OOMs on ``batch: max`` probes.
+    backward, before any leading checkpointed layer performs recompute. Uses ``mem_get_info`` plus cached allocator
+    headroom (``reserved - allocated``) so the budget stays invariant across steps 1..N, subtracts checkpointed-layer
+    input activations, and always returns ``0`` above 16,384 tokens so ``batch: max`` probes never OOM.
     """
     if (
         not _muse_adaptive_ckpt_enabled()
         or not model.training
         or not getattr(model, "gradient_checkpointing", False)
-        or not inputs_embeds.is_cuda
-        or inputs_embeds.device.type != "cuda"
+        or device.type != "cuda"
         or not _all_layers_dropout_free(model)
     ):
         return 0
 
     num_layers = int(model.config.num_hidden_layers)
-    if num_layers <= 0:
-        return 0
-    tokens = int(inputs_embeds.shape[0] * inputs_embeds.shape[1])
-    if tokens <= 0 or tokens > _ADAPTIVE_CKPT_MAX_TOKENS:
+    if num_layers <= 0 or tokens <= 0 or tokens > _ADAPTIVE_CKPT_MAX_TOKENS or elem_size <= 0:
         return 0
 
-    device = inputs_embeds.device
-    total_bytes = int(torch.cuda.get_device_properties(device).total_memory)
-    # Use max(allocated, reserved) so we never oversubscribe the caching allocator on tight shapes.
-    used_bytes = max(int(torch.cuda.memory_allocated(device)), int(torch.cuda.memory_reserved(device)))
-    available = total_bytes - used_bytes - _ADAPTIVE_CKPT_SAFETY_BYTES
-    if available <= 0:
-        return 0
-
+    free_driver, _total_bytes = torch.cuda.mem_get_info(device)
+    cached_free = max(0, int(torch.cuda.memory_reserved(device)) - int(torch.cuda.memory_allocated(device)))
     hidden = int(model.config.hidden_size)
     intermediate = int(model.config.intermediate_size)
     q_dim = int(model.config.num_attention_heads * model.config.head_dim)
-    elem = inputs_embeds.element_size()
-    # Exact saved activations per layer with fused kernels (~10*H + 4*I + 7*Q elems), scaled by 1.35x safety factor.
-    per_layer_bytes = int(tokens * (10 * hidden + 4 * intermediate + 7 * q_dim) * elem * 1.35)
+    # Reserve space for all checkpointed layers' saved inputs plus 24 GiB safety headroom.
+    base_ckpt_bytes = num_layers * tokens * hidden * elem_size
+    available = int(free_driver) + cached_free - base_ckpt_bytes - _ADAPTIVE_CKPT_SAFETY_BYTES
+    if available <= 0:
+        return 0
+
+    # Saved activations per uncheckpointed layer with fused kernels (~6*H + 3*I + 5.2*Q elems), 1.25x safety factor.
+    per_layer_bytes = int(tokens * (6 * hidden + 3 * intermediate + 5.2 * q_dim) * elem_size * 1.25)
     if per_layer_bytes <= 0:
         return 0
     return min(num_layers, max(0, available // per_layer_bytes))
 
 
-def _text_model_forward(
-    self,
-    input_ids: torch.LongTensor | None = None,
-    attention_mask: torch.Tensor | None = None,
-    position_ids: torch.LongTensor | None = None,
-    cache=None,
-    inputs_embeds: torch.Tensor | None = None,
-    use_cache: bool | None = None,
-    **kwargs,
+@contextlib.contextmanager
+def _adaptive_uncheckpoint(
+    cond_gen_model: nn.Module,
+    input_ids: torch.Tensor | None,
+    inputs_embeds: torch.Tensor | None,
+    *,
+    use_cache: bool | None,
+    cache,
 ):
-    if (
-        not _muse_adaptive_ckpt_enabled()
-        or not self.training
-        or not getattr(self, "gradient_checkpointing", False)
-        or use_cache
-        or cache is not None
-    ):
-        return UPSTREAM_TEXT_MODEL_FORWARD(
-            self,
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            position_ids=position_ids,
-            cache=cache,
-            inputs_embeds=inputs_embeds,
-            use_cache=use_cache,
-            **kwargs,
-        )
-
-    probe_tensor = inputs_embeds if inputs_embeds is not None else input_ids
-    if probe_tensor is None or not probe_tensor.is_cuda:
-        return UPSTREAM_TEXT_MODEL_FORWARD(
-            self,
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            position_ids=position_ids,
-            cache=cache,
-            inputs_embeds=inputs_embeds,
-            use_cache=use_cache,
-            **kwargs,
-        )
-
-    # Peek token shape and dtype without mutating upstream control flow; toggle layer.gradient_checkpointing cleanly.
-    dummy_like = (
-        inputs_embeds
+    """Temporarily disable activation checkpointing on trailing decoder layers that fit cleanly in VRAM."""
+    if not _muse_adaptive_ckpt_enabled() or not cond_gen_model.training or use_cache or cache is not None:
+        yield
+        return
+    text_model = getattr(getattr(cond_gen_model, "model", None), "language_model", None)
+    probe = inputs_embeds if inputs_embeds is not None else input_ids
+    if text_model is None or probe is None or not probe.is_cuda or probe.ndim < 2:
+        yield
+        return
+    tokens = int(probe.shape[0] * probe.shape[1])
+    elem_size = (
+        int(inputs_embeds.element_size())
         if inputs_embeds is not None
-        else torch.empty(
-            (input_ids.shape[0], input_ids.shape[1]),
-            device=input_ids.device,
-            dtype=self.embed_tokens.weight.dtype,
-        )
+        else int(text_model.embed_tokens.weight.element_size())
     )
-    n_skip = _compute_uncheckpointed_layer_count(self, dummy_like)
+    n_skip = _compute_uncheckpointed_layer_count(text_model, tokens, probe.device, elem_size)
     if n_skip <= 0:
-        return UPSTREAM_TEXT_MODEL_FORWARD(
-            self,
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            position_ids=position_ids,
-            cache=cache,
-            inputs_embeds=inputs_embeds,
-            use_cache=use_cache,
-            **kwargs,
-        )
-
-    num_layers = int(self.config.num_hidden_layers)
-    unckpt_layers = list(self.layers[num_layers - n_skip : num_layers])
+        yield
+        return
+    num_layers = int(text_model.config.num_hidden_layers)
+    unckpt_layers = list(text_model.layers[num_layers - n_skip : num_layers])
     prev_flags = [getattr(layer, "gradient_checkpointing", False) for layer in unckpt_layers]
     try:
         for layer in unckpt_layers:
             layer.gradient_checkpointing = False
-        return UPSTREAM_TEXT_MODEL_FORWARD(
-            self,
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            position_ids=position_ids,
-            cache=cache,
-            inputs_embeds=inputs_embeds,
-            use_cache=use_cache,
-            **kwargs,
-        )
+        yield
     finally:
         for layer, flag in zip(unckpt_layers, prev_flags, strict=True):
             layer.gradient_checkpointing = flag
@@ -382,8 +339,29 @@ def _cond_gen_forward(
 ):
     skip_logits = bool(kwargs.pop("_halo_skip_logits", False))
     if not (skip_logits and self.training and (labels is not None or kwargs.get("shift_labels") is not None)):
-        return UPSTREAM_COND_GEN_FORWARD(
-            self,
+        with _adaptive_uncheckpoint(self, input_ids, inputs_embeds, use_cache=use_cache, cache=cache):
+            return UPSTREAM_COND_GEN_FORWARD(
+                self,
+                input_ids=input_ids,
+                pixel_values=pixel_values,
+                image_grid_thw=image_grid_thw,
+                pixel_values_videos=pixel_values_videos,
+                video_grid_thw=video_grid_thw,
+                attention_mask=attention_mask,
+                position_ids=position_ids,
+                cache=cache,
+                inputs_embeds=inputs_embeds,
+                labels=labels,
+                use_cache=use_cache,
+                logits_to_keep=logits_to_keep,
+                mm_encoder_outputs=mm_encoder_outputs,
+                **kwargs,
+            )
+
+    shift_labels = kwargs.pop("shift_labels", None)
+    num_items_in_batch = kwargs.pop("num_items_in_batch", None)
+    with _adaptive_uncheckpoint(self, input_ids, inputs_embeds, use_cache=use_cache, cache=cache):
+        outputs = self.model(
             input_ids=input_ids,
             pixel_values=pixel_values,
             image_grid_thw=image_grid_thw,
@@ -393,29 +371,10 @@ def _cond_gen_forward(
             position_ids=position_ids,
             cache=cache,
             inputs_embeds=inputs_embeds,
-            labels=labels,
             use_cache=use_cache,
-            logits_to_keep=logits_to_keep,
             mm_encoder_outputs=mm_encoder_outputs,
             **kwargs,
         )
-
-    shift_labels = kwargs.pop("shift_labels", None)
-    num_items_in_batch = kwargs.pop("num_items_in_batch", None)
-    outputs = self.model(
-        input_ids=input_ids,
-        pixel_values=pixel_values,
-        image_grid_thw=image_grid_thw,
-        pixel_values_videos=pixel_values_videos,
-        video_grid_thw=video_grid_thw,
-        attention_mask=attention_mask,
-        position_ids=position_ids,
-        cache=cache,
-        inputs_embeds=inputs_embeds,
-        use_cache=use_cache,
-        mm_encoder_outputs=mm_encoder_outputs,
-        **kwargs,
-    )
     hidden_states = outputs.last_hidden_state
     if not _can_use_chunked_head_ce(self, hidden_states, labels, shift_labels, logits_to_keep):
         hidden_states = modeling_muse_glimmer.slice_logits_to_keep(hidden_states, logits_to_keep)
@@ -484,10 +443,6 @@ def apply_muse_glimmer_patches() -> None:
     if mlp_cls.forward is not _mlp_forward:
         verify_upstream_parameters(mlp_cls.forward, ("self", "x"), "_mlp_forward")
         patch_layer_forward(mlp_cls, _mlp_forward)
-
-    text_cls = modeling_muse_glimmer.MuseGlimmerTextModel
-    if text_cls.forward is not _text_model_forward:
-        patch_layer_forward(text_cls, _text_model_forward)
 
     cg_cls = modeling_muse_glimmer.MuseGlimmerForConditionalGeneration
     if cg_cls.forward is not _cond_gen_forward:
