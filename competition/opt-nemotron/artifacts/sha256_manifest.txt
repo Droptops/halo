@@ -1,0 +1,4 @@
+1319cf9192a37a7d5918f6f373c11f4927c39db08ea5d9898a33ffa8169cf60d  competition/opt-nemotron/artifacts/nemotron-3.5-lightning-smpo-ep8-report.txt
+b9c7a8ae545f9475ed4214331ad167b361d6ab44215e5e04c6b8f08be66eba7d  competition/opt-nemotron/artifacts/nemotron-3.5-lightning-smpo-ep8-result.json
+ee837e42c9edec61f67d9aaf5e1d8e401a22c4e6098537da16dddad02cb8c890  competition/opt-nemotron/artifacts/v2r2_official_5rep_part1_run.log
+2a5f7d22f8140f82d35c82c775a6ab04b251388c85d7ab7260020111d7d335b0  competition/opt-nemotron/artifacts/v2r2_official_5rep_resume_run.log

@@ -1,0 +1,397 @@
+=== START 2026-12-06T06:23:25Z ===
+index, name, memory.total [MiB]
+0, NVIDIA H200, 143771 MiB
+1, NVIDIA H200, 143771 MiB
+2, NVIDIA H200, 143771 MiB
+3, NVIDIA H200, 143771 MiB
+4, NVIDIA H200, 143771 MiB
+5, NVIDIA H200, 143771 MiB
+6, NVIDIA H200, 143771 MiB
+7, NVIDIA H200, 143771 MiB
+Cloning into '/tmp/repo'...
+Note: switching to '65d44304e8dcbe324e3e64ac85c525851b500d9b'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 65d44304 opt-nemotron v2r2: use parallelism_config.is_cp_mode in _maybe_enable_nemotron_smpo_fa3
+65d44304e8dcbe324e3e64ac85c525851b500d9b
+=== OFFICIAL 5-REPEAT SWEEP (nemotron-3.5-lightning-smpo-ep8) ===
+[compare] scratch root /tmp/ref (from --root)
+[compare] nemotron-3.5-lightning-smpo-ep8: 10 measured launches and 2 discarded warm-up launches, each a model load and 100 steps. A launch an earlier run of the same base, head and kit finished is read back.
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+12/06/2026 06:23:50 - WARNING - bitsandbytes.backends.cpu.ops - Failed to load CPU gemm_4bit_forward from kernels-community: No module named 'kernels'. Please make sure you already `pip install kernels` and the kernels >= 0.11.1
+
+Downloading bytes:           |  0.00B            [A
+Reconstructing (incomplete total...): |          |  0.00B /  0.00B            [A
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s][A
+Reconstructing (incomplete total...):   0%|          |  0.00B / 17.1MB            [A
+Reconstructing (incomplete total...):   0%|          |  0.00B / 17.1MB            [A
+Reconstructing (incomplete total...):   0%|          | 2.35kB / 17.1MB            [A
+Reconstructing (incomplete total...):   0%|          | 12.2kB / 17.1MB            [A
+Reconstructing (incomplete total...):   0%|          | 12.4kB / 17.7MB            [A
+Reconstructing (incomplete total...):   0%|          | 12.4kB / 17.9MB            [A
+Reconstructing (incomplete total...):   0%|          | 12.4kB / 17.9MB            [A
+Downloading bytes: ▊         | 1.38MB,   ???B/s  [A
+Reconstructing (incomplete total...): 100%|██████████| 17.9MB / 17.9MB            [A
+Fetching 7 files: 100%|██████████| 7/7 [00:01<00:00,  5.31it/s][AFetching 7 files: 100%|██████████| 7/7 [00:01<00:00,  5.30it/s]
+
+Downloading bytes: ██████████| 5.28MB, 1.36MB/s  [A
+Download complete: ██████████| 5.28MB, 1.36MB/s  [A
+Reconstruction complete: 100%|██████████| 17.9MB / 17.9MB, 15.2MB/s               [A[INFO|configuration_utils.py:1035] 2026-12-06 06:23:53,118 >> loading configuration file /root/.cache/huggingface/hub/models--nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/snapshots/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/config.json
+[INFO|configuration_utils.py:1109] 2026-12-06 06:23:53,120 >> Model config NemotronHConfig {
+  "architectures": [
+    "NemotronHForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 1,
+  "chunk_size": 128,
+  "conv_kernel": 4,
+  "dtype": "bfloat16",
+  "eos_token_id": 2,
+  "expand": 2,
+  "head_dim": 128,
+  "hidden_dropout": 0.0,
+  "hidden_size": 2688,
+  "initializer_range": 0.02,
+  "intermediate_size": 1856,
+  "layer_norm_epsilon": 1e-05,
+  "layers_block_type": [
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe"
+  ],
+  "mamba_head_dim": 64,
+  "mamba_hidden_act": "silu",
+  "mamba_num_heads": 64,
+  "mamba_proj_bias": false,
+  "mamba_ssm_cache_dtype": "float32",
+  "max_position_embeddings": 262144,
+  "mlp_bias": false,
+  "mlp_hidden_act": "relu2",
+  "model_type": "nemotron_h",
+  "moe_intermediate_size": 1856,
+  "moe_latent_size": null,
+  "moe_shared_expert_intermediate_size": 3712,
+  "moe_shared_expert_overlap": true,
+  "mtp_layers_block_type": [
+    "full_attention",
+    "moe"
+  ],
+  "n_group": 1,
+  "n_groups": 8,
+  "n_routed_experts": 128,
+  "n_shared_experts": 1,
+  "norm_eps": 1e-05,
+  "norm_topk_prob": true,
+  "num_attention_heads": 32,
+  "num_experts_per_tok": 6,
+  "num_key_value_heads": 2,
+  "num_logits_to_keep": 1,
+  "num_nextn_predict_layers": 1,
+  "output_router_logits": false,
+  "pad_token_id": 0,
+  "partial_rotary_factor": 1.0,
+  "rescale_prenorm_residual": true,
+  "residual_in_fp32": false,
+  "rope_theta": 10000,
+  "routed_scaling_factor": 2.5,
+  "sliding_window": null,
+  "ssm_state_size": 128,
+  "tie_word_embeddings": false,
+  "time_step_floor": 0.0001,
+  "time_step_limit": [
+    0.0,
+    {
+      "__float__": "Infinity"
+    }
+  ],
+  "time_step_max": 0.1,
+  "time_step_min": 0.001,
+  "topk_group": 1,
+  "transformers_version": "5.24.1",
+  "use_bias": false,
+  "use_cache": true,
+  "use_conv_bias": true,
+  "use_mamba_kernels": true,
+  "vocab_size": 131072
+}
+
+Download complete: ██████████| 5.28MB, 1.36MB/s  
+Reconstruction complete: 100%|██████████| 17.9MB / 17.9MB, 15.2MB/s  
+[INFO|configuration_utils.py:1035] 2026-12-06 06:23:53,601 >> loading configuration file /root/.cache/huggingface/hub/models--nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/snapshots/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/config.json
+[INFO|configuration_utils.py:1109] 2026-12-06 06:23:53,602 >> Model config NemotronHConfig {
+  "architectures": [
+    "NemotronHForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 1,
+  "chunk_size": 128,
+  "conv_kernel": 4,
+  "dtype": "bfloat16",
+  "eos_token_id": 2,
+  "expand": 2,
+  "head_dim": 128,
+  "hidden_dropout": 0.0,
+  "hidden_size": 2688,
+  "initializer_range": 0.02,
+  "intermediate_size": 1856,
+  "layer_norm_epsilon": 1e-05,
+  "layers_block_type": [
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "full_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe",
+    "linear_attention",
+    "moe"
+  ],
+  "mamba_head_dim": 64,
+  "mamba_hidden_act": "silu",
+  "mamba_num_heads": 64,
+  "mamba_proj_bias": false,
+  "mamba_ssm_cache_dtype": "float32",
+  "max_position_embeddings": 262144,
+  "mlp_bias": false,
+  "mlp_hidden_act": "relu2",
+  "model_type": "nemotron_h",
+  "moe_intermediate_size": 1856,
+  "moe_latent_size": null,
+  "moe_shared_expert_intermediate_size": 3712,
+  "moe_shared_expert_overlap": true,
+  "mtp_layers_block_type": [
+    "full_attention",
+    "moe"
+  ],
+  "n_group": 1,
+  "n_groups": 8,
+  "n_routed_experts": 128,
+  "n_shared_experts": 1,
+  "norm_eps": 1e-05,
+  "norm_topk_prob": true,
+  "num_attention_heads": 32,
+  "num_experts_per_tok": 6,
+  "num_key_value_heads": 2,
+  "num_logits_to_keep": 1,
+  "num_nextn_predict_layers": 1,
+  "output_router_logits": false,
+  "pad_token_id": 0,
+  "partial_rotary_factor": 1.0,
+  "rescale_prenorm_residual": true,
+  "residual_in_fp32": false,
+  "rope_theta": 10000,
+  "routed_scaling_factor": 2.5,
+  "sliding_window": null,
+  "ssm_state_size": 128,
+  "tie_word_embeddings": false,
+  "time_step_floor": 0.0001,
+  "time_step_limit": [
+    0.0,
+    {
+      "__float__": "Infinity"
+    }
+  ],
+  "time_step_max": 0.1,
+  "time_step_min": 0.001,
+  "topk_group": 1,
+  "transformers_version": "5.24.1",
+  "use_bias": false,
+  "use_cache": true,
+  "use_conv_bias": true,
+  "use_mamba_kernels": true,
+  "vocab_size": 131072
+}
+
+[INFO|configuration_utils.py:1108] 2026-12-06 06:23:53,603 >> loading configuration file /root/.cache/huggingface/hub/models--nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/snapshots/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/generation_config.json
+[INFO|configuration_utils.py:1154] 2026-12-06 06:23:53,603 >> Generate config GenerationConfig {
+  "bos_token_id": 1,
+  "do_sample": true,
+  "eos_token_id": [
+    2,
+    11
+  ],
+  "pad_token_id": 0,
+  "temperature": 1.0,
+  "top_p": 0.95
+}
+
+
+README.md:   0%|          | 0.00/8.11k [00:00<?, ?B/s][AREADME.md: 100%|██████████| 8.11k/8.11k [00:00<00:00, 45.7MB/s]
+
+data/train-00000-of-00004.parquet: reconstructing file:   0%|          |  0.00B /  246MB            [Adata/train-00000-of-00004.parquet: downloading bytes:           |  0.00B            data/train-00000-of-00004.parquet: downloading bytes:           |  729kB, 20.2kB/s  data/train-00000-of-00004.parquet: downloading bytes: ███████▊  |  190MB, 15.4MB/s  
+data/train-00000-of-00004.parquet: reconstructing file:  27%|██▋       | 67.1MB /  246MB            [Adata/train-00000-of-00004.parquet: downloading bytes: ██████████|  245MB, 22.0MB/s  data/train-00000-of-00004.parquet: downloading bytes: ██████████|  245MB, 22.0MB/s  
+data/train-00000-of-00004.parquet: reconstructing file: 100%|██████████|  246MB /  246MB, 23.0MB/s  
+
+Generating train split:   0%|          | 0/272898 [00:00<?, ? examples/s][AGenerating train split:  25%|██▌       | 68225/272898 [00:00<00:01, 138748.14 examples/s]
+
+Dropping train preference pairs with an empty reply:   0%|          | 0/68225 [00:00<?, ? examples/s][A
+Dropping train preference pairs with an empty reply:  75%|███████▍  | 51000/68225 [00:01<00:00, 49597.97 examples/s][ADropping train preference pairs with an empty reply: 100%|██████████| 68225/68225 [00:01<00:00, 49520.65 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 124895.53 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 118928.31 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 127042.37 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 121380.52 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 134529.84 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 128433.10 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 132479.60 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 126372.52 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 133971.22 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 127787.46 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 133364.20 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 127225.42 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 134962.72 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 128758.37 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/400 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 132260.28 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 400/400 [00:00<00:00, 126343.97 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 398.43 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 378.55 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 389.91 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 368.57 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 403.65 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 383.32 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 387.29 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 368.92 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 401.22 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 381.13 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 404.62 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 384.48 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 409.00 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 388.40 examples/s]
+
+Saving the dataset (0/1 shards):   0%|          | 0/1 [00:00<?, ? examples/s][A
+Saving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 407.13 examples/s][ASaving the dataset (1/1 shards): 100%|██████████| 1/1 [00:00<00:00, 386.86 examples/s]
+[data] nemotron-3.5-lightning-smpo-ep8 seq 4096: 8 data-parallel ranks, sha256 dd304bc92220761dca5f6aca0c77decb509078385387062977bdaa534d38380e
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 head in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/warm-up-head
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 base in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/warm-up-base
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 base in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/base-1
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 head in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/head-1
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 head in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/head-2
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 base in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/base-2
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 base in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/base-3
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 head in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/head-3
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 head in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/head-4
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 base in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/base-4
+[compare] nemotron-3.5-lightning-smpo-ep8 seq 4k, batch 4 base in /outputs/opt-nemotron/p4-opt-nemotron-v2r2-official-5rep-20261206T061900Z/compare_out/4096x4/base-5

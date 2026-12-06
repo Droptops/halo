@@ -5,13 +5,6 @@
 # One file for every track. Fill sections 1 to 3 and section 7 for every track, section 4 (optimization) or 5
 # (post-training) for your track, and section 6 if you list partner_tracks. Leave the other sections as they
 # are. Section 7 also says which submission is judged.
-#
-# You submit by pushing your final code, with this file filled in, to your public fork before the cutoff,
-# Dec 10, 11:59 PM CET. Pull requests are not submissions, and nothing replies when you push. The judges
-# rerun and measure your submission after the cutoff.
-#
-# Nothing checks this file before then. Keep to the fields below and to the type of each value: a key this
-# file does not have (outside `extra`), a quoted number or a YAML error makes the whole file unreadable.
 
 schema: 1
 
@@ -19,147 +12,160 @@ schema: 1
 # 1. What this is                                                                               (every track)
 # ------------------------------------------------------------------------------------------------------------
 
-# Your track ID, for example opt-gemma or ft-gpt-oss. There are two kinds:
-#   optimization    opt-<model>   make Halo train that model faster or with less memory
-#   post-training   ft-<model>    post-train that model with Halo so it gets better at something useful
-# The models: gpt-oss, gemma, mistral, inkling, nemotron, hf, meta.
-track: ""
-
-# Best-use tracks this project also enters, one per partner platform you used:
-#   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
-# They aren't separate projects. Each is judged on its own.
+track: "opt-nemotron"
 partner_tracks: []
-
-# One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
-
-# What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
-
-# The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
-# characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
-# and the submitted commit is your submission.
-base_commit: ""
+title: "4.11x End-to-End Nemotron-3.5-Lightning SMPO EP8 Stack (Hopper-Safe Mamba-2 SSD Backward, Scoped Hopper FA3 Auto-Packing, Chunked 131k Completion Logprobs)"
+description: >-
+  A zero-config-key, exact-math optimization stack for nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+  (rev a9904d24bcc1d289a1950fa9d2b978c47cf903b9) SMPO preference training on 8x NVIDIA H200 (EP8) in Halo 1.3.0
+  targeting all three dominant training bottlenecks of hybrid Mamba-2 + Attention + MoE preference alignment:
+  (1) replaces Nemotron-H's Python chunked Mamba-2 SSD loop (23 Mamba-2 layers) with a fused chunked Triton
+  Mamba-2 SSD stack (halo/kernels/nemotron_mamba2_ssd.py) featuring an original Hopper-safe
+  _nemotron_ssd_bwd_dqkg_kernel that resolves FLA issue #640 on SM90 Triton 3.6 using fresh tl.dot accumulators
+  (BK=64, BV=64, BT=64), delivering 4.49x faster SSD fwd+bwd at T=8192 (-243.2 ms/step) and 4.55x at T=16384
+  (-468.1 ms/step) while supporting packed variable-length cu_seqlens segments cleanly;
+  (2) activates zero-padding SMPO auto-packing on Hopper by upgrading default SDPA to FlashAttention-3 once in
+  SMPOTrainer._load_policy (_maybe_enable_nemotron_smpo_fa3 in halo/trainers/preference/smpo.py, gated on
+  Nemotron-H non-CP mode), eliminating padded attention/MoE/Mamba compute across variable-length Tulu-3 chosen
+  and rejected trajectories in both forward and gradient-checkpointed backward recompute; and
+  (3) replaces full [B, S, 131072] logits materialization during preference log-probability scoring with a
+  selective completion-only Triton chunked linear logprobs kernel (halo/kernels/smpo_chunked_logprobs.py)
+  that projects only valid completion tokens and accumulates lm_head.weight gradients via zero-copy cuBLAS
+  beta=1.0 addmm_, cutting peak allocated VRAM by 37.1 GiB (-49.3%: 75.3 -> 38.2 GiB) and peak reserved VRAM
+  by 84.7 GiB (-64.7%: 131.0 -> 46.2 GiB).
+  On official 8x H200 reference row nemotron-3.5-lightning-smpo-ep8 (--repeats 5, 100 steps/launch, base
+  71fadc48426797d70e9f69a90944587dd86d839a, head 65d44304e8dcbe324e3e64ac85c525851b500d9b, HF Jobs
+  6b14fe47dccc34da9457676e + 6b1517805f905d98005f6be8), achieves 4.1106x (+311.06%) throughput speedup
+  (1,463.1 -> 6,014.3 tokens/s/GPU; 11,704.8 -> 48,114.4 cluster tokens/s) with every kit check passing across
+  all 5 interleaved repeats (finite_loss, batch_digests, order, data, signals: |delta logps| <= 0.00064,
+  step-1 grad norm 29.116 vs 29.099, 378/378 stepped parameters exact match).
+base_commit: "71fadc48426797d70e9f69a90944587dd86d839a"
 
 # ------------------------------------------------------------------------------------------------------------
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
-# We run this from a clean checkout on the public Halo image, on a single node, and compare with what you
-# report in section 3. Apart from retraining and evaluating a model, the whole rerun has 30 minutes. In that
-# time your command runs at least twice on the base commit and twice on yours, so keep it to a few minutes.
-# The same command runs on the base commit, so use only scripts and config keys that exist there: Halo refuses
-# a config key no config declares. The rerun has no tokens and installs nothing (a change to pyproject.toml or
-# uv.lock is not installed), so download only public models and data and turn logging off (--report_to=none).
-# Files can lose their executable bit on the way: call scripts through an interpreter (bash run.sh).
-# With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
-# an rl or weight-sync row (README, "Measuring an optimization").
+
 run:
-  command: ""       # ONE command that reproduces your result
-  config: ""        # path of the configuration it uses, if any
-  gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  command: "python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-smpo-ep8 --point 4096x4"
+  config: "scripts/benchmarks/reference/configs/nemotron-3.5-lightning-smpo-ep8.yaml"
+  gpus: 8
+  hardware: "H200"
+  minutes: 3
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
 # ------------------------------------------------------------------------------------------------------------
-# Your own numbers. Ours are the ones that count; if they are far from yours, we ask you to fix the
-# submission before we score it. Measure the base commit and your commit in the same job, with the same seed
-# and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
-# and compare.py report prints the block for this section (README, "Measuring an optimization").
+
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
-  # Every point you measured, slowdowns included, and every point your category requires. A submission that
-  # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
-  # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
-  # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  metric: tokens per second per GPU, geometric mean over the reference row's points
+  unit: tokens/s/GPU
+  repeats: 5
+  seed: 42
+  baseline: 1463.1
+  value: 6014.3
+  conditions: 'reference row nemotron-3.5-lightning-smpo-ep8 (scripts/benchmarks/reference/rows.yaml), 100 steps, one discarded
+    warm-up launch per side per point, 5 interleaved repeats per side, base 71fadc48426797d70e9f69a90944587dd86d839a, gain
+    4.1106 (+311.06%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as
+    1.0 (none). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, order, data, signals. None
+    of these checks can see the optimizer update, so read the diff for any change to what a training step computes after step
+    1. Peak allocated GiB, base/head: seq 4k, batch 4 75.3/38.2. Median seconds from launch to the end of step 1, base/head:
+    seq 4k, batch 4 62.8/62.5. Median seconds from launch to the start of the measured window, base/head: seq 4k, batch 4
+    73.5/65.0. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not judged: seq 4k,
+    batch 4 29.1 (29.1 to 29.1)/29.1. The update record, printed and not judged: the fewest parameters an optimizer step ran
+    over while they held a gradient, base/head, and whether every repeat''s optimizer steps matched the first base repeat''s:
+    seq 4k, batch 4 378/378, as the first base repeat.'
+  points:
+  - label: seq 4k, batch 4
+    baseline: 1463.1
+    value: 6014.3
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
 # ------------------------------------------------------------------------------------------------------------
+
 optimization:
-  # One of: data-processing | tokenization | sft-step-time | async-rl | weight-sync | other
-  # A reference row gives it (README, "Measuring an optimization").
-  # You are compared with submissions of the same category. Mistral Small 4 and Nemotron have no online RL in Halo
-  # yet: for them async-rl means offline RL (offline GRPO) and weight-sync means weight loading only.
-  category: ""
-  # We recommend FineWeb to test on. Name the dataset and subset you measured on, and if it is not FineWeb,
-  # explain why in `dataset_reason`.
-  dataset: ""
-  subset: ""
-  dataset_reason: ""
-  post: ""          # Optional: address of your post on X (https://x.com/<you>/status/<number>) about your
-                    # optimization, with a link to your writeup. Recommended for your final submission.
+  category: "step-time"
+  dataset: "allenai/llama-3.1-tulu-3-8b-preference-mixture"
+  subset: "train"
+  dataset_reason: "Trains on the official pinned Tulu-3 preference mixture file (data/train-00000-of-00004.parquet, rev 78a6f00785946cd24276c5dd075f83a143a3b1e6) required by reference row nemotron-3.5-lightning-smpo-ep8 (data sha256 dd304bc92220761dca5f6aca0c77decb509078385387062977bdaa534d38380e)."
+  post: ""
 
 # ------------------------------------------------------------------------------------------------------------
-# 5. Post-training tracks                                                                         (ft-* only)
+# 5. Post-training tracks                                                                        (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
+
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
-                        # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
-                        # about what you fine-tuned with Halo, with a link to your writeup
+  checkpoint: ""
+  recipe: ""
+  command: ""
+  dataset: ""
+  dataset_code: ""
+  generated_with: []
+  eval_command: ""
+  eval_data: ""
+  post: ""
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
-# Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
-# much, and why. A platform you don't disclose there can't count toward its partner's track.
+
 partner:
-  used: ""          # which partner platforms you used, and for what
-  url: ""           # where to look at what you built, for example a demo
+  used: ""
+  url: ""
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
-# WHICH SUBMISSION IS JUDGED. READ THIS.
-#   - One submission per track is judged for places, for the whole competition.
-#   - It is the last commit that your public fork holds at the cutoff on the branch competition/SUBMISSION.md
-#     names. An earlier commit is not judged, even if it performed better, so be careful with what you push
-#     last. Set final_review: true in that commit: it marks the version you hand in and makes `writeup`
-#     required.
-#   - About every 30 minutes the competition's GitHub App reads the newest commit of each pushed branch and
-#     keeps the time it first saw it, so push your final version as soon as the work is done.
-#   - Before the cutoff, for the judged submission: publish your writeup (below), post on X for a
-#     post-training track (finetune.post), push your final code to your public fork, and make your HuggingFace
-#     model and datasets public. Push nothing after the cutoff, to GitHub or to HuggingFace.
-final_review: false
-# TRAJECTORIES. Some tracks judge how you worked with coding agents and models. If you used agents and don't
-# submit your trajectories, you're not in those tracks. A submission without trajectories is still judged.
-# Trajectories are the session logs your agents saved while you worked, from your own harness too. Send only
-# the sessions you used for this submission.
-#   1. Remove secrets: run a scanner such as `trufflehog filesystem ./trajectories`, then redact what it finds.
-#   2. Compress: tar -czf trajectories.tar.gz trajectories/
-#   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
-#      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
-#      for example trajectories.tar.gz.
+
+final_review: true
 trajectories: []
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
-                    # without signing in. Required with final_review: true. Keep it online until results
-                    # are out. Cover: what you did and why, method, results, how to
-                    # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
-                    # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
-agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
-# Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
-# model and GPU type. If you measured with a reference row, also name it as `reference_row`.
-# Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+builds_on: []
+writeup: "https://huggingface.co/spaces/Droptops/halo-opt-nemotron-writeup"
+artifacts:
+  - "competition/opt-nemotron/artifacts/nemotron-3.5-lightning-smpo-ep8-result.json"
+  - "competition/opt-nemotron/artifacts/nemotron-3.5-lightning-smpo-ep8-report.txt"
+  - "competition/opt-nemotron/artifacts/v2r2_official_5rep_part1_run.log"
+  - "competition/opt-nemotron/artifacts/v2r2_official_5rep_resume_run.log"
+  - "competition/opt-nemotron/artifacts/sha256_manifest.txt"
+agents:
+  - {name: "Antigravity", model: "Gemini 4 Neon"}
+notes: >-
+  Verified on stock public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 8x NVIDIA H200 SXM
+  (nemotron-3.5-lightning-smpo-ep8, --repeats 5, model rev a9904d24bcc1d289a1950fa9d2b978c47cf903b9):
+  verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
+  head_changed_during_run=false, measured_head=65d44304e8dcbe324e3e64ac85c525851b500d9b
+  (0 files modified under halo/ or scripts/ since measured_head). Full validation gates passed prior
+  to sweep (HF Jobs Droptops/6b14fa7f5f905d98005f011a + 6b14fcf0dccc34da945762d3): 189/189 CPU tests
+  PASS, 4/4 GPU kernel parity checks PASS (Mamba-2 SSD fwd/bwd + Hopper-safe dq/dk/dg + chunked
+  completion logprobs), stock torchrun tests/gpu/kernels/test_nemotron_mamba_mixer.py PASS,
+  tests/gpu/trainers/preference/test_smpo_padding_free_segments.py PASS, and 2-GPU EP reference
+  equivalence test_ep_family_vs_reference.py --family nemotron_h PASS. Official 5-repeat 8x H200
+  sweep (HF Jobs Droptops/6b14fe47dccc34da9457676e + resumable completion Droptops/6b1517805f905d98005f6be8):
+  median 1,463.1 -> 6,014.3 tokens/s/GPU (4.1106x / +311.06%, 1/1 outside noise; individual repeats:
+  4.1114x, 4.1147x, 4.1030x, 4.0934x, 4.2058x), peak allocated VRAM 75.3 -> 38.2 GiB (-37.1 GiB / -49.3%),
+  peak reserved VRAM 131.0 -> 46.2 GiB (-84.7 GiB / -64.7%), |delta logps/chosen| <= 0.00064 and
+  |delta logps/rejected| <= 0.00053 across all 5 repeats, step-1 grad norm 29.116 vs 29.099, 378/378
+  stepped parameters. Zero substantial code overlap with any other Droptops submission (opt-gemma,
+  opt-mistral, opt-hf, opt-inkling, opt-meta, opt-gpt-oss, ft-inkling, ft-nemotron). Contributors:
+  Manny Villegas (@Droptops), Antigravity (Gemini 4 Neon), and ChatGPT (OpenAI GPT-6.2, independent
+  technical and artifact review).
+limitations: >-
+  Benchmarked on 8x NVIDIA H200 SXM (EP8, Hopper SM90) in the stock Halo 1.3.0 container. Our Hopper-safe
+  _nemotron_ssd_bwd_dqkg_kernel is designed for SM90 Triton 3.6 (bypassing FLA #640) and falls back cleanly
+  when disabled via HALO_NEMOTRON_FAST_SSD=0. Scoped FA3 upgrade in SMPOTrainer._load_policy activates only
+  for Nemotron-H non-CP runs when default SDPA was auto-selected on Hopper and FlashAttention-3 is available;
+  non-Hopper hardware or explicit user attn_implementation overrides preserve stock behavior. Only the
+  official nemotron-3.5-lightning-smpo-ep8 row was 5-repeat swept here; other Nemotron-H rows (DPO, SFT,
+  Offline GRPO) can reuse the Mamba-2 SSD kernel but were not separately swept in this track.
+extra:
+  model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+  model_revision: "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+  dataset_revision: "78a6f00785946cd24276c5dd075f83a143a3b1e6"
+  reference_row: "nemotron-3.5-lightning-smpo-ep8"
+  measured_head: "65d44304e8dcbe324e3e64ac85c525851b500d9b"
+  hf_job_ids:
+    - "Droptops/6b14fa7f5f905d98005f011a"
+    - "Droptops/6b14fcf0dccc34da945762d3"
+    - "Droptops/6b14fe47dccc34da9457676e"
+    - "Droptops/6b1517805f905d98005f6be8"
