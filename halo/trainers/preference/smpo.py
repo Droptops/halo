@@ -12,6 +12,7 @@
 """SMPO: reference-free margin loss plus an optional SFT term. EP/CP/TP and PP (:class:`SMPOPipelineLoss`). ``is_vlm``
 takes raw message rows plus ``images``, processed in the collator, and excludes ``padding_free``, CP and PP."""
 
+import contextlib
 import logging
 from collections.abc import Callable
 from typing import Any, Literal
@@ -38,11 +39,15 @@ from halo.data.pipeline.preferences import VLM_SMPO_FEATURES, tokenize_preferenc
 from halo.data.turn_markers import resolve_eos_token_ids
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import env_flag
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, next_token_logprobs, token_logprobs
+from halo.kernels.smpo_chunked_logprobs import smpo_chunked_linear_logprobs
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation, is_flash_attn_implementation
+from halo.models.introspection.config_access import model_type_matches
+from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.segment_markers import (
     SegmentMarkers,
     document_ids,
@@ -105,6 +110,67 @@ def _margin_schedule_callback(args: SMPOConfig, model) -> VariableSchedulerCallb
     return VariableSchedulerCallback(
         attribute_name="target_margin", initial_value=args.initial_margin, final_value=args.target_margin
     )
+
+
+def _can_auto_pack_smpo(model: nn.Module, input_ids: torch.Tensor, cp_config, vision_inputs: dict) -> bool:
+    """Auto-pack padded SMPO pairs for Nemotron-H on CUDA flash attention (exact document isolation via seq_idx + cu_seq_lens)."""
+    if (
+        not env_flag("HALO_NEMOTRON_SMPO_AUTOPACK", True)
+        or cp_config is not None
+        or vision_inputs
+        or not input_ids.is_cuda
+    ):
+        return False
+    base = base_transformers_model(model)
+    cfg = getattr(base, "config", None)
+    if cfg is None or not model_type_matches(cfg, "nemotron_h"):
+        return False
+    return is_flash_attn_implementation(effective_attn_implementation(cfg))
+
+
+def _can_use_smpo_chunked_head(model: nn.Module, flat_input_ids: torch.Tensor) -> tuple[bool, nn.Module | None]:
+    if not env_flag("HALO_NEMOTRON_SMPO_CHUNKED_HEAD", True) or not flat_input_ids.is_cuda:
+        return False, None
+    base = base_transformers_model(model)
+    cfg = getattr(base, "config", None)
+    if cfg is None or not model_type_matches(cfg, "nemotron_h"):
+        return False, None
+    head = getattr(base, "lm_head", None)
+    if (
+        head is None
+        or type(head) is not nn.Linear
+        or head.bias is not None
+        or bool(head._forward_hooks or head._forward_pre_hooks or head._backward_hooks or head._backward_pre_hooks)
+    ):
+        return False, None
+    return True, head
+
+
+@contextlib.contextmanager
+def _intercept_smpo_chunked_head(
+    head: nn.Linear,
+    flat_labels: torch.Tensor,
+    flat_mask: torch.Tensor,
+    is_chosen: torch.Tensor,
+):
+    """FSDP2-safe lm_head.forward intercept: keeps root FSDP2 pre/post hooks intact while avoiding [1, T, V] fp32 logits."""
+    captured: dict[str, torch.Tensor] = {}
+    orig_forward = head.forward
+
+    def _chunked_forward(hidden_states: torch.Tensor) -> torch.Tensor:
+        flat_logps, mean_chosen, mean_rejected = smpo_chunked_linear_logprobs(
+            hidden_states, head.weight, flat_labels, flat_mask, is_chosen
+        )
+        captured["flat_logps"] = flat_logps
+        captured["mean_chosen_logits"] = mean_chosen
+        captured["mean_rejected_logits"] = mean_rejected
+        return hidden_states.new_zeros((1, 1, 1))
+
+    head.forward = _chunked_forward
+    try:
+        yield captured
+    finally:
+        head.forward = orig_forward
 
 
 def _side_statistics(
@@ -332,7 +398,7 @@ class SMPOTrainer(StoredMetricsMixin, DistributedTrainerMixin, Trainer):
             if key not in ("input_ids", "attention_mask", "labels", "num_chosen")
         }
 
-        if self.args.padding_free:
+        if self.args.padding_free or _can_auto_pack_smpo(model, input_ids, self.cp_config, vision_inputs):
             if vision_inputs:
                 raise ValueError(
                     "padding_free received a batch carrying vision tensors "
@@ -485,6 +551,36 @@ class SMPOTrainer(StoredMetricsMixin, DistributedTrainerMixin, Trainer):
         flat_input_ids = input_ids[attention_mask.bool()].unsqueeze(0)
         flat_labels = labels[attention_mask.bool()].unsqueeze(0)
         position_ids = flattened_document_positions(attention_mask)
+        shift_seq_idx = document_ids(position_ids[0])[1:]
+        is_chosen = shift_seq_idx < num_chosen
+        flat_mask = (flat_labels[0, 1:] != LABEL_IGNORE_INDEX) & (position_ids[0, 1:] != 0)
+
+        use_chunked_head, head = _can_use_smpo_chunked_head(model, flat_input_ids)
+        if use_chunked_head and head is not None:
+            with _intercept_smpo_chunked_head(head, flat_labels, flat_mask, is_chosen) as captured:
+                model(
+                    input_ids=flat_input_ids,
+                    position_ids=position_ids,
+                    use_cache=False,
+                    **segment_marker_kwargs(position_ids, self._segment_markers),
+                )
+            if "flat_logps" in captured:
+                flat_logps = captured["flat_logps"]
+                flat_nll = -flat_logps
+                flat_logps = self.objective.clip_log_probs(flat_logps, flat_mask, is_chosen)
+                num_seqs = 2 * num_chosen
+                logp_sums = flat_logps.new_zeros(num_seqs).scatter_add_(0, shift_seq_idx, flat_logps)
+                token_counts = flat_logps.new_zeros(num_seqs).scatter_add_(0, shift_seq_idx, flat_mask.to(flat_logps.dtype))
+                seq_logps = cp_global_mean(logp_sums, token_counts, None)
+                chosen_valid, rejected_valid = flat_mask & is_chosen, flat_mask & ~is_chosen
+                return {
+                    "chosen_logps": seq_logps[:num_chosen],
+                    "rejected_logps": seq_logps[num_chosen:],
+                    "mean_chosen_logits": captured["mean_chosen_logits"],
+                    "mean_rejected_logits": captured["mean_rejected_logits"],
+                    "chosen_sft_loss": cp_global_mean((flat_nll * chosen_valid).sum(), chosen_valid.sum(), None),
+                    "rejected_sft_loss": cp_global_mean((flat_nll * rejected_valid).sum(), rejected_valid.sum(), None),
+                }
 
         flat_logits = model(
             input_ids=flat_input_ids,
@@ -499,8 +595,6 @@ class SMPOTrainer(StoredMetricsMixin, DistributedTrainerMixin, Trainer):
         flat_logps = token_logps[0].masked_fill(~flat_mask, 0)
         flat_nll = -flat_logps
 
-        shift_seq_idx = document_ids(position_ids[0])[1:]
-        is_chosen = shift_seq_idx < num_chosen
         flat_logps = self.objective.clip_log_probs(flat_logps, flat_mask, is_chosen)
 
         # Scatter-adds over the masked values: nonzero() would sync.

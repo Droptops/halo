@@ -15,6 +15,13 @@ import transformers.models.nemotron_h_omni.modeling_nemotron_h_omni as omni_mode
 import transformers.models.radio.modeling_radio as radio_modeling
 from torch import nn
 
+from halo.env import env_flag
+from halo.kernels.nemotron_mamba2_ssd import (
+    has_fla_ssd,
+    nemotron_grouped_gated_rmsnorm,
+    nemotron_mamba2_ssd_scan,
+    nemotron_relu2,
+)
 from halo.models.attention.tensor_memo import TensorMemo
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.row_documents import row_documents
@@ -32,6 +39,8 @@ UPSTREAM_MAMBA2_CHUNK_SCAN = nemotron_modeling.mamba2_chunk_scan
 UPSTREAM_MAMBA2_SPLIT_CONV1D_SCAN_COMBINED = nemotron_modeling.mamba2_split_conv1d_scan_combined
 UPSTREAM_MAMBA2_MIXER_INIT = nemotron_modeling.NemotronHMamba2Mixer.__init__
 UPSTREAM_MAMBA2_MIXER_FORWARD = nemotron_modeling.NemotronHMamba2Mixer.forward
+UPSTREAM_RMS_NORM_GATED_FORWARD = nemotron_modeling.NemotronHRMSNormGated.forward
+UPSTREAM_NEMOTRON_MLP_FORWARD = nemotron_modeling.NemotronHMLP.forward
 UPSTREAM_RADIO_LAYER_SCALE_INIT = radio_modeling.RadioLayerScale.__init__
 # None on a PEFT release without it, which apply_nemotron_h_patches refuses.
 UPSTREAM_PEFT_MAMBA_TARGET_CHECK = getattr(peft_tuners_utils, "_check_lora_target_modules_mamba", None)
@@ -43,6 +52,8 @@ class _RowLayout(NamedTuple):
 
     lengths_per_row: tuple[tuple[int, ...], ...]
     batches: tuple[tuple[int, ...], ...]
+    cu_seqlens_cpu: torch.Tensor | None = None
+    cu_seqlens_dev: torch.Tensor | None = None
 
 
 def _padded_batches(lengths: list[int]) -> tuple[tuple[int, ...], ...]:
@@ -65,9 +76,21 @@ def _resolve_row_layout(seq_idx: torch.Tensor) -> _RowLayout:
     per_row: list[list[int]] = [[] for _ in range(batch)]
     for document in row_documents(seq_idx, None, batch, length, seq_idx.device):
         per_row[document.row].append(document.stop - document.start)
+    cu_cpu = None
+    cu_dev = None
+    if batch == 1 and len(per_row[0]) > 1:
+        edges = [0]
+        acc = 0
+        for doc_len in per_row[0]:
+            acc += doc_len
+            edges.append(acc)
+        cu_cpu = torch.tensor(edges, dtype=torch.long)
+        cu_dev = cu_cpu.to(device=seq_idx.device, non_blocking=True) if seq_idx.is_cuda else cu_cpu
     return _RowLayout(
         tuple(tuple(lengths) for lengths in per_row),
         _padded_batches([length for lengths in per_row for length in lengths]),
+        cu_cpu,
+        cu_dev,
     )
 
 
@@ -164,6 +187,20 @@ def _scan_documents(layout: _RowLayout, hidden_states, dt, A, B, C, **scan_argum
     return torch.cat(outputs).reshape(hidden_states.shape)
 
 
+def _can_use_fast_ssd(hidden_states: torch.Tensor, B: torch.Tensor, C: torch.Tensor) -> bool:
+    return (
+        env_flag("HALO_NEMOTRON_FAST_SSD", True)
+        and has_fla_ssd()
+        and hidden_states.is_cuda
+        and hidden_states.device.type == "cuda"
+        and hidden_states.dtype in (torch.bfloat16, torch.float16)
+        and B.is_cuda
+        and C.is_cuda
+        and hidden_states.shape[-1] % 16 == 0
+        and B.shape[-1] % 16 == 0
+    )
+
+
 @functools.wraps(nemotron_modeling.mamba2_chunk_scan)
 def _document_chunk_scan(
     hidden_states,
@@ -191,13 +228,40 @@ def _document_chunk_scan(
     }
     with torch.autocast(hidden_states.device.type, enabled=False):
         layout = None if seq_idx is None else _row_layout(seq_idx)
+        use_fast = _can_use_fast_ssd(hidden_states, B, C)
         if layout is not None and sum(map(len, layout.lengths_per_row)) > hidden_states.shape[0]:
             if initial_states is not None or return_final_states:
                 raise ValueError(
                     "A row holding several documents has no one state to carry through a cache; seq_idx marks "
                     "training rows, which take none."
                 )
+            if use_fast and hidden_states.shape[0] == 1 and layout.cu_seqlens_dev is not None:
+                output, _ = nemotron_mamba2_ssd_scan(
+                    hidden_states,
+                    dt,
+                    A,
+                    B,
+                    C,
+                    initial_states=None,
+                    return_final_states=False,
+                    cu_seqlens=layout.cu_seqlens_dev,
+                    cu_seqlens_cpu=layout.cu_seqlens_cpu,
+                    **scan_arguments,
+                )
+                return output
             return _scan_documents(layout, hidden_states, dt, A, B, C, initial_states=None, **scan_arguments)
+        if use_fast:
+            output, final_state = nemotron_mamba2_ssd_scan(
+                hidden_states,
+                dt,
+                A,
+                B,
+                C,
+                initial_states=initial_states,
+                return_final_states=return_final_states,
+                **scan_arguments,
+            )
+            return (output, final_state) if return_final_states else output
         output, final_state = _grouped_chunk_scan(
             hidden_states, dt, A, B, C, initial_states=initial_states, **scan_arguments
         )
@@ -231,6 +295,39 @@ def _patch_mamba_mixer() -> None:
 
     mixer_cls.__init__ = __init__
     patch_layer_forward(mixer_cls, forward)
+
+
+def _patch_gated_norm_and_mlp() -> None:
+    norm_cls = nemotron_modeling.NemotronHRMSNormGated
+    if norm_cls.forward is UPSTREAM_RMS_NORM_GATED_FORWARD:
+        @functools.wraps(UPSTREAM_RMS_NORM_GATED_FORWARD)
+        def _fast_gated_norm_forward(self, hidden_states, gate=None):
+            if (
+                env_flag("HALO_NEMOTRON_FAST_GATED_NORM", True)
+                and hidden_states.is_cuda
+                and hidden_states.dtype in (torch.bfloat16, torch.float16)
+            ):
+                return nemotron_grouped_gated_rmsnorm(
+                    hidden_states, self.weight, gate, self.group_size, self.variance_epsilon
+                )
+            return UPSTREAM_RMS_NORM_GATED_FORWARD(self, hidden_states, gate=gate)
+
+        patch_layer_forward(norm_cls, _fast_gated_norm_forward)
+
+    mlp_cls = nemotron_modeling.NemotronHMLP
+    if mlp_cls.forward is UPSTREAM_NEMOTRON_MLP_FORWARD:
+        @functools.wraps(UPSTREAM_NEMOTRON_MLP_FORWARD)
+        def _fast_mlp_forward(self, x):
+            if (
+                env_flag("HALO_NEMOTRON_FAST_RELU2", True)
+                and x.is_cuda
+                and x.dtype in (torch.bfloat16, torch.float16)
+                and getattr(getattr(self, "config", None), "mlp_hidden_act", None) == "relu2"
+            ):
+                return self.down_proj(nemotron_relu2(self.up_proj(x)))
+            return UPSTREAM_NEMOTRON_MLP_FORWARD(self, x)
+
+        patch_layer_forward(mlp_cls, _fast_mlp_forward)
 
 
 def _require_peft_mamba_target_check():
@@ -327,6 +424,7 @@ def apply_nemotron_h_patches() -> None:
     nemotron_modeling.mamba2_chunk_scan = _document_chunk_scan
     nemotron_modeling.mamba2_split_conv1d_scan_combined = _no_fused_scan
     _patch_mamba_mixer()
+    _patch_gated_norm_and_mlp()
     _patch_radio_layer_scale()
     _patch_peft_mamba_target_check(peft_mamba_check)
     if is_global_main_process():

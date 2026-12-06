@@ -9,6 +9,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGroupLimitedMoELayerBase
+from halo.env import env_flag
+from halo.kernels.nemotron_mamba2_ssd import nemotron_relu2
 from halo.models.moe.family_specs import NEMOTRON_H
 
 
@@ -43,7 +45,14 @@ class EPNemotronHMoELayer(EPGroupLimitedMoELayerBase):
         self.down_proj = nn.Parameter(down.transpose(1, 2).contiguous())
 
     def _expert_activation(self, tokens: torch.Tensor) -> torch.Tensor:
-        """Autocast off: its relu2 squares, which autocast returns in fp32, and ``grouped_mm`` casts nothing back."""
+        """Fused vectorized ReLU^2 on CUDA bf16/fp16; autocast off fallback elsewhere."""
+        if (
+            env_flag("HALO_NEMOTRON_FAST_RELU2", True)
+            and tokens.is_cuda
+            and tokens.dtype in (torch.bfloat16, torch.float16)
+            and getattr(self.act_fn, "__name__", "") == "relu2"
+        ):
+            return nemotron_relu2(tokens)
         with torch.amp.autocast("cuda", enabled=False):
             return self.act_fn(tokens)
 
