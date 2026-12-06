@@ -13,6 +13,7 @@
 takes raw message rows plus ``images``, processed in the collator, and excludes ``padding_free``, CP and PP."""
 
 import contextlib
+import functools
 import logging
 from collections.abc import Callable
 from typing import Any, Literal
@@ -40,12 +41,13 @@ from halo.data.turn_markers import resolve_eos_token_ids
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds
 from halo.distributed.parallelism_config import ParallelismConfig
 from halo.env import env_flag
+from halo.hardware import is_hopper_gpu
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, next_token_logprobs, token_logprobs
 from halo.kernels.smpo_chunked_logprobs import smpo_chunked_linear_logprobs
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
-from halo.models.attention.selection import effective_attn_implementation, is_flash_attn_implementation
+from halo.models.attention.selection import effective_attn_implementation, flash_kernel, is_flash_attn_implementation
 from halo.models.introspection.config_access import model_type_matches
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.segment_markers import (
@@ -110,6 +112,48 @@ def _margin_schedule_callback(args: SMPOConfig, model) -> VariableSchedulerCallb
     return VariableSchedulerCallback(
         attribute_name="target_margin", initial_value=args.initial_margin, final_value=args.target_margin
     )
+
+
+@functools.lru_cache(maxsize=1)
+def _has_hopper_fa3_for_smpo() -> bool:
+    if not is_hopper_gpu():
+        return False
+    try:
+        flash_kernel("flash_attention_3")
+        return True
+    except Exception:
+        return False
+
+
+def _maybe_enable_nemotron_smpo_fa3(
+    model: nn.Module,
+    args: SMPOConfig,
+    parallelism_config: ParallelismConfig | None,
+    *,
+    is_vlm: bool,
+) -> None:
+    """On Hopper, padded preference defaults to ``sdpa``; upgrade Nemotron-H text SMPO (no CP) to
+    ``flash_attention_3`` so auto-packed padding-free batches get exact varlen document isolation in
+    both forward and gradient-checkpointed backward recompute."""
+    if (
+        not env_flag("HALO_NEMOTRON_SMPO_AUTOPACK", True)
+        or args.padding_free
+        or is_vlm
+        or (parallelism_config is not None and parallelism_config.context_parallel_size > 1)
+        or not _has_hopper_fa3_for_smpo()
+    ):
+        return
+    cfg = getattr(base_transformers_model(model), "config", None)
+    if cfg is None or not model_type_matches(cfg, "nemotron_h"):
+        return
+    if effective_attn_implementation(cfg) != "sdpa":
+        return
+    cfg._attn_implementation = "flash_attention_3"
+    text_cfg = getattr(cfg, "text_config", None)
+    if text_cfg is not None:
+        text_cfg._attn_implementation = "flash_attention_3"
+    if is_global_main_process():
+        logger.info("SMPO Nemotron-H Hopper auto-pack: upgraded attn_implementation sdpa -> flash_attention_3")
 
 
 def _can_auto_pack_smpo(model: nn.Module, input_ids: torch.Tensor, cp_config, vision_inputs: dict) -> bool:
@@ -460,6 +504,7 @@ class SMPOTrainer(StoredMetricsMixin, DistributedTrainerMixin, Trainer):
                 keeps_packed_rows=False,
                 varlen_rows=True,
             )
+        _maybe_enable_nemotron_smpo_fa3(model, args, parallelism_config, is_vlm=self.is_vlm)
         # position_ids alone keep the padding-free row's documents apart in attention; these are the
         # segment markers this family's conv / linear-attention mixers read on top. A flash backend takes the
         # varlen set too, which every attention layer would otherwise derive from position_ids, each a host read.
