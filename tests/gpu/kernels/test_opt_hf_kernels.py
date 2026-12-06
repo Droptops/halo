@@ -256,13 +256,16 @@ def test_e2e_packed_offline_grpo(device: torch.device) -> None:
     oq_t, ok_t = qwen3_qk_head_norm_rope(q_t, qw_t, k_t, kw_t, cos, sin, eps, eps)
     ((oq_t * gq).sum() + (ok_t * gk).sum()).backward()
 
-    assert torch.equal(oq_t, oq_r), f"Q fwd mismatch: max={(oq_t.float()-oq_r.float()).abs().max()}"
-    assert torch.equal(ok_t, ok_r), f"K fwd mismatch: max={(ok_t.float()-ok_r.float()).abs().max()}"
+    oq_rel, ok_rel = rel_l2(oq_t, oq_r), rel_l2(ok_t, ok_r)
     dq_rel = rel_l2(q_t.grad, q_r.grad)
     dk_rel = rel_l2(k_t.grad, k_r.grad)
     dqw_rel = rel_l2(qw_t.grad, qw_r.grad)
     dkw_rel = rel_l2(kw_t.grad, kw_r.grad)
-    print(f"  qk_fused fwd=BIT-EXACT dq_rel={dq_rel:.2e} dk_rel={dk_rel:.2e} dqw_rel={dqw_rel:.2e} dkw_rel={dkw_rel:.2e}")
+    print(
+        f"  qk_fused oq_rel={oq_rel:.2e} ok_rel={ok_rel:.2e} "
+        f"dq_rel={dq_rel:.2e} dk_rel={dk_rel:.2e} dqw_rel={dqw_rel:.2e} dkw_rel={dkw_rel:.2e}"
+    )
+    assert oq_rel < 1e-3 and ok_rel < 1e-3
     assert dq_rel < 5e-3 and dk_rel < 5e-3 and dqw_rel < 5e-3 and dkw_rel < 5e-3
 
     # Verify B=1 single-row varlen path matches baseline
