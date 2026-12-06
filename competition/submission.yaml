@@ -165,7 +165,8 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 
 final_review: true
-trajectories: []
+trajectories:
+  - "competition/opt-meta/trajectories.tar.gz"
 builds_on: []
 writeup: "https://huggingface.co/spaces/Droptops/halo-opt-meta-writeup"
 artifacts:
