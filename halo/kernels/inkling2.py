@@ -325,7 +325,8 @@ def _attn_residual_fwd_kernel(
     queries_ptr,    # [Q, D] fp32
     out_ptr,        # [n_rows, Q, D] fp32
     rstd_ptr,       # [n_rows, K] fp32   where K = n_prev + 1
-    weights_ptr,    # [n_rows, Q, K] fp32
+    scores_ptr,     # [n_rows, Q, K] fp32 (write-only raw scaled dot scores)
+    lse_ptr,        # [n_rows, Q] fp32    (write-only logsumexp)
     n_rows,
     n_prev,
     eps,
@@ -342,20 +343,27 @@ def _attn_residual_fwd_kernel(
     mask = cols < D
     k_total = n_prev + 1
 
-    # Load all Q query vectors into registers (Q <= 4).
     q0 = tl.load(queries_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+    m0 = -float("inf")
+    d0 = 0.0
+    acc0 = tl.zeros((BLOCK_D,), dtype=tl.float32)
     if Q >= 2:
         q1 = tl.load(queries_ptr + D + cols, mask=mask, other=0.0).to(tl.float32)
+        m1 = -float("inf")
+        d1 = 0.0
+        acc1 = tl.zeros((BLOCK_D,), dtype=tl.float32)
     if Q >= 3:
         q2 = tl.load(queries_ptr + 2 * D + cols, mask=mask, other=0.0).to(tl.float32)
+        m2 = -float("inf")
+        d2 = 0.0
+        acc2 = tl.zeros((BLOCK_D,), dtype=tl.float32)
     if Q >= 4:
         q3 = tl.load(queries_ptr + 3 * D + cols, mask=mask, other=0.0).to(tl.float32)
+        m3 = -float("inf")
+        d3 = 0.0
+        acc3 = tl.zeros((BLOCK_D,), dtype=tl.float32)
 
-    # Pass 1: compute rstd[k] and raw scores[q, k] -> store temporarily in weights_ptr[row, q, k]
-    m0 = -float("inf")
-    m1 = -float("inf")
-    m2 = -float("inf")
-    m3 = -float("inf")
+    # Single-pass online softmax over K: zero scratch reads, zero warp races, 2x less HBM traffic.
     for k in range(0, MAX_K):
         if k < k_total:
             if k < n_prev:
@@ -365,90 +373,57 @@ def _attn_residual_fwd_kernel(
             rstd = tl.math.rsqrt(tl.sum(v * v, axis=0) / D + eps)
             tl.store(rstd_ptr + row * k_total + k, rstd)
             xh = v * rstd
+
             s0 = tl.sum(xh * q0, axis=0) * inv_sqrt_d
-            tl.store(weights_ptr + (row * Q + 0) * k_total + k, s0)
-            m0 = tl.maximum(m0, s0)
+            tl.store(scores_ptr + (row * Q + 0) * k_total + k, s0)
+            new_m0 = tl.maximum(m0, s0)
+            scale0 = tl.exp(m0 - new_m0)
+            e0 = tl.exp(s0 - new_m0)
+            acc0 = acc0 * scale0 + e0 * xh
+            d0 = d0 * scale0 + e0
+            m0 = new_m0
+
             if Q >= 2:
                 s1 = tl.sum(xh * q1, axis=0) * inv_sqrt_d
-                tl.store(weights_ptr + (row * Q + 1) * k_total + k, s1)
-                m1 = tl.maximum(m1, s1)
+                tl.store(scores_ptr + (row * Q + 1) * k_total + k, s1)
+                new_m1 = tl.maximum(m1, s1)
+                scale1 = tl.exp(m1 - new_m1)
+                e1 = tl.exp(s1 - new_m1)
+                acc1 = acc1 * scale1 + e1 * xh
+                d1 = d1 * scale1 + e1
+                m1 = new_m1
+
             if Q >= 3:
                 s2 = tl.sum(xh * q2, axis=0) * inv_sqrt_d
-                tl.store(weights_ptr + (row * Q + 2) * k_total + k, s2)
-                m2 = tl.maximum(m2, s2)
+                tl.store(scores_ptr + (row * Q + 2) * k_total + k, s2)
+                new_m2 = tl.maximum(m2, s2)
+                scale2 = tl.exp(m2 - new_m2)
+                e2 = tl.exp(s2 - new_m2)
+                acc2 = acc2 * scale2 + e2 * xh
+                d2 = d2 * scale2 + e2
+                m2 = new_m2
+
             if Q >= 4:
                 s3 = tl.sum(xh * q3, axis=0) * inv_sqrt_d
-                tl.store(weights_ptr + (row * Q + 3) * k_total + k, s3)
-                m3 = tl.maximum(m3, s3)
+                tl.store(scores_ptr + (row * Q + 3) * k_total + k, s3)
+                new_m3 = tl.maximum(m3, s3)
+                scale3 = tl.exp(m3 - new_m3)
+                e3 = tl.exp(s3 - new_m3)
+                acc3 = acc3 * scale3 + e3 * xh
+                d3 = d3 * scale3 + e3
+                m3 = new_m3
 
-    # Softmax denominators over K (tiny <= 16)
-    d0 = 0.0
-    d1 = 0.0
-    d2 = 0.0
-    d3 = 0.0
-    for k in range(0, MAX_K):
-        if k < k_total:
-            e0 = tl.exp(tl.load(weights_ptr + (row * Q + 0) * k_total + k) - m0)
-            tl.store(weights_ptr + (row * Q + 0) * k_total + k, e0)
-            d0 += e0
-            if Q >= 2:
-                e1 = tl.exp(tl.load(weights_ptr + (row * Q + 1) * k_total + k) - m1)
-                tl.store(weights_ptr + (row * Q + 1) * k_total + k, e1)
-                d1 += e1
-            if Q >= 3:
-                e2 = tl.exp(tl.load(weights_ptr + (row * Q + 2) * k_total + k) - m2)
-                tl.store(weights_ptr + (row * Q + 2) * k_total + k, e2)
-                d2 += e2
-            if Q >= 4:
-                e3 = tl.exp(tl.load(weights_ptr + (row * Q + 3) * k_total + k) - m3)
-                tl.store(weights_ptr + (row * Q + 3) * k_total + k, e3)
-                d3 += e3
-
-    inv_d0 = 1.0 / d0
-    inv_d1 = 1.0 / d1 if Q >= 2 else 0.0
-    inv_d2 = 1.0 / d2 if Q >= 3 else 0.0
-    inv_d3 = 1.0 / d3 if Q >= 4 else 0.0
-
-    # Pass 2: normalize weights, write weights_ptr, accumulate weighted sums of xh into out[0..Q-1]
-    acc0 = tl.zeros((BLOCK_D,), dtype=tl.float32)
+    tl.store(out_ptr + (row * Q + 0) * D + cols, acc0 / d0, mask=mask)
+    tl.store(lse_ptr + row * Q + 0, m0 + tl.log(d0))
     if Q >= 2:
-        acc1 = tl.zeros((BLOCK_D,), dtype=tl.float32)
+        tl.store(out_ptr + (row * Q + 1) * D + cols, acc1 / d1, mask=mask)
+        tl.store(lse_ptr + row * Q + 1, m1 + tl.log(d1))
     if Q >= 3:
-        acc2 = tl.zeros((BLOCK_D,), dtype=tl.float32)
+        tl.store(out_ptr + (row * Q + 2) * D + cols, acc2 / d2, mask=mask)
+        tl.store(lse_ptr + row * Q + 2, m2 + tl.log(d2))
     if Q >= 4:
-        acc3 = tl.zeros((BLOCK_D,), dtype=tl.float32)
-
-    for k in range(0, MAX_K):
-        if k < k_total:
-            if k < n_prev:
-                v = tl.load(blocks_ptr + (row * n_prev + k) * D + cols, mask=mask, other=0.0).to(tl.float32)
-            else:
-                v = tl.load(partial_ptr + row * D + cols, mask=mask, other=0.0).to(tl.float32)
-            rstd = tl.load(rstd_ptr + row * k_total + k)
-            xh = v * rstd
-            w0 = tl.load(weights_ptr + (row * Q + 0) * k_total + k) * inv_d0
-            tl.store(weights_ptr + (row * Q + 0) * k_total + k, w0)
-            acc0 += w0 * xh
-            if Q >= 2:
-                w1 = tl.load(weights_ptr + (row * Q + 1) * k_total + k) * inv_d1
-                tl.store(weights_ptr + (row * Q + 1) * k_total + k, w1)
-                acc1 += w1 * xh
-            if Q >= 3:
-                w2 = tl.load(weights_ptr + (row * Q + 2) * k_total + k) * inv_d2
-                tl.store(weights_ptr + (row * Q + 2) * k_total + k, w2)
-                acc2 += w2 * xh
-            if Q >= 4:
-                w3 = tl.load(weights_ptr + (row * Q + 3) * k_total + k) * inv_d3
-                tl.store(weights_ptr + (row * Q + 3) * k_total + k, w3)
-                acc3 += w3 * xh
-
-    tl.store(out_ptr + (row * Q + 0) * D + cols, acc0, mask=mask)
-    if Q >= 2:
-        tl.store(out_ptr + (row * Q + 1) * D + cols, acc1, mask=mask)
-    if Q >= 3:
-        tl.store(out_ptr + (row * Q + 2) * D + cols, acc2, mask=mask)
-    if Q >= 4:
-        tl.store(out_ptr + (row * Q + 3) * D + cols, acc3, mask=mask)
+        tl.store(out_ptr + (row * Q + 3) * D + cols, acc3 / d3, mask=mask)
+        tl.store(lse_ptr + row * Q + 3, m3 + tl.log(d3))
 
 
 @triton.jit(do_not_specialize=["n_rows", "n_prev", "inv_sqrt_d"])
@@ -456,13 +431,14 @@ def _attn_residual_bwd_kernel(
     blocks_ptr,
     partial_ptr,
     queries_ptr,
+    out_ptr,         # [n_rows, Q, D] fp32 (from forward, for wd[q] = dot(do[q], out[q]))
     dout_ptr,        # [n_rows, Q, D] fp32
     rstd_ptr,        # [n_rows, K]
-    weights_ptr,     # [n_rows, Q, K]
+    scores_ptr,      # [n_rows, Q, K]
+    lse_ptr,         # [n_rows, Q]
     dblocks_ptr,     # [n_rows, n_prev, D]
     dpartial_ptr,    # [n_rows, D]
     partial_dq_ptr,  # [num_ctas, Q, D] fp32
-    dw_scratch_ptr,  # [n_rows, Q, K] fp32 (temp for d_w[q, k])
     n_rows,
     n_prev,
     inv_sqrt_d,
@@ -499,19 +475,28 @@ def _attn_residual_bwd_kernel(
 
     row = pid
     while row < n_rows:
+        # Flash-style identity: sum_k w[q, k] * dot(do[q], xh[k]) == dot(do[q], out[q]).
         do0 = tl.load(dout_ptr + (row * Q + 0) * D + cols, mask=mask, other=0.0).to(tl.float32)
+        o0 = tl.load(out_ptr + (row * Q + 0) * D + cols, mask=mask, other=0.0).to(tl.float32)
+        wd0 = tl.sum(do0 * o0, axis=0)
+        lse0 = tl.load(lse_ptr + row * Q + 0)
         if Q >= 2:
             do1 = tl.load(dout_ptr + (row * Q + 1) * D + cols, mask=mask, other=0.0).to(tl.float32)
+            o1 = tl.load(out_ptr + (row * Q + 1) * D + cols, mask=mask, other=0.0).to(tl.float32)
+            wd1 = tl.sum(do1 * o1, axis=0)
+            lse1 = tl.load(lse_ptr + row * Q + 1)
         if Q >= 3:
             do2 = tl.load(dout_ptr + (row * Q + 2) * D + cols, mask=mask, other=0.0).to(tl.float32)
+            o2 = tl.load(out_ptr + (row * Q + 2) * D + cols, mask=mask, other=0.0).to(tl.float32)
+            wd2 = tl.sum(do2 * o2, axis=0)
+            lse2 = tl.load(lse_ptr + row * Q + 2)
         if Q >= 4:
             do3 = tl.load(dout_ptr + (row * Q + 3) * D + cols, mask=mask, other=0.0).to(tl.float32)
+            o3 = tl.load(out_ptr + (row * Q + 3) * D + cols, mask=mask, other=0.0).to(tl.float32)
+            wd3 = tl.sum(do3 * o3, axis=0)
+            lse3 = tl.load(lse_ptr + row * Q + 3)
 
-        # Pass 1: compute d_w[q, k] = dot(do[q], xh[k]) and sum_k w[q, k] * d_w[q, k]
-        wd0 = 0.0
-        wd1 = 0.0
-        wd2 = 0.0
-        wd3 = 0.0
+        # Single pass over K: zero scratch memory, zero warp races.
         for k in range(0, MAX_K):
             if k < k_total:
                 if k < n_prev:
@@ -520,53 +505,32 @@ def _attn_residual_bwd_kernel(
                     v = tl.load(partial_ptr + row * D + cols, mask=mask, other=0.0).to(tl.float32)
                 rstd = tl.load(rstd_ptr + row * k_total + k)
                 xh = v * rstd
+
+                w0 = tl.exp(tl.load(scores_ptr + (row * Q + 0) * k_total + k) - lse0)
                 dw0_k = tl.sum(do0 * xh, axis=0)
-                tl.store(dw_scratch_ptr + (row * Q + 0) * k_total + k, dw0_k)
-                wd0 += tl.load(weights_ptr + (row * Q + 0) * k_total + k) * dw0_k
-                if Q >= 2:
-                    dw1_k = tl.sum(do1 * xh, axis=0)
-                    tl.store(dw_scratch_ptr + (row * Q + 1) * k_total + k, dw1_k)
-                    wd1 += tl.load(weights_ptr + (row * Q + 1) * k_total + k) * dw1_k
-                if Q >= 3:
-                    dw2_k = tl.sum(do2 * xh, axis=0)
-                    tl.store(dw_scratch_ptr + (row * Q + 2) * k_total + k, dw2_k)
-                    wd2 += tl.load(weights_ptr + (row * Q + 2) * k_total + k) * dw2_k
-                if Q >= 4:
-                    dw3_k = tl.sum(do3 * xh, axis=0)
-                    tl.store(dw_scratch_ptr + (row * Q + 3) * k_total + k, dw3_k)
-                    wd3 += tl.load(weights_ptr + (row * Q + 3) * k_total + k) * dw3_k
-
-        # Pass 2: compute d_score[q, k], accumulate d_xh[k] and dq[q], apply RMSNorm backward to v[k]
-        for k in range(0, MAX_K):
-            if k < k_total:
-                if k < n_prev:
-                    v = tl.load(blocks_ptr + (row * n_prev + k) * D + cols, mask=mask, other=0.0).to(tl.float32)
-                else:
-                    v = tl.load(partial_ptr + row * D + cols, mask=mask, other=0.0).to(tl.float32)
-                rstd = tl.load(rstd_ptr + row * k_total + k)
-                xh = v * rstd
-
-                w0 = tl.load(weights_ptr + (row * Q + 0) * k_total + k)
-                ds0 = w0 * (tl.load(dw_scratch_ptr + (row * Q + 0) * k_total + k) - wd0) * inv_sqrt_d
+                ds0 = w0 * (dw0_k - wd0) * inv_sqrt_d
                 dxh = w0 * do0 + ds0 * q0
                 if COMPUTE_DQ:
                     dq0 += ds0 * xh
 
                 if Q >= 2:
-                    w1 = tl.load(weights_ptr + (row * Q + 1) * k_total + k)
-                    ds1 = w1 * (tl.load(dw_scratch_ptr + (row * Q + 1) * k_total + k) - wd1) * inv_sqrt_d
+                    w1 = tl.exp(tl.load(scores_ptr + (row * Q + 1) * k_total + k) - lse1)
+                    dw1_k = tl.sum(do1 * xh, axis=0)
+                    ds1 = w1 * (dw1_k - wd1) * inv_sqrt_d
                     dxh += w1 * do1 + ds1 * q1
                     if COMPUTE_DQ:
                         dq1 += ds1 * xh
                 if Q >= 3:
-                    w2 = tl.load(weights_ptr + (row * Q + 2) * k_total + k)
-                    ds2 = w2 * (tl.load(dw_scratch_ptr + (row * Q + 2) * k_total + k) - wd2) * inv_sqrt_d
+                    w2 = tl.exp(tl.load(scores_ptr + (row * Q + 2) * k_total + k) - lse2)
+                    dw2_k = tl.sum(do2 * xh, axis=0)
+                    ds2 = w2 * (dw2_k - wd2) * inv_sqrt_d
                     dxh += w2 * do2 + ds2 * q2
                     if COMPUTE_DQ:
                         dq2 += ds2 * xh
                 if Q >= 4:
-                    w3 = tl.load(weights_ptr + (row * Q + 3) * k_total + k)
-                    ds3 = w3 * (tl.load(dw_scratch_ptr + (row * Q + 3) * k_total + k) - wd3) * inv_sqrt_d
+                    w3 = tl.exp(tl.load(scores_ptr + (row * Q + 3) * k_total + k) - lse3)
+                    dw3_k = tl.sum(do3 * xh, axis=0)
+                    ds3 = w3 * (dw3_k - wd3) * inv_sqrt_d
                     dxh += w3 * do3 + ds3 * q3
                     if COMPUTE_DQ:
                         dq3 += ds3 * xh
@@ -612,7 +576,8 @@ class _Inkling2AttnResidualFn(torch.autograd.Function):
         partial_2d = partial_block_states.reshape(n_rows, dim).contiguous()
         out_3d = torch.empty((n_rows, q_cnt, dim), device=partial_2d.device, dtype=torch.float32)
         rstd = torch.empty((n_rows, k_total), device=partial_2d.device, dtype=torch.float32)
-        weights = torch.empty((n_rows, q_cnt, k_total), device=partial_2d.device, dtype=torch.float32)
+        scores = torch.empty((n_rows, q_cnt, k_total), device=partial_2d.device, dtype=torch.float32)
+        lse = torch.empty((n_rows, q_cnt), device=partial_2d.device, dtype=torch.float32)
 
         block_d = triton.next_power_of_2(dim)
         max_k = 16 if k_total <= 16 else triton.next_power_of_2(k_total)
@@ -625,7 +590,8 @@ class _Inkling2AttnResidualFn(torch.autograd.Function):
             q_2d,
             out_3d,
             rstd,
-            weights,
+            scores,
+            lse,
             n_rows,
             n_prev,
             float(eps),
@@ -637,7 +603,7 @@ class _Inkling2AttnResidualFn(torch.autograd.Function):
             num_warps=num_warps,
         )
         if ctx.needs_input_grad[0] or ctx.needs_input_grad[1] or ctx.needs_input_grad[2]:
-            ctx.save_for_backward(blocks_3d, partial_2d, q_2d, rstd, weights)
+            ctx.save_for_backward(blocks_3d, partial_2d, q_2d, out_3d, rstd, scores, lse)
             ctx.blocks_shape = block_states.shape
             ctx.partial_shape = partial_block_states.shape
             ctx.queries_shape = queries.shape
@@ -648,16 +614,14 @@ class _Inkling2AttnResidualFn(torch.autograd.Function):
 
     @staticmethod
     def backward(ctx, grad_out: torch.Tensor):
-        blocks_3d, partial_2d, q_2d, rstd, weights = ctx.saved_tensors
+        blocks_3d, partial_2d, q_2d, out_3d, rstd, scores, lse = ctx.saved_tensors
         needs_db, needs_dp, needs_dq = ctx.needs_input_grad[:3]
         n_rows, n_prev, dim = blocks_3d.shape
         q_cnt = q_2d.shape[0]
-        k_total = n_prev + 1
 
         dout_3d = grad_out.reshape(n_rows, q_cnt, dim).float().contiguous()
         dblocks = torch.empty_like(blocks_3d) if needs_db else blocks_3d
         dpartial = torch.empty_like(partial_2d) if needs_dp else partial_2d
-        dw_scratch = torch.empty((n_rows, q_cnt, k_total), device=partial_2d.device, dtype=torch.float32)
 
         block_d = triton.next_power_of_2(dim)
         num_warps = 4 if block_d <= 2048 else 8
@@ -673,13 +637,14 @@ class _Inkling2AttnResidualFn(torch.autograd.Function):
             blocks_3d,
             partial_2d,
             q_2d,
+            out_3d,
             dout_3d,
             rstd,
-            weights,
+            scores,
+            lse,
             dblocks,
             dpartial,
             partial_dq,
-            dw_scratch,
             n_rows,
             n_prev,
             ctx.inv_sqrt_d,
