@@ -164,7 +164,8 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 
 final_review: true
-trajectories: []
+trajectories:
+  - "competition/opt-inkling/trajectories.tar.gz"
 builds_on: []
 writeup: "https://huggingface.co/spaces/Droptops/halo-opt-inkling-writeup"
 artifacts:
