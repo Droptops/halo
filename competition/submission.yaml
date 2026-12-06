@@ -36,18 +36,19 @@ description: >-
   rotary path (halo/kernels/fused_rope.py, verified bit-exact fwd and bwd);
   (4) pairs bit-exact F.rms_norm forward with a gated 1-pass persistent Triton backward on large planes
   (>= 8,192 rows and >= 8M elements in halo/kernels/fused_rms_norm.py); and
-  (5) pairs bit-exact FlexAttention / SDPA / matmul forwards with FA3 sliding backward on Hopper and
-  O(S)-memory GQA-aware tiled backward (with K==V repeat dedup) on 512-dim global layers
-  (halo/models/attention/sdpa_flex_sliding.py, halo/kernels/tiled_causal_attention.py).
+  (5) pairs bit-exact FlexAttention / SDPA / matmul forwards with token-volume-gated (>= 2,048 tokens)
+  FA3 sliding backward on Hopper (falling back to exact SDPA backward below 2,048 tokens, under
+  FLASH_ATTENTION_DETERMINISTIC=1 at head_dim > 128, and on CPU warmup / non-CUDA tensors, with true
+  sliding-window maskless semantics) and O(S)-memory GQA-aware tiled backward (with K==V repeat dedup)
+  on 512-dim global layers (halo/models/attention/sdpa_flex_sliding.py,
+  halo/kernels/tiled_causal_attention.py).
   On official 2x H200 reference row gemma4-26b-a4b-sft-ep2 (--repeats 5; 12 logical points collapsed to
-  8 physical points, 97 launches, 6,145.9 s / ~102.4 min full sweep), achieves 1.1753x (+17.53%) geomean
-  throughput across the 5 jointly fitting physical points (5/5 outside noise, up to +38.0% at 1024x5,
-  -14.4 GiB full-stack allocated peak at 4096x1), passes all 7/7 kit checks on every repeat, and unlocks
-  seq 8k batch 1 (7,526.1 tok/s/GPU, 134.9 GiB allocated / 137.4 GiB reserved, 5/5 fit) where base
-  Halo 1.3.0 OOMs 5/5 times. Independent paired 2x H200 audit at 2048x1 and 4096x1 measured 0/122,880
-  and 0/245,760 step-1 router flips (max logit diff 0.00e+00), step-1 grad cosine 0.9990-0.9998, 25-step
-  2048x1 deviations at or below stock base_2 vs base_1, and 25-step 4096x1 deviations comparable in
-  magnitude (with some param/update/moment metrics exceeding the single observed stock-vs-stock pair).
+  8 physical points, 97 launches, 6,242 s / ~104.0 min full sweep, HF Jobs 6b14cfdd5f905d98005e512a),
+  achieves 1.1696x (+16.96%) geomean throughput across the 5 jointly fitting physical points (5/5 outside
+  noise, up to +37.8% at 1024x5, +16.8% and -14.4 GiB allocated peak at 4096x1), passes all 7/7 kit
+  checks on every repeat (10/10 1024x1 repeats PASS across independent Stage 2 + Stage 3 5-repeat sweeps),
+  and unlocks seq 8k batch 1 (7,325.1 tok/s/GPU, 134.9 GiB allocated, 5/5 fit) where base Halo 1.3.0
+  OOMs 5/5 times. Preserves all historical 79331d06 (1.17535x) and unpromoted 3f6ae966 evidence immutably.
 base_commit: "2edfc96f20515d17341b90bbee25ac3186076df2"
 
 # ------------------------------------------------------------------------------------------------------------
@@ -68,32 +69,32 @@ result:
   unit: tokens/s/GPU
   repeats: 5
   seed: 42
-  baseline: 5800.9
-  value: 6818.1
+  baseline: 5775.3
+  value: 6754.6
   conditions: 'reference row gemma4-26b-a4b-sft-ep2 (scripts/benchmarks/reference/rows.yaml), 25 steps, one discarded warm-up
-    launch per side, 5 interleaved repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 1.1753 (+17.53%):
+    launch per side, 5 interleaved repeats per side, base 2edfc96f20515d17341b90bbee25ac3186076df2, gain 1.1696 (+16.96%):
     the geometric mean of the speedups of the 5 points both sides fit, a point within noise counted as 1.0 (none). Not measured:
     seq 8k, batch 1 does not fit on the base; seq 8k, largest batch that fits (1) does not fit on the base; seq 16k, batch
     1 does not fit on the base and head; seq 16k, largest batch that fits (1) does not fit on the base and head; seq 32k,
     batch 1 does not fit on the base and head; seq 32k, largest batch that fits (1) does not fit on the base and head. Checks
     passed on every repeat: finite_loss, batch_digests, order, data, step1_loss, loss_band, loss_mean. Peak allocated GiB,
-    base/head: seq 1k, batch 1 101.9/100.5; seq 1k, largest batch that fits (5) 126.0/116.7; seq 2k, batch 1 101.9/100.5;
-    seq 2k, largest batch that fits (2) 118.1/107.4; seq 4k, batch 1 121.9/107.5; seq 4k, largest batch that fits (1) 121.9/107.5;
+    base/head: seq 1k, batch 1 101.9/100.6; seq 1k, largest batch that fits (5) 126.0/116.7; seq 2k, batch 1 101.9/100.5;
+    seq 2k, largest batch that fits (2) 118.1/107.4; seq 4k, batch 1 122.0/107.5; seq 4k, largest batch that fits (1) 122.0/107.5;
     seq 8k, batch 1 -/134.9; seq 8k, largest batch that fits (1) -/134.9; seq 16k, batch 1 -/-; seq 16k, largest batch that
     fits (1) -/-; seq 32k, batch 1 -/-; seq 32k, largest batch that fits (1) -/-. Median seconds from launch to the end of
-    step 1, base/head: seq 1k, batch 1 39.8/39.9; seq 1k, largest batch that fits (5) 40.8/39.9; seq 2k, batch 1 40.5/40.5;
-    seq 2k, largest batch that fits (2) 40.2/40.3; seq 4k, batch 1 39.7/39.6; seq 4k, largest batch that fits (1) 39.7/39.6;
-    seq 8k, batch 1 -/40.3; seq 8k, largest batch that fits (1) -/40.3; seq 16k, batch 1 -/-; seq 16k, largest batch that
+    step 1, base/head: seq 1k, batch 1 40.4/39.8; seq 1k, largest batch that fits (5) 39.8/39.4; seq 2k, batch 1 39.7/39.9;
+    seq 2k, largest batch that fits (2) 39.7/39.6; seq 4k, batch 1 39.8/39.7; seq 4k, largest batch that fits (1) 39.8/39.7;
+    seq 8k, batch 1 -/40.6; seq 8k, largest batch that fits (1) -/40.6; seq 16k, batch 1 -/-; seq 16k, largest batch that
     fits (1) -/-; seq 32k, batch 1 -/-; seq 32k, largest batch that fits (1) -/-. Median seconds from launch to the start
-    of the measured window, base/head: seq 1k, batch 1 41.2/41.2; seq 1k, largest batch that fits (5) 43.7/42.0; seq 2k, batch
-    1 42.1/42.1; seq 2k, largest batch that fits (2) 42.4/42.2; seq 4k, batch 1 42.0/41.6; seq 4k, largest batch that fits
-    (1) 42.0/41.6; seq 8k, batch 1 -/44.4; seq 8k, largest batch that fits (1) -/44.4; seq 16k, batch 1 -/-; seq 16k, largest
+    of the measured window, base/head: seq 1k, batch 1 41.9/41.2; seq 1k, largest batch that fits (5) 42.6/41.5; seq 2k, batch
+    1 41.3/41.4; seq 2k, largest batch that fits (2) 41.9/41.6; seq 4k, batch 1 42.1/41.8; seq 4k, largest batch that fits
+    (1) 42.1/41.8; seq 8k, batch 1 -/44.6; seq 8k, largest batch that fits (1) -/44.6; seq 16k, batch 1 -/-; seq 16k, largest
     batch that fits (1) -/-; seq 32k, batch 1 -/-; seq 32k, largest batch that fits (1) -/-. Step-1 gradient norm, the base''s
-    median and range and the head''s median, printed and not judged: seq 1k, batch 1 864.7 (834.7 to 867.1)/846.6; seq 1k,
-    largest batch that fits (5) 884.5 (883.1 to 892.9)/891.6; seq 2k, batch 1 355.8 (355.8 to 355.8)/363.9; seq 2k, largest
-    batch that fits (2) 316.8 (316.8 to 316.8)/315.5; seq 4k, batch 1 2,888.5 (2,888.5 to 2,888.5)/2,890.6; seq 4k, largest
-    batch that fits (1) 2,888.5 (2,888.5 to 2,888.5)/2,890.6; seq 8k, batch 1 - (- to -)/684.4; seq 8k, largest batch that
-    fits (1) - (- to -)/684.4; seq 16k, batch 1 - (- to -)/-; seq 16k, largest batch that fits (1) - (- to -)/-; seq 32k,
+    median and range and the head''s median, printed and not judged: seq 1k, batch 1 849.4 (845.8 to 865.0)/857.5; seq 1k,
+    largest batch that fits (5) 884.7 (879.1 to 888.9)/886.3; seq 2k, batch 1 355.8 (355.8 to 355.8)/365.0; seq 2k, largest
+    batch that fits (2) 316.8 (316.8 to 316.8)/317.2; seq 4k, batch 1 2,888.5 (2,888.5 to 2,888.5)/2,901.8; seq 4k, largest
+    batch that fits (1) 2,888.5 (2,888.5 to 2,888.5)/2,901.8; seq 8k, batch 1 - (- to -)/678.5; seq 8k, largest batch that
+    fits (1) - (- to -)/678.5; seq 16k, batch 1 - (- to -)/-; seq 16k, largest batch that fits (1) - (- to -)/-; seq 32k,
     batch 1 - (- to -)/-; seq 32k, largest batch that fits (1) - (- to -)/-. The update record, printed and not judged: the
     fewest parameters an optimizer step ran over while they held a gradient, base/head, and whether every repeat''s optimizer
     steps matched the first base repeat''s: seq 1k, batch 1 627/627, as the first base repeat; seq 1k, largest batch that
@@ -102,23 +103,23 @@ result:
     fits (1) 627/627, as the first base repeat.'
   points:
   - label: seq 1k, batch 1
-    baseline: 2910.6
-    value: 3281.1
+    baseline: 2934.9
+    value: 3059.4
   - label: seq 1k, largest batch that fits (5)
-    baseline: 7405.0
-    value: 10219.3
+    baseline: 7415.8
+    value: 10220.9
   - label: seq 2k, batch 1
-    baseline: 5252.9
-    value: 5636.6
+    baseline: 5228.4
+    value: 5854.2
   - label: seq 2k, largest batch that fits (2)
-    baseline: 7696.2
-    value: 8932.4
+    baseline: 7628.6
+    value: 8888.3
   - label: seq 4k, batch 1
-    baseline: 7538.7
-    value: 8727.2
+    baseline: 7401.1
+    value: 8641.6
   - label: seq 4k, largest batch that fits (1)
-    baseline: 7538.7
-    value: 8727.2
+    baseline: 7401.1
+    value: 8641.6
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -163,6 +164,10 @@ writeup: "https://huggingface.co/spaces/Droptops/halo-opt-gemma-writeup"
 artifacts:
   - "competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-result.json"
   - "competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-report.txt"
+  - "competition/opt-gemma/artifacts/p3_mitigation_36faac91/stage1_r5_boundary_and_semantics_report.json"
+  - "competition/opt-gemma/artifacts/p3_mitigation_36faac91/stage2_1k1_5rep_result.json"
+  - "competition/opt-gemma/artifacts/historical_79331d06/gemma4-26b-a4b-sft-ep2-result.json"
+  - "competition/opt-gemma/artifacts/historical_79331d06/gemma4-26b-a4b-sft-ep2-report.txt"
   - "competition/opt-gemma/artifacts/remediation_audit_report.md"
   - "competition/opt-gemma/artifacts/remediation_gpu_kernel_audit.json"
   - "competition/opt-gemma/artifacts/remediation_paired_equivalence_audit.json"
@@ -176,47 +181,35 @@ notes: >-
   Verified on stock public.ecr.aws/whitecircle/halo:hopper-1.3.0
   (sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5) on 2x NVIDIA H200 SXM
   (gemma4-26b-a4b-sft-ep2, --repeats 5, model rev 4d7ae4984b7db7de8f8457170b3f1a419ee76d52):
-  verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false, measured_head=79331d0668c5
-  (0 files modified under halo/ since measured_head). Official JSON covers 12 logical points collapsed to
-  8 physical points (5 jointly fitting, geomean 1.17535x; 1 head-only seq 8k batch 1 at 7,526.1 tok/s/GPU,
-  134.9 GiB allocated / 137.44 GiB reserved, 5/5 fit vs base 5/5 OOM; 2 both-OOM at 16k/32k) across
-  97 launches and 6,145.9 s (~102.4 min). result.points follows compare.py report's exact convention
-  (jointly-fitting logical points only; OOM points in conditions). run.command (--point 4096x1) is a
-  single-point spot check (~4 min cold / 60.8 s warm), distinct from the full ~102.4 min sweep. Captured
-  container versions: NVIDIA PyTorch 26.03, PyTorch 2.11.0+cu130, CUDA 13.0 (NCCL 2.31.2+cuda13.3), Triton
-  3.6.0, Transformers 5.24.1, pre-installed Liger Kernel (package __version__ not exposed / recorded as
-  "unknown"). Independent 2x H200 remediation audit verified 309/309 non-skipped existing CPU tests across
-  8 files (Run 1 exited 1 at 296.07 s pytest / 298.98 s wall on 1 draft assertion in
-  test_opt_gemma_remediation_cpu.py; fixed and re-verified 140/140 PASS RC=0 at 70.27 s pytest / 73.53 s
-  wall in Run 2), 6/6 GPU kernel differential checks in Run 3 (after Run 2 hit upstream FA3 hdim=256
-  deterministic restriction), 0/122,880 (2k) and 0/245,760 (4k) step-1 router flips, 10-launch step-1
-  causal layer ablations, measured 25-step parameter/update/optimizer-moment differences (2048x1 at or
-  below base_2 vs base_1; 4096x1 comparable in magnitude with some param/update/moment deltas exceeding
-  base_2 vs base_1), strict RFC 8259 JSON artifacts (78 zero-norm vision-projector other.agg_cosine values
-  serialized as null under allow_nan=False), and cold 8k reserved memory + base OOM classification.
-  Dec 5 Hopper edge-case audit (HF Jobs 6b14652edccc34da9454882e): confirmed transformers sdpa_mask always materializes a 4D bool mask for seq >= 1024 (maskless sliding-window G2 is synthetic-only) and manual FLASH_ATTENTION_DETERMINISTIC=1 at head_dim=256 fails on supported calls unless HALO_FLEX_SLIDING=0. An isolated fallback candidate (3f6ae966, HF Jobs 6b14669edccc34da94548df2 parity PASS; 2x H200 5-repeat sweep 6b146841dccc34da9454950a gain 1.1804x + 8k fit 7,540.4) failed seq 1k batch 1 loss_mean (-0.00798 vs allowed 0.00733) and is NOT promoted (preserved in p2_hopper_edge_cases/); validated 79331d06 / 595a789b (verdict.pass=true, 1.17535x) is retained with zero halo/ changes. Review credit: ChatGPT (OpenAI GPT-6.2): independent technical and artifact review, reproducibility cross-checks, and final editorial polish; not original implementation or GPU experimentation.
+  verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
+  measured_head=36faac915ac08f0d6983da0a5f79f907aa053e94 (0 files modified under halo/ or scripts/ since
+  measured_head). Stage 3 full 12-logical / 8-physical point official sweep (HF Jobs
+  Droptops/6b14cfdd5f905d98005e512a, 6,242 s / ~104.0 min): 5 jointly fitting points at 1.16958x (+16.96%
+  geomean, 5/5 outside noise), 1 head-only point seq 8k batch 1 at 7,325.1 tok/s/GPU (134.9 GiB allocated,
+  5/5 fit vs base 5/5 OOM), 0 failed checks. Preceded by Stage 1 r5 (HF Jobs 6b14cb17dccc34da94568856, 249 s:
+  621 CPU + all GPU kernel, boundary-shape <=2048/>2048, maskless sliding-window, FLASH_ATTENTION_DETERMINISTIC=1
+  hdim=256 fallback, and CPU warmup with Hopper visible checks PASS with 0 skips) and Stage 2 1024x1 5-repeat
+  verification (HF Jobs 6b14cc36dccc34da94568d35, 822 s: verdict.pass=true, delta_loss_mean=+0.003541 inside
+  0.5% floor 0.005650, speedup=1.0435x outside noise). Historical 79331d06 (1.17535x) official artifacts are
+  preserved immutably in historical_79331d06/, along with all remediation_audit_* and p2_hopper_edge_cases/
+  (incl. unpromoted 3f6ae966) artifacts. Contributors: Manny Villegas (@Droptops), Antigravity (Gemini 4 Neon),
+  and ChatGPT (OpenAI GPT-6.2, independent technical and artifact review).
 limitations: >-
   Without gradient checkpointing on 2x H200 (139.81 GiB/GPU), seq 16k and seq 32k still OOM on both base
   and head (gradient_checkpointing is fixed off by the reference row). At seq 8k batch 1, head fits cleanly
-  across all tested repeats (0 OOMs) but runs near the physical VRAM ceiling (134.8-134.9 GiB allocated,
-  137.44 GiB reserved, 2.37 GiB reserved headroom, 84-86 allocator retries and 6-7 pre-FLCE empty_cache calls
-  per 25-step run). Exact-forward parity is scoped to tested paths; end-to-end training is not bit-exact
-  because FLCE, FA3 sliding backward, tiled global backward, and Triton RMSNorm backward introduce
-  1e-5 to 4e-3 per-layer BF16 rounding differences (step-1 grad L2 2.26-5.57e-2, cos 0.9990-0.9998); over
-  25 steps, 2048x1 deviations are at or below stock base_2 vs base_1, whereas at 4096x1 several param
-  (+1.7%..+4.1%), update (+1.7%..+4.1% L2), exp_avg (+1.2%..+5.0% L2 on head_2), exp_avg_sq (+34.8% on
-  head_1 Rank 1), and max-step-loss (0.0867 vs 0.0303) deviations exceed the observed stock-vs-stock
-  comparison while remaining comparable in magnitude. Manually enabling FLASH_ATTENTION_DETERMINISTIC=1 on Hopper at head_dim=256 hits
-  upstream FA3's hdim-256 deterministic backward restriction (flash_api_stable.cpp:1441; Halo's
-  full_determinism=true already rejects sdpa_flex_sliding, and HALO_FLEX_SLIDING=0 disables FA3 sliding bwd;
-  head_dim=128 deterministic=1 passes bit-exact). _ExactFlexFwdFlashBwd targets Hopper SM90; non-Hopper
-  GPUs (Ampere/Blackwell) fall back to compiled FlexAttention backward while keeping FLCE, RoPE, RMSNorm,
-  and tiled global attention eligible (no Ampere/Blackwell throughput speedup was measured). Only 2x H200
-  EP2 was benchmarked; 8-GPU EP8 and per-component standalone throughput ablations were not benchmarked.
+  across all tested repeats (0 OOMs) near the physical VRAM ceiling (134.9 GiB allocated). Exact-forward
+  parity is scoped to tested paths; end-to-end training is not bit-exact because FLCE, FA3 sliding backward
+  (>= 2,048 tokens), tiled global backward, and Triton RMSNorm backward introduce 1e-5 to 4e-3 per-layer BF16
+  rounding differences. Under manual FLASH_ATTENTION_DETERMINISTIC=1 at head_dim=256 on Hopper, 36faac91 now
+  automatically falls back to exact SDPA backward instead of failing inside upstream FA3. _ExactFlexFwdFlashBwd
+  targets Hopper SM90; non-Hopper GPUs (Ampere/Blackwell) fall back to compiled FlexAttention / exact SDPA
+  backward while keeping FLCE, RoPE, RMSNorm, and tiled global attention eligible. Only 2x H200 EP2 was
+  benchmarked; 8-GPU EP8 was not separately benchmarked.
 extra:
   model: "google/gemma-4-26B-A4B-it"
   model_revision: "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
   dataset_revision: "8049631c405ae6576f93f445c6b8166f76f5505a"
   reference_row: "gemma4-26b-a4b-sft-ep2"
   image_digest: "sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5"
-  measured_head: "79331d0668c5b152398ec525b4bab4876f5c3b9c"
+  measured_head: "36faac915ac08f0d6983da0a5f79f907aa053e94"
+  prior_validated_head: "79331d0668c5b152398ec525b4bab4876f5c3b9c"

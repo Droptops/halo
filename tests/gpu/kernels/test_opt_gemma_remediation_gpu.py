@@ -554,34 +554,30 @@ def check_attention_edge_cases_and_k_eq_v(device: torch.device, report: dict) ->
     )
     assert det_exact_128, "FLASH_ATTENTION_DETERMINISTIC=1 at hdim=128 did not produce bit-exact dQ/dK/dV"
 
-    # 3b. hdim=256 default deterministic=0 repeat spread + explicit probe of deterministic=1 behavior
+    # 3b. hdim=256 default deterministic=0 repeat spread + deterministic=1 clean fallback verification
     torch._dynamo.reset()
     nondet_runs = [_run_once("0", q0, k0, v0, g0, D) for _ in range(5)]
     nondet_dq_spread = max(fro_rel_err(nondet_runs[r][0], nondet_runs[0][0]) for r in range(1, 5))
-    hdim256_det_status = "supported_bit_exact"
+    det_runs_256 = [_run_once("1", q0, k0, v0, g0, D) for _ in range(2)]
+    for run_grads in det_runs_256:
+        for t in run_grads:
+            assert torch.isfinite(t).all(), "Nonfinite gradient under FLASH_ATTENTION_DETERMINISTIC=1 fallback at hdim=256"
+    det_dq_vs_nondet = fro_rel_err(det_runs_256[0][0], nondet_runs[0][0])
+    assert det_dq_vs_nondet < 2e-2, f"hdim=256 deterministic=1 fallback dQ mismatch: {det_dq_vs_nondet}"
+    det_exact_256 = all(torch.equal(det_runs_256[0][i], det_runs_256[1][i]) for i in range(3))
+    hdim256_det_status = "fallback_bit_exact" if det_exact_256 else "fallback_clean_non_crashing"
     hdim256_det_error = None
-    try:
-        det_runs_256 = [_run_once("1", q0, k0, v0, g0, D) for _ in range(2)]
-        det_exact_256 = all(torch.equal(det_runs_256[0][i], det_runs_256[1][i]) for i in range(3))
-        if not det_exact_256:
-            hdim256_det_status = "supported_not_exact"
-            raise AssertionError("hdim=256 deterministic=1 succeeded but was not bit-exact")
-    except RuntimeError as exc:
-        if "Deterministic backward not supported for hdim 256" in str(exc):
-            hdim256_det_status = "fa3_upstream_unsupported_hdim256"
-            hdim256_det_error = str(exc)
-        else:
-            raise
     results["fa3_determinism"] = {
         "hdim128_det_bit_exact": det_exact_128,
         "hdim256_nondet_dQ_repeat_spread_l2": nondet_dq_spread,
+        "hdim256_det_dQ_vs_nondet_l2": det_dq_vs_nondet,
         "hdim256_det_status": hdim256_det_status,
         "hdim256_det_error": hdim256_det_error,
     }
     log(
         f"  FA3 deterministic=1 hdim128 bit-exact={det_exact_128}; "
         f"hdim256 nondet dQ repeat spread={nondet_dq_spread:.2e}; "
-        f"hdim256 det status={hdim256_det_status}"
+        f"hdim256 det fallback dQ_err={det_dq_vs_nondet:.2e} status={hdim256_det_status}"
     )
 
     # 4. Subset requires_grad & torch.no_grad() on _ExactFlexFwdFlashBwd and _ExactSDPAFwdFlashBwd

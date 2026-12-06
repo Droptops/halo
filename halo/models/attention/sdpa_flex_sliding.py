@@ -55,6 +55,12 @@ MATMUL_GLOBAL_BUDGET_BYTES = 2 * 2**30
 _EXACT_MATMUL_TILED_MIN_SEQ = 2048
 # Minimum sequence length where exact-SDPA-fwd + tiled-bwd replaces full mem-efficient SDPA past the matmul budget.
 _EXACT_SDPA_TILED_MIN_SEQ = 512
+# Minimum micro-batch query tokens (B * S) before swapping matched SDPA backward for cross-backend FlashAttention
+# backward: below this volume, layout-transpose overhead and unaveraged per-tile cross-backend gradient rounding
+# outweigh the backward speedup (4-arm 2x H200 ablation isolated a -0.0063 loss_mean shift at 1,024 tokens).
+_EXACT_SDPA_FLASH_BWD_MIN_TOKENS = 2048
+# Upstream FA3 Hopper backward rejects deterministic=True above head_dim 128.
+_FA3_MAX_DETERMINISTIC_HEAD_DIM = 128
 _FLASH_DTYPES = (torch.bfloat16, torch.float16)
 _FLASH_HEAD_DIM_ALIGN = 8
 # `aten::_efficient_attention_forward` requires an explicit attn_bias's last dim to be aligned to 8 elements.
@@ -738,6 +744,46 @@ def _flash_bwd_eligible_shapes(query: torch.Tensor, key: torch.Tensor, value: to
     )
 
 
+def _flash_bwd_device_ok(tensor: torch.Tensor) -> bool:
+    """Real CUDA storage check: CPU test stubs (``CudaLike``) set ``is_cuda = True`` while ``device.type == 'cpu'``."""
+    return tensor.device.type == "cuda"
+
+
+def _flash_bwd_supports_call(impl: str, head_dim: int) -> bool:
+    """Upstream FA3 Hopper backward rejects ``deterministic=True`` above ``head_dim=128`` (e.g. Gemma 4 ``256``)."""
+    return not (
+        impl == "fa3"
+        and head_dim > _FA3_MAX_DETERMINISTIC_HEAD_DIM
+        and (flash_attention_deterministic() or torch.are_deterministic_algorithms_enabled())
+    )
+
+
+def _sdpa_flash_bwd_serves(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    attention_mask: torch.Tensor | None,
+    sliding_window: int | None,
+    impl: str,
+) -> bool:
+    """Whether a causal narrow-head training call qualifies for exact SDPA forward + FlashAttention backward:
+    supported shape/alignment, deterministic compatibility, enough micro-batch tokens (``B * S``) to amortize
+    layout transposes and average cross-backend backward rounding, and an exact pure-causal / sliding mask."""
+    if not (
+        _flash_bwd_eligible_shapes(query, key, value)
+        and _flash_bwd_supports_call(impl, query.shape[-1])
+        and query.shape[0] * query.shape[-2] >= _EXACT_SDPA_FLASH_BWD_MIN_TOKENS
+    ):
+        return False
+    if attention_mask is None:
+        return sliding_window is None or query.shape[-2] <= sliding_window
+    return (
+        attention_mask.shape == (query.shape[0], 1, query.shape[-2], key.shape[-2])
+        and query.shape[-2] % _SDPA_BIAS_ALIGN == 0
+        and _is_pure_sliding_causal_mask(attention_mask, sliding_window)
+    )
+
+
 def flex_sliding_attention(
     module: torch.nn.Module,
     query: torch.Tensor,
@@ -791,11 +837,16 @@ def flex_sliding_attention(
     if eligible and _flex_serves(module, query, key, value, attention_mask, sliding_window, scaling):
         block_masks = row_block_masks(attention_mask)
         if block_masks is not None:
-            resolved_bwd = _flash_backward_kernel() if (records_grad and causal and is_hopper_gpu()) else None
+            resolved_bwd = (
+                _flash_backward_kernel()
+                if (_flash_bwd_device_ok(query) and records_grad and causal and is_hopper_gpu())
+                else None
+            )
             if (
                 resolved_bwd is not None
                 and resolved_bwd[0] == "fa3"
                 and _flash_bwd_eligible_shapes(query, key, value)
+                and _flash_bwd_supports_call(resolved_bwd[0], query.shape[-1])
                 and _is_pure_sliding_causal_mask(attention_mask, sliding_window)
             ):
                 q_cast, k_cast, v_cast = to_autocast_dtype(query, key, value)
@@ -806,22 +857,18 @@ def flex_sliding_attention(
                     return out, None
             return _block_sparse_attention(query, key, value, block_masks, scaling), None
 
-    if eligible and records_grad and causal and _flash_bwd_eligible_shapes(query, key, value):
+    if eligible and records_grad and causal and _flash_bwd_device_ok(query):
         resolved_bwd = _flash_backward_kernel()
-        if resolved_bwd is not None:
-            pure_mask = attention_mask is None or (
-                attention_mask.shape == (query.shape[0], 1, query.shape[-2], key.shape[-2])
-                and query.shape[-2] % _SDPA_BIAS_ALIGN == 0
-                and _is_pure_sliding_causal_mask(attention_mask, sliding_window)
-            )
-            if pure_mask:
-                q_cast, k_cast, v_cast = to_autocast_dtype(query, key, value)
-                if q_cast.dtype in _FLASH_DTYPES and q_cast.dtype == k_cast.dtype == v_cast.dtype:
-                    attn_bias = _cached_attn_bias(attention_mask, q_cast.dtype) if attention_mask is not None else None
-                    out = _ExactSDPAFwdFlashBwd.apply(
-                        q_cast, k_cast, v_cast, attn_bias, scale, sliding_window, *resolved_bwd
-                    )
-                    return out, None
+        if resolved_bwd is not None and _sdpa_flash_bwd_serves(
+            query, key, value, attention_mask, sliding_window, resolved_bwd[0]
+        ):
+            q_cast, k_cast, v_cast = to_autocast_dtype(query, key, value)
+            if q_cast.dtype in _FLASH_DTYPES and q_cast.dtype == k_cast.dtype == v_cast.dtype:
+                attn_bias = _cached_attn_bias(attention_mask, q_cast.dtype) if attention_mask is not None else None
+                out = _ExactSDPAFwdFlashBwd.apply(
+                    q_cast, k_cast, v_cast, attn_bias, scale, sliding_window, *resolved_bwd
+                )
+                return out, None
 
     if mem_efficient_only and _varlen_serves(query, key, attention_mask):
         documents = causal_documents(attention_mask)
@@ -891,7 +938,7 @@ def warm_flex_sliding_kernels(
         return
     if device is None:
         device = torch.device(f"cuda:{torch.cuda.current_device()}")
-    resolved_bwd = _flash_backward_kernel() if is_hopper_gpu() else None
+    resolved_bwd = _flash_backward_kernel() if (device.type == "cuda" and is_hopper_gpu()) else None
     warm_lse_fwd = resolved_bwd is not None and resolved_bwd[0] == "fa3"
     for call in sorted(calls, key=str):
         span = max(call.window or 0, _TILE)
@@ -911,7 +958,12 @@ def warm_flex_sliding_kernels(
             out = _block_sparse_attention(q, k, v, block_masks, call.scaling)
             if records_grad:
                 out.sum().backward()
-        if warm_lse_fwd and call.head_dim == call.v_head_dim and call.head_dim % _FLASH_HEAD_DIM_ALIGN == 0:
+        if (
+            warm_lse_fwd
+            and _flash_bwd_supports_call(resolved_bwd[0], call.head_dim)
+            and call.head_dim == call.v_head_dim
+            and call.head_dim % _FLASH_HEAD_DIM_ALIGN == 0
+        ):
             q = torch.zeros(q_shape, device=device, dtype=dtype)
             k = torch.zeros(k_shape, device=device, dtype=dtype)
             v = torch.zeros(v_shape, device=device, dtype=dtype)
