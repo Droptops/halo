@@ -79,11 +79,17 @@ def _fast_linear(module: nn.Module, x: torch.Tensor) -> torch.Tensor:
         if len(active) == 1:
             adapter = active[0]
             base = module.get_base_layer()
-            lora_a = module.lora_A.get(adapter) if hasattr(module, "lora_A") else None
-            lora_b = module.lora_B.get(adapter) if hasattr(module, "lora_B") else None
-            dropout = module.lora_dropout.get(adapter) if hasattr(module, "lora_dropout") else None
-            variant = getattr(module, "lora_variant", {}).get(adapter)
-            use_dora = getattr(module, "use_dora", {}).get(adapter, False)
+            lora_a = module.lora_A[adapter] if hasattr(module, "lora_A") and adapter in module.lora_A else None
+            lora_b = module.lora_B[adapter] if hasattr(module, "lora_B") and adapter in module.lora_B else None
+            dropout = (
+                module.lora_dropout[adapter]
+                if hasattr(module, "lora_dropout") and adapter in module.lora_dropout
+                else None
+            )
+            variants = getattr(module, "lora_variant", None)
+            variant = variants[adapter] if variants is not None and adapter in variants else None
+            dora_map = getattr(module, "use_dora", None)
+            use_dora = bool(dora_map[adapter]) if dora_map is not None and adapter in dora_map else False
             if (
                 type(base) is nn.Linear
                 and base.bias is None
