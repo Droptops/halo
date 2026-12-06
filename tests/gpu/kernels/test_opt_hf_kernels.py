@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import os
 from types import SimpleNamespace
 
 import torch
@@ -186,6 +187,41 @@ def test_e2e_packed_offline_grpo(device: torch.device) -> None:
     )
     print(f"  valid_lp_max_diff={lp_max_diff:.2e} loss_b={float(loss_b.detach()):.6f} loss_o={float(loss_o.detach()):.6f} loss_diff={loss_diff:.2e} max_grad_rel={max_g_err:.2e}")
     assert lp_max_diff < 5e-2 and loss_diff < 5e-3 and max_g_err < 3e-2
+
+    print("=== [5/5] SDPA -> FA3 Scoped Upgrade Parity (uncheckpointed + forced-GC recompute) ===", flush=True)
+    for force_ckpt in (False, True):
+        m_sdpa_ref = copy.deepcopy(m_base)
+        m_sdpa_ref.config._attn_implementation = "sdpa"
+        m_sdpa_ref.zero_grad(set_to_none=True)
+        m_sdpa_opt = copy.deepcopy(m_sdpa_ref)
+        if force_ckpt:
+            os.environ["HALO_OFFLINE_GRPO_ADAPTIVE_CKPT"] = "0"
+        else:
+            os.environ.pop("HALO_OFFLINE_GRPO_ADAPTIVE_CKPT", None)
+        try:
+            logits_r = m_sdpa_ref(input_ids=input_ids, attention_mask=attn_mask, logits_to_keep=max_c + 1, use_cache=False).logits
+            logits_r = logits_r[:, :-1, :][:, -max_c:]
+            lp_r = F.log_softmax(logits_r.float(), dim=-1).gather(-1, input_ids[:, -max_c:].unsqueeze(-1)).squeeze(-1)
+            loss_r = -(lp_r * adv.unsqueeze(-1) * comp_mask).sum() / comp_mask.sum()
+            loss_r.backward()
+
+            assert trainer._can_use_packed_triton_logps(m_sdpa_opt, input_ids) is True
+            assert trainer._resolve_packed_flash_impl(m_sdpa_opt) in ("flash_attention_3", "flash_attention_2")
+            lp_s = trainer._get_per_token_logps(m_sdpa_opt, input_ids, attn_mask, max_c)
+            loss_s = -(lp_s * adv.unsqueeze(-1) * comp_mask).sum() / comp_mask.sum()
+            loss_s.backward()
+            assert m_sdpa_opt.config._attn_implementation == "sdpa"
+            s_lp_diff = (lp_s.detach()[valid] - lp_r.detach()[valid]).abs().max().item()
+            s_loss_diff = abs(float(loss_s.detach()) - float(loss_r.detach()))
+            s_grad_err = max(
+                rel_l2(po.grad, pb.grad)
+                for (_, pb), (_, po) in zip(m_sdpa_ref.named_parameters(), m_sdpa_opt.named_parameters(), strict=True)
+                if pb.requires_grad and pb.grad is not None
+            )
+            print(f"  force_ckpt={force_ckpt}: lp_diff={s_lp_diff:.2e} loss_diff={s_loss_diff:.2e} max_grad_rel={s_grad_err:.2e}")
+            assert s_lp_diff < 6e-2 and s_loss_diff < 5e-3 and s_grad_err < 4e-2
+        finally:
+            os.environ.pop("HALO_OFFLINE_GRPO_ADAPTIVE_CKPT", None)
     print("ALL_OPT_HF_GPU_PARITY_CHECKS_PASSED", flush=True)
 
 

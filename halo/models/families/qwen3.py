@@ -21,7 +21,23 @@ UPSTREAM_ATTENTION_FORWARD = modeling_qwen3.Qwen3Attention.forward
 UPSTREAM_MLP_FORWARD = modeling_qwen3.Qwen3MLP.forward
 
 _ADAPTIVE_CKPT_SAFETY_BYTES = 24 * (1024**3)
-_ADAPTIVE_CKPT_MAX_TOKENS = 16384
+_ADAPTIVE_CKPT_MAX_TOKENS = 32768
+
+
+def _is_standard_rms_norm(mod: nn.Module) -> bool:
+    if isinstance(mod, modeling_qwen3.Qwen3RMSNorm):
+        return type(mod.weight) is nn.Parameter and not _has_hooks(mod)
+    if type(mod).__name__ == "LigerRMSNorm":
+        return (
+            type(getattr(mod, "weight", None)) is nn.Parameter
+            and float(getattr(mod, "offset", 0.0)) == 0.0
+            and not _has_hooks(mod)
+        )
+    return False
+
+
+def _rms_norm_eps(mod: nn.Module) -> float:
+    return float(getattr(mod, "variance_epsilon", getattr(mod, "eps", 1e-6)))
 
 
 def _qwen3_fast_kernels_enabled() -> bool:
@@ -62,12 +78,8 @@ def _attention_forward(
         or not hidden_states.is_cuda
         or hidden_states.device.type != "cuda"
         or cache is not None
-        or type(self.q_norm) is not modeling_qwen3.Qwen3RMSNorm
-        or type(self.k_norm) is not modeling_qwen3.Qwen3RMSNorm
-        or type(self.q_norm.weight) is not nn.Parameter
-        or type(self.k_norm.weight) is not nn.Parameter
-        or _has_hooks(self.q_norm)
-        or _has_hooks(self.k_norm)
+        or not _is_standard_rms_norm(self.q_norm)
+        or not _is_standard_rms_norm(self.k_norm)
     ):
         return UPSTREAM_ATTENTION_FORWARD(
             self,
@@ -86,8 +98,8 @@ def _attention_forward(
     k_raw = self.k_proj(hidden_states).view(hidden_shape)
     value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
 
-    query_states = qwen3_head_norm_rope(q_raw, self.q_norm.weight, cos, sin, self.q_norm.variance_epsilon)
-    key_states = qwen3_head_norm_rope(k_raw, self.k_norm.weight, cos, sin, self.k_norm.variance_epsilon)
+    query_states = qwen3_head_norm_rope(q_raw, self.q_norm.weight, cos, sin, _rms_norm_eps(self.q_norm))
+    key_states = qwen3_head_norm_rope(k_raw, self.k_norm.weight, cos, sin, _rms_norm_eps(self.k_norm))
 
     attention_interface = ALL_ATTENTION_FUNCTIONS.get_interface(
         self.config._attn_implementation, modeling_qwen3.eager_attention_forward
@@ -203,6 +215,59 @@ def adaptive_uncheckpoint_decoder(model: nn.Module, tokens: int, device: torch.d
     finally:
         for layer, flag in zip(unckpt, prev, strict=True):
             layer.gradient_checkpointing = flag
+
+
+@contextlib.contextmanager
+def scoped_packed_flash_attention(model: nn.Module, flash_impl: str):
+    """Temporarily set ``_attn_implementation = flash_impl`` for a packed varlen forward, including during
+    backward recomputation of any decoder layer that remained gradient-checkpointed."""
+    base = base_transformers_model(model)
+    cfg = getattr(base, "config", None)
+    if cfg is None:
+        yield
+        return
+    cfg_objs = [cfg]
+    text_cfg = getattr(cfg, "text_config", None)
+    if text_cfg is not None and text_cfg is not cfg:
+        cfg_objs.append(text_cfg)
+    prev_impls = [getattr(c, "_attn_implementation", None) for c in cfg_objs]
+    if all(p == flash_impl for p in prev_impls):
+        yield
+        return
+
+    def _wrap_recompute(orig_ckpt_fn):
+        def _ckpt(func, *args, **kwargs):
+            def _wrapped(*f_args, **f_kwargs):
+                saved = [getattr(c, "_attn_implementation", None) for c in cfg_objs]
+                try:
+                    for c in cfg_objs:
+                        c._attn_implementation = flash_impl
+                    return func(*f_args, **f_kwargs)
+                finally:
+                    for c, s in zip(cfg_objs, saved, strict=True):
+                        c._attn_implementation = s
+
+            return orig_ckpt_fn(_wrapped, *args, **kwargs)
+
+        return _ckpt
+
+    backbone = getattr(base, "model", None)
+    wrapped_layers: list[tuple[nn.Module, object]] = []
+    if backbone is not None and hasattr(backbone, "layers") and model.training:
+        for layer in backbone.layers:
+            if getattr(layer, "gradient_checkpointing", False) and hasattr(layer, "_gradient_checkpointing_func"):
+                orig = layer._gradient_checkpointing_func
+                wrapped_layers.append((layer, orig))
+                layer._gradient_checkpointing_func = _wrap_recompute(orig)
+    try:
+        for c in cfg_objs:
+            c._attn_implementation = flash_impl
+        yield
+    finally:
+        for layer, orig in wrapped_layers:
+            layer._gradient_checkpointing_func = orig
+        for c, prev in zip(cfg_objs, prev_impls, strict=True):
+            c._attn_implementation = prev
 
 
 def apply_qwen3_patches() -> None:

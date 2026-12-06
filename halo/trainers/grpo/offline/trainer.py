@@ -50,9 +50,19 @@ from halo.kernels.offline_grpo_logprobs import triton_selective_head_logprobs
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
-from halo.models.attention.selection import effective_attn_implementation
-from halo.models.families.qwen3 import adaptive_uncheckpoint_decoder
+from halo.models.attention.selection import (
+    _flash_build_imports,
+    declares_flash_attention,
+    effective_attn_implementation,
+    has_attention_logit_softcap,
+    has_head_dim_beyond_flash,
+    preferred_flash_impl,
+    remote_code_flash_loses_window,
+)
+from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
+from halo.models.families.qwen3 import adaptive_uncheckpoint_decoder, scoped_packed_flash_attention
 from halo.models.head_transform import IDENTITY_HEAD_TRANSFORM
+from halo.models.introspection.config_access import text_config
 from halo.models.introspection.context_window import is_bounded_length
 from halo.models.introspection.modality import config_declares_multimodality
 from halo.models.introspection.unwrapping import base_transformers_model
@@ -433,6 +443,31 @@ class OfflineGRPOTrainer(
         attention_mask = torch.cat([batch["prompt_attention_mask"], batch["completion_attention_mask"]], dim=1)
         return input_ids, attention_mask, completion_ids.size(1)
 
+    def _resolve_packed_flash_impl(self, unwrapped_model) -> str | None:
+        cfg = getattr(unwrapped_model, "config", None)
+        if cfg is None:
+            return None
+        current = effective_attn_implementation(cfg)
+        if current in ("flash_attention_2", "flash_attention_3", "flash_attention_4"):
+            return current
+        if current != "sdpa":
+            return None
+        if (
+            not torch.cuda.is_available()
+            or not declares_flash_attention(cfg)
+            or has_head_dim_beyond_flash(cfg)
+            or has_attention_logit_softcap(cfg)
+            or uses_gpt_oss_sinks(cfg)
+            or remote_code_flash_loses_window(cfg)
+            or getattr(text_config(cfg), "attention_dropout", 0.0)
+        ):
+            return None
+        preferred = preferred_flash_impl()
+        for cand in dict.fromkeys((preferred, "flash_attention_2")):
+            if cand in ("flash_attention_2", "flash_attention_3", "flash_attention_4") and _flash_build_imports(cand):
+                return cand
+        return None
+
     def _can_use_packed_triton_logps(self, unwrapped_model, input_ids: torch.Tensor) -> bool:
         if (
             not env_flag("HALO_OFFLINE_GRPO_PACKED_TRITON", True)
@@ -447,7 +482,7 @@ class OfflineGRPOTrainer(
         if p_cfg is not None and p_cfg.is_cp_mode:
             return False
         cfg = getattr(unwrapped_model, "config", None)
-        if effective_attn_implementation(cfg) not in ("flash_attention_2", "flash_attention_3", "flash_attention_4"):
+        if self._resolve_packed_flash_impl(unwrapped_model) is None:
             return False
         if config_declares_multimodality(cfg) or attention_reads_row_positions(cfg):
             return False
@@ -470,7 +505,18 @@ class OfflineGRPOTrainer(
         widths = [max(n_comp, 1) for n_comp in n_comps]
         rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped_model.config))
         total_tokens = int(rows.input_ids.shape[1])
-        with adaptive_uncheckpoint_decoder(unwrapped_model, total_tokens, input_ids.device):
+        flash_impl = self._resolve_packed_flash_impl(unwrapped_model)
+        if not getattr(self, "_logged_packed_triton_active", False):
+            self._logged_packed_triton_active = True
+            if is_global_main_process():
+                logger.info(
+                    f"OfflineGRPOTrainer: packed varlen + Triton selective head logprobs active "
+                    f"(attn={flash_impl}, packed_tokens={total_tokens} vs padded={input_ids.numel()})"
+                )
+        with (
+            adaptive_uncheckpoint_decoder(unwrapped_model, total_tokens, input_ids.device),
+            scoped_packed_flash_attention(unwrapped_model, flash_impl),
+        ):
             hidden = self._packed_hidden_state(unwrapped_model, rows)
         completion_ids = input_ids[:, -logits_to_keep:]
         targets = torch.cat([row_ids[:width] for row_ids, width in zip(completion_ids, widths, strict=True)])
