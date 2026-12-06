@@ -132,4 +132,5 @@ All verification outputs are exported publicly under `competition/prune-route-ex
 - **Math Reasoning-Budget Follow-Up (`HF Jobs Droptops/6b148a9cdccc34da94554a6b`, exit `0`, `211 s`, `nemotron_math_reasoning_budget.json`, zero weight edits):** Evaluated the exact 20 frozen math items (`MA01..MA20`) under 3 matched regimes:
   - `thinking_off_direct`: Base **19/20 (95%)** (`59.5` mean tok, `18.08 s`) vs. Hero **9/20 (45%)** (`6.2` mean tok, `0.83 s`, `p = 0.0020`) — confirms brevity shift.
   - `thinking_off_step_by_step`: Base **20/20 (100%)** (`138.7` tok, `16.20 s`) vs. Hero **20/20 (100%)** (`130.6` tok, `11.53 s`, `p = 1.0`) — **full recovery**.
-  - `thinking_on`: Base **20/20 (100%)** (`429.4` tok / `406.4` reasoning tok, `72.14 s`) vs. Hero **20/20 (100%)** (`178.3` tok / `160.0` reasoning tok, `16.02 s`, `p = 1.0`) — **full recovery in 2.4× fewer tokens and 4.5× lower latency**.
+  - `thinking_on`: Base **20/20 (100%)** (`429.4` tok / `406.4` reasoning tok, `72.14 s`) vs. Hero **20/20 (100%)** (`178.3` tok / `160.0` reasoning tok, `16.02 s`, `p = 1.0`) — **full recovery on the tested 20-item suite in 2.4× fewer tokens and 4.5× lower latency**.
+  - *Scope caveat:* This finding supports a reasoning-budget explanation on the tested 20-item mathematical diagnostic, not a universal claim of absence of catastrophic forgetting across broader benchmarks.
