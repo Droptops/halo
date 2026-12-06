@@ -29,14 +29,22 @@ def test_qwen3_rms_norm(device: torch.device) -> None:
 
     xe, we = x0.clone().requires_grad_(True), w0.clone().requires_grad_(True)
     xf, wf = x0.clone().requires_grad_(True), w0.clone().requires_grad_(True)
+    x64, w64 = x0.double().detach().requires_grad_(True), w0.double().detach().requires_grad_(True)
 
     ye = we * (xe.float() * torch.rsqrt(xe.float().pow(2).mean(-1, keepdim=True) + 1e-6)).to(xe.dtype)
     ye.backward(g0)
+    y64 = w64 * (x64 * torch.rsqrt(x64.pow(2).mean(-1, keepdim=True) + 1e-6))
+    y64.backward(g0.double())
     yf = qwen3_rms_norm(xf, wf, 1e-6)
     yf.backward(g0)
 
-    print(f"  fwd_rel={rel_l2(yf, ye):.2e} dx_rel={rel_l2(xf.grad, xe.grad):.2e} dw_rel={rel_l2(wf.grad, we.grad):.2e}")
-    assert rel_l2(yf, ye) < 1e-3 and rel_l2(xf.grad, xe.grad) < 3e-3 and rel_l2(wf.grad, we.grad) < 3e-3
+    dx_f64, dx_e64 = rel_l2(xf.grad, x64.grad), rel_l2(xe.grad, x64.grad)
+    dw_f64, dw_e64 = rel_l2(wf.grad, w64.grad), rel_l2(we.grad, w64.grad)
+    print(
+        f"  fwd_rel={rel_l2(yf, ye):.2e} dx_vs_eager={rel_l2(xf.grad, xe.grad):.2e} "
+        f"dx_f64={dx_f64:.2e} (e64={dx_e64:.2e}) dw_f64={dw_f64:.2e} (e64={dw_e64:.2e})"
+    )
+    assert rel_l2(yf, ye) < 1e-3 and dx_f64 <= dx_e64 + 1e-3 and dw_f64 <= dw_e64 + 1e-3
 
 
 def test_qwen3_head_norm_rope(device: torch.device) -> None:
