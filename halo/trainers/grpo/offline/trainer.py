@@ -44,17 +44,27 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import env_flag
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
+from halo.kernels.offline_grpo_logprobs import triton_selective_head_logprobs
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.selection import effective_attn_implementation
+from halo.models.families.qwen3 import adaptive_uncheckpoint_decoder
+from halo.models.head_transform import IDENTITY_HEAD_TRANSFORM
 from halo.models.introspection.context_window import is_bounded_length
+from halo.models.introspection.modality import config_declares_multimodality
+from halo.models.introspection.unwrapping import base_transformers_model
+from halo.models.moe.family_specs import attention_reads_row_positions
+from halo.models.segment_markers import segment_markers_for
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
-from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin
+from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin, _completion_window
+from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
     LOSS_TYPES,
@@ -423,7 +433,65 @@ class OfflineGRPOTrainer(
         attention_mask = torch.cat([batch["prompt_attention_mask"], batch["completion_attention_mask"]], dim=1)
         return input_ids, attention_mask, completion_ids.size(1)
 
+    def _can_use_packed_triton_logps(self, unwrapped_model, input_ids: torch.Tensor) -> bool:
+        if (
+            not env_flag("HALO_OFFLINE_GRPO_PACKED_TRITON", True)
+            or not input_ids.is_cuda
+            or input_ids.device.type != "cuda"
+            or getattr(self, "_pp_runner", None) is not None
+            or getattr(self, "_armed_completion_term", None) is not None
+            or getattr(self, "_armed_candidate_ids", None) is not None
+        ):
+            return False
+        p_cfg = getattr(self, "parallelism_config", None)
+        if p_cfg is not None and p_cfg.is_cp_mode:
+            return False
+        cfg = getattr(unwrapped_model, "config", None)
+        if effective_attn_implementation(cfg) not in ("flash_attention_2", "flash_attention_3", "flash_attention_4"):
+            return False
+        if config_declares_multimodality(cfg) or attention_reads_row_positions(cfg):
+            return False
+        base = base_transformers_model(unwrapped_model)
+        if self._head_transform(base) != IDENTITY_HEAD_TRANSFORM:
+            return False
+        head = unwrapped_model.get_output_embeddings()
+        if (
+            head is None
+            or type(head) is not nn.Linear
+            or type(head.weight) is not nn.Parameter
+            or (head.bias is not None and type(head.bias) is not nn.Parameter)
+            or bool(head._forward_hooks or head._forward_pre_hooks or head._backward_hooks or head._backward_pre_hooks)
+        ):
+            return False
+        return True
+
+    def _packed_triton_logps_impl(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
+        spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
+        widths = [max(n_comp, 1) for n_comp in n_comps]
+        rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped_model.config))
+        total_tokens = int(rows.input_ids.shape[1])
+        with adaptive_uncheckpoint_decoder(unwrapped_model, total_tokens, input_ids.device):
+            hidden = self._packed_hidden_state(unwrapped_model, rows)
+        completion_ids = input_ids[:, -logits_to_keep:]
+        targets = torch.cat([row_ids[:width] for row_ids, width in zip(completion_ids, widths, strict=True)])
+        head = unwrapped_model.get_output_embeddings()
+        flat_logps = triton_selective_head_logprobs(
+            hidden, head.weight, head.bias, targets, temperature=self.temperature
+        )
+        return _completion_window(flat_logps.split(widths), logits_to_keep)
+
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
+        unwrapped = self.accelerator.unwrap_model(model)
+        if self._can_use_packed_triton_logps(unwrapped, input_ids):
+            return self._chunked_forward_redirection(
+                model,
+                unwrapped,
+                self._packed_triton_logps_impl,
+                unwrapped,
+                input_ids,
+                attention_mask,
+                logits_to_keep,
+            )
         if self._scores_full_logits:
             # +1 because the last logit (next-token pred) is excluded below.
             logits = model(
