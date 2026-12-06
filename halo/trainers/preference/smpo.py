@@ -139,7 +139,7 @@ def _maybe_enable_nemotron_smpo_fa3(
         not env_flag("HALO_NEMOTRON_SMPO_AUTOPACK", True)
         or args.padding_free
         or is_vlm
-        or (parallelism_config is not None and parallelism_config.context_parallel_size > 1)
+        or (parallelism_config is not None and parallelism_config.is_cp_mode)
         or not _has_hopper_fa3_for_smpo()
     ):
         return
