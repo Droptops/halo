@@ -1,11 +1,9 @@
-"""CPU unit tests for Muse Glimmer exact-forward fast-path guards, fallbacks, and adaptive checkpointing."""
+"""CPU unit tests for Muse Glimmer exact-forward fast-path guards and fallbacks."""
 
 from __future__ import annotations
 
 import inspect
-import os
 import re
-from unittest.mock import patch
 
 import torch
 import torch.nn as nn
@@ -87,35 +85,30 @@ def test_patches_are_idempotent_and_preserve_direct_logits_on_cpu():
     assert out2.logits is not None and torch.allclose(out.loss, out2.loss, atol=1e-6)
 
 
-def test_adaptive_checkpointing_guards_cpu_dropout_and_env_toggle():
+def test_text_model_forward_untouched_and_zero_dropout_guard():
     mg_fam.apply_muse_glimmer_patches()
     # Pipeline-parallel source-inspection guard requires MuseGlimmerTextModel.forward to remain untouched.
     reads = set(re.findall(r"config\.(\w+)\[", inspect.getsource(MuseGlimmerTextModel.forward)))
     assert reads == {"layer_types", "layer_rope_theta"}
 
+    assert mg_fam._is_zero_dropout(nn.Identity()) is True
+    assert mg_fam._is_zero_dropout(nn.Dropout(p=0.0)) is True
+    assert mg_fam._is_zero_dropout(nn.Dropout(p=0.05)) is False
+    assert mg_fam._is_zero_dropout(None) is False
+
     model = MuseGlimmerForConditionalGeneration(_tiny_config())
-    text_model = model.model.language_model
-    text_model.gradient_checkpointing = True
-    text_model.train()
-    assert mg_fam._compute_uncheckpointed_layer_count(text_model, 16, torch.device("cpu"), 2) == 0
-
-    with patch.dict(os.environ, {"HALO_MUSE_GLIMMER_ADAPTIVE_CKPT": "0"}):
-        assert mg_fam._compute_uncheckpointed_layer_count(text_model, 16, torch.device("cpu"), 2) == 0
-
-    # Non-zero LoRA dropout disables adaptive checkpoint skipping.
     lora = get_peft_model(
         model,
         LoraConfig(
             r=4,
             lora_alpha=8,
-            lora_dropout=0.1,
+            lora_dropout=0.0,
             target_modules=r".*language_model\.layers\.\d+\.self_attn\.q_proj",
         ),
     )
-    lm = lora.base_model.model.model.language_model
-    if hasattr(lm, "_halo_muse_dropout_free"):
-        delattr(lm, "_halo_muse_dropout_free")
-    assert mg_fam._all_layers_dropout_free(lm) is False
+    q_proj = lora.base_model.model.model.language_model.layers[0].self_attn.q_proj
+    x = torch.randn(2, 4, 64)
+    assert torch.allclose(mg_fam._fast_linear(q_proj, x), q_proj(x), atol=1e-6)
 
 
 def test_fast_linear_falls_back_on_cpu_and_hooks():
