@@ -9,10 +9,7 @@ recalibration on the fresh 20-puzzle live DiffusionGemma search (G_fresh vs H_fr
 
 from __future__ import annotations
 
-import gzip
-import hashlib
 import json
-import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -30,7 +27,6 @@ if str(SCRIPTS_DIR) not in sys.path:
 from audit_remediation import clopper_pearson_zero_upper, exact_mcnemar_two_sided, load_gz_ledger  # noqa: E402
 from build_fresh_preregistered_eval import build_fresh_tier2c_scenarios  # noqa: E402
 from prune_route_explore.calibration import (  # noqa: E402
-    compute_calibration_report,
     evaluate_live_prior_shift_recalibration,
 )
 from prune_route_explore.contracts import OracleVerdict, Posture, PruneDecision, RiskLevel, route_branch  # noqa: E402
@@ -317,7 +313,7 @@ def _analyze_fresh_live(live_json: dict[str, Any], g_recs: list[LedgerRecord], h
     ph_ms = np.asarray([float(r["pruner_latency_ms"]) for r in h_puz])
 
     w = int(np.sum((sg == 0) & (sh == 1)))
-    l = int(np.sum((sg == 1) & (sh == 0)))
+    lost = int(np.sum((sg == 1) & (sh == 0)))
     both = int(np.sum((sg == 1) & (sh == 1)))
     neither = int(np.sum((sg == 0) & (sh == 0)))
 
@@ -354,8 +350,8 @@ def _analyze_fresh_live(live_json: dict[str, Any], g_recs: list[LedgerRecord], h
 
     return {
         "n_puzzles": n,
-        "contingency": {"new_solves": w, "lost_solves": l, "both_solve": both, "neither_solve": neither},
-        "mcnemar_exact_two_sided_p": exact_mcnemar_two_sided(w, l),
+        "contingency": {"new_solves": w, "lost_solves": lost, "both_solve": both, "neither_solve": neither},
+        "mcnemar_exact_two_sided_p": exact_mcnemar_two_sided(w, lost),
         "solve_rate_G": float(np.mean(sg)),
         "solve_rate_H": float(np.mean(sh)),
         "solve_rate_delta": {

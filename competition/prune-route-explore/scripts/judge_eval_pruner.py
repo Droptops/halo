@@ -14,8 +14,8 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
@@ -54,9 +54,7 @@ def is_local_checkpoint(model: str) -> bool:
         return True
     if "\\" in model:
         return True
-    if len(model) >= 2 and model[1] == ":":
-        return True
-    return False
+    return len(model) >= 2 and model[1] == ":"
 
 
 def resolve_model_revision(model: str, explicit_revision: str | None = None) -> str | None:

@@ -16,6 +16,7 @@ from prune_route_explore.crosswords import (  # noqa: E402
     load_crossword_puzzles,
 )
 from prune_route_explore.ledger import AppendOnlyLedger, require_valid_ledger  # noqa: E402
+
 from scripts.run_crosswords_search import (  # noqa: E402
     parse_crossword_actions,
     run_crosswords_dfs_condition,

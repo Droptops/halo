@@ -10,7 +10,8 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from datetime import datetime, timezone
+import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -165,7 +166,7 @@ def main() -> None:
 
     manifest = {
         "schema_version": 2,
-        "generated_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_utc": datetime.now(UTC).isoformat(),
         "track": "ft-nemotron",
         "base_halo_commit": BASE_HALO_COMMIT,
         "audit_pin_commit": AUDIT_PIN_COMMIT,
@@ -200,11 +201,11 @@ def main() -> None:
     }
 
     OUT_PATH.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    print(f"Wrote {OUT_PATH}")
-    print(
+    sys.stdout.write(f"Wrote {OUT_PATH}\n")
+    sys.stdout.write(
         f"Historical untouched: {all_hist_untouched} "
         f"({len(hist_ledger_entries)} ledgers, {len(hist_json_entries)} JSONs); "
-        f"v2 GPU ledgers: {len(v2_ledger_entries)}"
+        f"v2 GPU ledgers: {len(v2_ledger_entries)}\n"
     )
     if not all_hist_untouched:
         raise SystemExit("ERROR: Historical ledger or result JSON was modified!")

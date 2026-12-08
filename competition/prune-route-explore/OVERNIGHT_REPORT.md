@@ -1,7 +1,7 @@
 # Overnight Goal Report — Entry #2 (`ft-nemotron`: Prune, Route, Explore)
 
 **Generated:** 2026-12-03  
-**Workspace / Branch:** `C:\Users\m4vil\.gemini\antigravity\scratch\halo-nemotron` (`ft-nemotron`, private `origin/ft-nemotron` only — `public` untouched, `halo-private` / `work` untouched, `final_review: false`)  
+**Workspace / Branch:** `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-nemotron` (`ft-nemotron`, private `origin/ft-nemotron` only — `public` untouched, `halo-private` / `work` untouched, `final_review: false`)  
 **Coding Agent:** `Antigravity / Gemini 4 Neon`  
 **Pre-Registration Lock (`preregistration.sha256`):** `7ec823c1e3ed518773c82706202b6461b1e94643c1ce90333f554d81207adf4e`  
 **Audited Evidence:** [RESULTS.md](RESULTS.md) | [final_audited_report.json](results/final_audited_report.json) | 12 gzipped DICE ledgers under [results/ledgers/](results/ledgers/) (**29,659 verified records, `all_ok: true`, 0 integrity errors**).
@@ -14,7 +14,7 @@
 | --- | --- | :---: | --- |
 | **Milestone 1** (`$0`, Local) | Exact-oracle Game of 24 + 5×5 Mini Crosswords loaders, DICE append-only JSONL ledger, Tier-2 side-effect + `Route` posture engine, calibration & cost-model library, SHA-256 pre-registration lock, unit test suite | **DONE** | Committed (`d1b87612`, `eceb8034`). **41 / 41 `pytest` passed** locally (6.84 s) and inside `halo:hopper` (8.46 s); `ruff check` passed with 0 errors. Strict `h1`-family deduplication excluded 72 near-duplicate crossword grids (0% train/cal/test leakage). |
 | **Milestone 2** (`$0`, Local) | `Nemotron-3.5-Lightning` tokenizer template + `<think>` suppression + single-token logit check (`A=1065`, `B=1066`, `C=1067`), zero-leakage train/cal/test dataset build, Halo 1.3.0 Stage-1 SFT & Stage-2 Offline GRPO configs | **DONE** | Caught that `KEEP`/`KILL`/`UNSURE` are multi-token in Nemotron's vocab; locked single-token `A`/`B`/`C` immediately after `<|im_start|>assistant\n<think></think>` (`enable_thinking=False`). Built `sft_train.jsonl` (11,716), `offline_grpo_train.jsonl` (5,000 3-action groups), `eval_branches_cal.jsonl` (2,274), `eval_branches_test.jsonl` (2,378). Validated Attention (`q/k/v/o_proj`) + Mamba-2 (`in_proj/out_proj`) Halo configs (`ep=1`, `use_grouped_gemm=true`, no `conv1d`). |
-| **Milestone 3** (Brev `1× H200`) | Official bf16 Base `C0` eval, Stage-1 Halo SFT (`180` steps, `815.2 s`, `eval_loss 0.8384 -> 0.6954`) + streaming bf16 merge (`36 s`), Stage-2 Calibration-Rewarded Offline GRPO (`297` steps, `6,049 s`, final `eval_loss -0.05743`) + streaming bf16 merge (`36.5 s`), held-out `cal` temperature + `tau_kill` freeze, 3-seed Base vs. Hero eval (`seeds 42, 43, 44`), full backup to `gx10-codex`, `brev stop` | **DONE*** | Completed Milestones 1–3 GPU work in **~2.2 hrs** (`06:15 -> 08:25 UTC`, well under the 4.0-hr cap). *Note:* Both merges succeeded cleanly via Halo's `merge_peft_adapters.py --streaming` (70 tensors folded) and loaded in stock `transformers` for all scored runs; an explicit numeric adapter-vs-merged logit-delta micro-check was not separately logged and is scheduled into the 5-minute morning HF merge/upload pass. |
+| **Milestone 3** (Brev `1× H200`) | Official bf16 Base `C0` eval, Stage-1 Halo SFT (`180` steps, `815.2 s`, `eval_loss 0.8384 -> 0.6954`) + streaming bf16 merge (`36 s`), Stage-2 Calibration-Rewarded Offline GRPO (`297` steps, `6,049 s`, final `eval_loss -0.05743`) + streaming bf16 merge (`36.5 s`), held-out `cal` temperature + `tau_kill` freeze, 3-seed Base vs. Hero eval (`seeds 42, 43, 44`), full backup to `[REDACTED_HOST]`, `brev stop` | **DONE*** | Completed Milestones 1–3 GPU work in **~2.2 hrs** (`06:15 -> 08:25 UTC`, well under the 4.0-hr cap). *Note:* Both merges succeeded cleanly via Halo's `merge_peft_adapters.py --streaming` (70 tensors folded) and loaded in stock `transformers` for all scored runs; an explicit numeric adapter-vs-merged logit-delta micro-check was not separately logged and is scheduled into the 5-minute morning HF merge/upload pass. |
 | **Bonus: Phase 4** (Brev `1× H200`) | Live 50-puzzle same-weights `google/diffusiongemma-26B-A4B-it` AR vs. Diffusion 2×2 (`A, E, F, G, H` + partial `B` self-judge) + Tier-2 `H5` authority-routing evaluation + full DICE audit & `submission.yaml` / `SUBMISSION.md` / `RESULTS.md` sync | **DONE** | Ran `DiffusionGemma-26B` (`~52 GB`) and merged Hero `C1-GRPO` (`~59 GB`) co-resident in `112.8 / 143.8 GiB` VRAM across ToT Game of 24 `ranks 901–950` (`n = 50`). All 12 ledgers verified (`29,659` records) and committed (`09b3163c`). |
 
 ### Unit Test Summary (`pytest -v competition/prune-route-explore/tests`)
@@ -69,10 +69,10 @@ Per-domain highlights (`C1-GRPO` vs. `C1-SFT` vs. `Base C0`):
 
 ## 3. Exact Brev Instance State, Spend & Persistent Backups
 
-Verified live via `ssh gx10-codex '~/.local/bin/brev ls'`:
+Verified live via `ssh [REDACTED_HOST] '~/.local/bin/brev ls'`:
 
 ```text
-Org m4villegas-0b851f-ctvy has 1 instances
+Org [REDACTED_BREV_ORG] has 1 instances
  NAME                STATUS   BUILD      SHELL      ID         MACHINE                         GPU
  halo-nemotron-h200  STOPPED  COMPLETED  NOT READY  461mtngf0  gpu-h200-sxm.1gpu-16vcpu-200gb  H200
 ```
@@ -82,12 +82,12 @@ Org m4villegas-0b851f-ctvy has 1 instances
   - Milestones 1–3 (`Base C0 s42` + `Stage-1 SFT` + merge + `C1-SFT` + `Stage-2 Offline GRPO` + merge + `C1-GRPO s42`): `~06:15 -> 08:25 UTC` (**~2.2 hrs**, `~$14.50`).
   - Bonus Phase 4 (`H4` 50-puzzle `A/E/F/G/H` + 10-puzzle `B` + Base/Hero seeds `43, 44` + backup sync): `~08:25 -> 11:40 UTC` (**~3.3–3.8 hrs**, `~$24.50`).
   - **Total estimated Brev spend:** **~$39 of $100** (**~$61 credit remaining**).
-- **Persistent Backups on `gx10-codex:~/halo-nemotron-backup/`:**
+- **Persistent Backups on `[REDACTED_HOST]:~/halo-nemotron-backup/`:**
   - `sft-lora-ckpt180/` (`52 MB`) — Stage-1 SFT Attention + Mamba-2 LoRA adapter
   - `grpo-lora-ckpt297/` (`34 MB`) — Stage-2 Offline GRPO Attention + Mamba-2 LoRA adapter
   - `eval_out/` (`45 MB`) — raw uncompressed JSONL ledgers and JSON reports
   - `logs/` (`1.1 MB`) — complete Halo training, merge, eval, and H4 logs
-- **Note on Standalone Merged Weights:** `/ramscratch/grpo-merged` (`59 GB`) lived in `tmpfs` (to work around the VM's 120 GB root disk) and does not persist across VM stop; both LoRA adapters persist both on `halo-nemotron-h200:/scratch/checkpoints/` and on `gx10-codex:~/halo-nemotron-backup/`, and re-merge cleanly into standalone bf16 in **~73 seconds total** (`36 s` SFT merge + `36.5 s` GRPO merge).
+- **Note on Standalone Merged Weights:** `/ramscratch/grpo-merged` (`59 GB`) lived in `tmpfs` (to work around the VM's 120 GB root disk) and does not persist across VM stop; both LoRA adapters persist both on `halo-nemotron-h200:/scratch/checkpoints/` and on `[REDACTED_HOST]:~/halo-nemotron-backup/`, and re-merge cleanly into standalone bf16 in **~73 seconds total** (`36 s` SFT merge + `36.5 s` GRPO merge).
 
 ---
 

@@ -123,15 +123,15 @@ Key verified facts:
 ## 6. Compute & Infrastructure Ready to Go
 
 ### Local (`$0` Cost — Use First!)
-- **Workspace:** `C:\Users\m4vil\.gemini\antigravity\scratch\halo-nemotron` (branch `ft-nemotron`)
+- **Workspace:** `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-nemotron` (branch `ft-nemotron`)
 - **Local Sparks (both online, 122 GiB unified RAM each, CX-7 RDMA):**
-  - `gx10-codex` (`192.168.0.173`, user `droptops`, `gx10-7e89`, `aarch64`): has `brev-cli v0.6.337` installed & authenticated at `~/.local/bin/brev`!
-  - `spark-5bea` (`192.168.0.213` / `192.168.0.16`, 122 GiB): already has `Nemotron 3.5 Lightning 30B-A3B NVFP4` cached in `/srv/models`!
+  - `[REDACTED_HOST]` (`[REDACTED_IP]`, user `droptops`, `[REDACTED_HOST]`, `aarch64`): has `brev-cli v0.6.337` installed & authenticated at `~/.local/bin/brev`!
+  - `[REDACTED_HOST]` (`[REDACTED_IP]` / `[REDACTED_IP]`, 122 GiB): already has `Nemotron 3.5 Lightning 30B-A3B NVFP4` cached in `/srv/models`!
   - Spark Dashboard running locally at `http://127.0.0.1:4096/dashboard/#models`.
 
 ### NVIDIA Brev Cloud (`$100` Credits Intact — Use for Halo Training + Official bf16 H200 Evals)
-- **Org:** `m4villegas-0b851f-ctvy` (`0` active instances right now, full `$100` balance untouched).
-- **Control command:** `ssh gx10-codex '~/.local/bin/brev ls'` (also `BREV_API_KEY` is saved in Windows User env vars; **never print raw keys**).
+- **Org:** `[REDACTED_BREV_ORG]` (`0` active instances right now, full `$100` balance untouched).
+- **Control command:** `ssh [REDACTED_HOST] '~/.local/bin/brev ls'` (also `BREV_API_KEY` is saved in Windows User env vars; **never print raw keys**).
 - **Recommended GPU instance:** `gpu-h200-sxm.1gpu-16vcpu-200gb` (`nebius`, **1x H200 SXM 141 GB VRAM**, 200 GB RAM, x86_64, Stop/Start `S`, **`$6.48/hr`** $\rightarrow$ ~15.4 hours total budget!).
 - **DO NOT rent `dmz.gh200x1`** (Grace ARM64 is unsupported by Halo's x86_64 container).
 - **Cost discipline:** Stop/delete Brev instances immediately between phases; keep total Brev spend around `$45–$65` so there is generous headroom for verification reruns.
@@ -167,7 +167,7 @@ Key verified facts:
 ---
 
 ## 8. Hard Guardrails (Never Violate)
-1. **NEVER** modify `C:\Users\m4vil\.gemini\antigravity\scratch\halo-private` or branch `work` (`ft-inkling` is submitted and locked).
+1. **NEVER** modify `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-private` or branch `work` (`ft-inkling` is submitted and locked).
 2. **NEVER** push `ft-nemotron` to `public`, make HF repos public, publish a writeup, post on X, or set `final_review: true` without Manny's explicit instruction.
 3. **NEVER** fabricate, interpolate, or favorably round metrics — every number in `submission.yaml`, `SUBMISSION.md`, and the writeup must come directly from a committed JSONL ledger.
 4. **NEVER** print or commit raw API keys (`BREV_API_KEY`, `HF_TOKEN`, etc.).

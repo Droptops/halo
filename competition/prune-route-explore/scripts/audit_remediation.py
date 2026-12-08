@@ -45,7 +45,11 @@ from prune_route_explore.calibration import (  # noqa: E402
     summarize_shadow_ledger,
 )
 from prune_route_explore.contracts import OracleVerdict, Posture, PruneDecision, RiskLevel, route_branch  # noqa: E402
-from prune_route_explore.crosswords import build_crossword_splits, load_crossword_puzzles, measure_puzzle_overlap  # noqa: E402
+from prune_route_explore.crosswords import (  # noqa: E402
+    build_crossword_splits,
+    load_crossword_puzzles,
+    measure_puzzle_overlap,
+)
 from prune_route_explore.dataset_builder import build_all_datasets  # noqa: E402
 from prune_route_explore.game24 import build_game24_splits, load_game24_puzzles  # noqa: E402
 from prune_route_explore.ledger import LedgerRecord, require_valid_ledger  # noqa: E402
@@ -501,10 +505,10 @@ def audit_n3_paired_live_search(results_dir: Path) -> dict[str, Any]:
         prun_calls_y = np.asarray([float(y[p].get("pruner_calls", 0.0)) for p in pids], dtype=np.float64)
 
         w = int(np.sum((s_x == 0) & (s_y == 1)))
-        l = int(np.sum((s_x == 1) & (s_y == 0)))
+        lost = int(np.sum((s_x == 1) & (s_y == 0)))
         both = int(np.sum((s_x == 1) & (s_y == 1)))
         neither = int(np.sum((s_x == 0) & (s_y == 0)))
-        pval = exact_mcnemar_two_sided(w, l)
+        pval = exact_mcnemar_two_sided(w, lost)
 
         # Solve-rate delta bootstrap
         sr_diff_boot = np.mean(s_y[boot_idx], axis=1) - np.mean(s_x[boot_idx], axis=1)
@@ -556,7 +560,7 @@ def audit_n3_paired_live_search(results_dir: Path) -> dict[str, Any]:
             "base": base_name,
             "treat": treat_name,
             "n_matched": len(pids),
-            "contingency": {"new_solves": w, "lost_solves": l, "both_solve": both, "neither_solve": neither},
+            "contingency": {"new_solves": w, "lost_solves": lost, "both_solve": both, "neither_solve": neither},
             "mcnemar_exact_two_sided_p": pval,
             "solve_rate_base": float(np.mean(s_x)),
             "solve_rate_treat": float(np.mean(s_y)),
@@ -984,14 +988,12 @@ def audit_n4_deep_leakage(loaded: dict[str, list[LedgerRecord]]) -> dict[str, An
     # 2. Mini Crosswords deep leakage: clue overlap, answer word overlap, max pairwise puzzle overlap.
     cw_splits = build_crossword_splits(load_crossword_puzzles())
     cw_words_tr = {w for p in cw_splits.train for w in p.words_gt}
-    cw_words_ca = {w for p in cw_splits.cal for w in p.words_gt}
     cw_words_te = {w for p in cw_splits.test for w in p.words_gt}
 
     def _norm_clue(c: str) -> str:
         return re.sub(r"[^a-z0-9]+", " ", c.lower()).strip()
 
     cw_clues_tr = {_norm_clue(c) for p in cw_splits.train for c in p.clues}
-    cw_clues_ca = {_norm_clue(c) for p in cw_splits.cal for c in p.clues}
     cw_clues_te = {_norm_clue(c) for p in cw_splits.test for c in p.clues}
 
     max_tr_te = {"shared_words": 0, "shared_clues": 0, "matching_cells": 0, "same_h1": False}

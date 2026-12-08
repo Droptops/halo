@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_utc": "2026-12-06T03:29:32.457342+00:00",
+  "generated_utc": "2026-12-08T04:57:58.569878+00:00",
   "track": "ft-nemotron",
   "base_halo_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
   "audit_pin_commit": "c176b841c0b060b55652d11682eb8c3c6a59a2b3",
@@ -300,20 +300,20 @@
   },
   "code_and_docs": {
     "competition/submission.yaml": {
-      "sha256_lf": "a6f394ef5fd06341419c0f2acc9e119a47ef3600d53c98572499f3e478528259",
-      "bytes": 32335
+      "sha256_lf": "fce8d44fe17a1a93804ccee2674934b4499df24052d08a567c0f565efd20c666",
+      "bytes": 33163
     },
     "competition/SUBMISSION.md": {
-      "sha256_lf": "9eef4a37948836199d9b0c93c4c95137bd2ab903317806f4fd52235387d5aafc",
-      "bytes": 21899
+      "sha256_lf": "fa5d73d4e782ef35c5dff3ba766a4bdd0062f6f4d5e01a562462057e6f95980e",
+      "bytes": 24888
     },
     "competition/prune-route-explore/RESULTS.md": {
       "sha256_lf": "a29558a8419584d511be52de265df8f5d5d356acf6cf433c76acd51376669a6b",
       "bytes": 40614
     },
     "competition/prune-route-explore/writeup/index.html": {
-      "sha256_lf": "455ad9fda2e8ea43ccb91068f3830e1cd82045fb6f907a6653e22ae674f4394c",
-      "bytes": 74905
+      "sha256_lf": "c09f7cf28fd320ebd924e970e69b287be02177d47e7c6d70a6125e89fc5dedf2",
+      "bytes": 90178
     },
     "competition/prune-route-explore/writeup/X_POST_DRAFT.md": {
       "sha256_lf": "a5df481b7db77c7e5da180b595530cb7e736fae4915b85cf9317fadbae71c03f",
@@ -340,8 +340,8 @@
       "bytes": 34664
     },
     "competition/prune-route-explore/scripts/judge_eval_pruner.py": {
-      "sha256_lf": "1f676e6fd89f07b19daa6afe57db65f85cae2a240df18f537155d5a334e9f650",
-      "bytes": 9740
+      "sha256_lf": "0970b613491cb2dd88b4a3fa8c8bd8c63199791c9a5749357720841b0d96d1c0",
+      "bytes": 9715
     },
     "competition/prune-route-explore/scripts/retrain_nemotron.sh": {
       "sha256_lf": "e09392a500d4cfd0737823f6de22ec4d9e669f0da8956db53370b4193533eeed",
@@ -356,20 +356,20 @@
       "bytes": 29166
     },
     "competition/prune-route-explore/scripts/audit_remediation.py": {
-      "sha256_lf": "8cb6fa47d40a806012a7b179a6f6964937dcd8b43f60e1c1aad2902972549cce",
-      "bytes": 58818
+      "sha256_lf": "ca58b0f723ad93e735a52525b4cb68cc3deb047ca46795966cdae146aa3b20b7",
+      "bytes": 58705
     },
     "competition/prune-route-explore/scripts/build_fresh_preregistered_eval.py": {
       "sha256_lf": "4069333422b6d1dbafd744740a4616786a07ac2ad63ceaac6cfc090712aab20d",
       "bytes": 23399
     },
     "competition/prune-route-explore/scripts/analyze_gpu_remediation.py": {
-      "sha256_lf": "de880a75176031a96ff8eb341145b439cf8058c6d872d48b6f369c53b0613285",
-      "bytes": 23533
+      "sha256_lf": "98537b5f90cdd4c843b33539a11df7cf2e5246c750fea23a64662bc730debcf8",
+      "bytes": 23471
     },
     "competition/prune-route-explore/scripts/build_provenance_manifest.py": {
-      "sha256_lf": "d2b080eb13b7f03b66f1aedb52015124463cae1f326860d5ac13ead4f213a20f",
-      "bytes": 9645
+      "sha256_lf": "91acb3410bea8fcb9cb2f27c1511cedc88616c5065115c6d5c84a5e57d7855c2",
+      "bytes": 9668
     },
     "competition/prune-route-explore/tests/test_remediation.py": {
       "sha256_lf": "e63de2335f896788316937741eda15bd891c075f49be80f1fdce283dff8410aa",
@@ -400,8 +400,8 @@
       "bytes": 64657
     },
     "trajectories.tar.gz": {
-      "sha256": "f550860df1563b250098384ae7ae4d0b5299a2f877b505e63f5b5bb7c5522176",
-      "bytes": 1349799
+      "sha256": "6ae163d75d87165f3fb56fa83a12a1e9ca4641daa583a3545cf9972df9ab3eaf",
+      "bytes": 1349914
     }
   }
 }
