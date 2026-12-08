@@ -99,12 +99,14 @@ def verify_measure_parity(head_result: Mapping[str, Any], base_result: Mapping[s
     base_bd = base_result.get("batch_digests_sha256")
     if not head_bd or head_bd != base_bd:
         raise ValueError(f"batch_digests_sha256 mismatch: head={head_bd!r} vs base={base_bd!r}")
-    if "content_sha256" in head_result or "content_sha256" in base_result:
-        if head_result.get("content_sha256") != base_result.get("content_sha256"):
-            raise ValueError(
-                f"content_sha256 mismatch: head={head_result.get('content_sha256')!r} "
-                f"vs base={base_result.get('content_sha256')!r}"
-            )
+    if (
+        ("content_sha256" in head_result or "content_sha256" in base_result)
+        and head_result.get("content_sha256") != base_result.get("content_sha256")
+    ):
+        raise ValueError(
+            f"content_sha256 mismatch: head={head_result.get('content_sha256')!r} "
+            f"vs base={base_result.get('content_sha256')!r}"
+        )
 
 
 def _main(argv: Sequence[str] | None = None) -> int:
@@ -138,21 +140,21 @@ def _main(argv: Sequence[str] | None = None) -> int:
                 cmd, cwd=args.cwd, stdout_path=args.stdout, stderr_path=args.stderr, env=os.environ
             )
         except MeasureInvocationError as exc:
-            print(str(exc), file=sys.stderr)
+            sys.stderr.write(f"{exc}\n")
             return exc.returncode if exc.returncode != 0 else 1
         except MeasureParseError as exc:
-            print(str(exc), file=sys.stderr)
+            sys.stderr.write(f"{exc}\n")
             return 2
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(parsed, indent=2) + "\n", encoding="utf-8")
-        print(f"MEASURE_EXIT={rc} WALL_S={wall_s:.3f} JSON={args.json_out}")
+        sys.stdout.write(f"MEASURE_EXIT={rc} WALL_S={wall_s:.3f} JSON={args.json_out}\n")
         return 0
 
     if args.subcmd == "parse":
         try:
             parsed = parse_reference_result_stdout(args.stdout.read_bytes().decode("utf-8"))
         except MeasureParseError as exc:
-            print(str(exc), file=sys.stderr)
+            sys.stderr.write(f"{exc}\n")
             return 2
         payload = json.dumps(parsed, indent=2) + "\n"
         if args.json_out is not None:
@@ -165,7 +167,7 @@ def _main(argv: Sequence[str] | None = None) -> int:
     head_data = json.loads(args.head_json.read_text(encoding="utf-8"))
     base_data = json.loads(args.base_json.read_text(encoding="utf-8"))
     verify_measure_parity(head_data, base_data)
-    print(f"PARITY_PASS batch_digests_sha256={head_data['batch_digests_sha256']}")
+    sys.stdout.write(f"PARITY_PASS batch_digests_sha256={head_data['batch_digests_sha256']}\n")
     return 0
 
 

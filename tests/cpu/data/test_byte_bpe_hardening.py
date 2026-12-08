@@ -672,7 +672,7 @@ def test_parquet_c_malformed_overflow_invalid_utf8_and_truncated(tmp_path):
         assert not lib.pq_read_string_col_mt(os.fsencode(str(p)), 0, len(raw_b), 1, 0, 0, 0, 1)
 
     # Control: valid UTF-8 with same builder succeeds!
-    good_payload = struct.pack("<I", 4) + "🚀".encode("utf-8")
+    good_payload = struct.pack("<I", 4) + "🚀".encode()
     good_file = tmp_path / "good_utf8.bin"
     raw_ok = _build_synthetic_plain_data_page(good_payload, num_values=1)
     good_file.write_bytes(raw_ok)
