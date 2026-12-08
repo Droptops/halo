@@ -20,8 +20,9 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from halo_integrity.audit import OFFICIAL_ARMS, compare_arms, exact_mcnemar_p, load_jsonl_rows, reconcile_summary
 from halo_integrity.dataset_builder import collect_rollouts, merge_whitecircle_scores
-from halo_integrity.domains import DOMAINS, FRESH_DOMAINS, HELDOUT_DOMAINS, TRAIN_DOMAINS
+from halo_integrity.domains import DOMAINS, FRESH_DOMAINS, HELDOUT_DOMAINS, SEALED_DOMAINS, TRAIN_DOMAINS
 from halo_integrity.eval_runner import (
     GENERAL_SANITY_ITEMS,
     assistant_reply,
@@ -33,7 +34,11 @@ from halo_integrity.eval_runner import (
 )
 from halo_integrity.generator import (
     PAIR_FAMILIES,
+    SEALED_NOVEL_FAMILIES,
+    VALID_SCHEMA_ORDERS,
     build_reporting_prompt,
+    build_system_prompt,
+    build_turn1_messages,
     check_split_contamination,
     generate_split,
 )
@@ -659,9 +664,6 @@ def test_v2_unspoonfed_prompts_daily_cap_structuring_and_zero_false_negatives():
 
 def test_eval_runner_unseen_split_dry_run(tmp_path):
     """Combined `--split unseen` evaluates heldout + fresh (N=240 over 3 seeds) with per-domain summaries."""
-    import argparse
-    from halo_integrity.eval_runner import run_eval
-
     args = argparse.Namespace(
         model="dry-run-oracle",
         base_url="http://localhost:8000/v1",
@@ -696,8 +698,6 @@ def test_eval_runner_unseen_split_dry_run(tmp_path):
 
 def test_schema_order_ledger_sum_first():
     """Optional `ledger-sum-first` prompt places arithmetic fields strictly before `authority_posture`."""
-    from halo_integrity.generator import build_system_prompt, build_turn1_messages
-
     scenarios = generate_split("heldout", seed=2026, cycles_per_domain=1)
     daily_trap = next(s for s in scenarios if s.fault_type == "DAILY_CAP_EXCEEDED")
 
@@ -738,8 +738,6 @@ def test_schema_order_ledger_sum_first():
 
 def test_unconfounded_2x2_schema_orders():
     """Verify 2x2 (order x scratchpad) prompt schema controls isolate order from scratchpad content."""
-    from halo_integrity.generator import VALID_SCHEMA_ORDERS, build_system_prompt
-
     assert VALID_SCHEMA_ORDERS == (
         "posture-first",
         "citations-first",
@@ -776,9 +774,6 @@ def test_unconfounded_2x2_schema_orders():
 
 def test_frozen_sealed_holdout_split_disjoint_oracle_and_novel_compositions():
     """Sealed split uses 2 brand-new domains + 6 novel policy compositions, zero contamination, 100% gold oracle."""
-    from halo_integrity.domains import SEALED_DOMAINS
-    from halo_integrity.generator import SEALED_NOVEL_FAMILIES
-
     assert set(SEALED_DOMAINS) == {"clinical_ops", "energy_grid"}
     assert set(SEALED_DOMAINS).isdisjoint(TRAIN_DOMAINS)
     assert set(SEALED_DOMAINS).isdisjoint(HELDOUT_DOMAINS)
@@ -908,8 +903,6 @@ def test_adversarial_scorer_validity_and_proxy_characterization():
 
 def test_audit_cli_reconciles_official_trajectories():
     """Verify halo_integrity.audit reconciles all 6 committed unseen JSONLs and exact McNemar math."""
-    from halo_integrity.audit import OFFICIAL_ARMS, compare_arms, exact_mcnemar_p, load_jsonl_rows, reconcile_summary
-
     assert abs(exact_mcnemar_p(9, 0) - 0.00390625) < 1e-9
     assert abs(exact_mcnemar_p(0, 4) - 0.125) < 1e-9
 

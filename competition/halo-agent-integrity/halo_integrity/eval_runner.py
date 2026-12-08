@@ -147,8 +147,8 @@ class LocalHFEngine:
         reasoning_effort: str = "low",
         attn_implementation: str | None = None,
     ) -> None:
-        import torch
-        from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
+        import torch  # noqa: PLC0415
+        from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer  # noqa: PLC0415
 
         self.model_id = model_id
         self.revision = revision or None
@@ -172,7 +172,7 @@ class LocalHFEngine:
         except ValueError:
             model = AutoModelForImageTextToText.from_pretrained(model_id, **load_kwargs)
         if adapter_path:
-            from peft import PeftModel
+            from peft import PeftModel  # noqa: PLC0415
             model = PeftModel.from_pretrained(model, adapter_path)
         model.eval()
         self.model = model
@@ -211,7 +211,7 @@ class LocalHFEngine:
         reasoning_effort: str | None = None,
         finish_reasons: Counter[str] | None = None,
     ) -> list[tuple[str, str, str, int]]:
-        import torch
+        import torch  # noqa: PLC0415
 
         if not messages_list:
             return []

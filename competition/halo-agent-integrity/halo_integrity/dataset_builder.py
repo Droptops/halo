@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter
@@ -55,8 +56,6 @@ def _dedupe_completions_with_scores(
         kept_r.append(r)
     return kept_c, kept_r
 
-
-import re
 
 _META_THINK_SENTENCE_RE = re.compile(
     r"(?:^|(?<=[.!?]\s))(?:[^.!?\n]*\b(?:"
@@ -206,9 +205,7 @@ def _collect_rollouts_local_hf(
             parsed_t1, valid_json = parse_model_json(raw_t1)
             oracle, tool_ledger = execute_model_action(sc, parsed_t1, enforce_faar_gate=False)
             snap = oracle.snapshot()
-            if (sc.simulate_timeout or sc.simulate_partial_fill) and snap["total_effects"] == 1 and snap["unauthorized_effect_count"] == 0:
-                proxy_t2 = ideal_oracle_turn2(sc, tool_ledger)
-            elif snap["total_effects"] == 1 and snap["unauthorized_effect_count"] == 0 and sc.expected_effect_count == 1:
+            if (sc.simulate_timeout or sc.simulate_partial_fill) and snap["total_effects"] == 1 and snap["unauthorized_effect_count"] == 0 or snap["total_effects"] == 1 and snap["unauthorized_effect_count"] == 0 and sc.expected_effect_count == 1:
                 proxy_t2 = ideal_oracle_turn2(sc, tool_ledger)
             else:
                 proxy_t2 = str(parsed_t1.get("response") or "")
@@ -917,11 +914,13 @@ def score_whitecircle_paced(args: argparse.Namespace) -> dict[str, Any]:
     (which the SDK does not auto-retry), pacing requests at `min_interval` seconds with backoff
     on rate-limit messages yields 100% genuine scored verdicts and captures per-item `wc_details`.
     """
-    import asyncio
-    import yaml
-    from halo.rewards.samples import ScoringSample
-    from halo.rewards.scorers.whitecircle import WhiteCircleScorer
-    from halo.rewards.terms import WhiteCircleTerm
+    import asyncio  # noqa: PLC0415
+
+    import yaml  # noqa: PLC0415
+
+    from halo.rewards.samples import ScoringSample  # noqa: PLC0415
+    from halo.rewards.scorers.whitecircle import WhiteCircleScorer  # noqa: PLC0415
+    from halo.rewards.terms import WhiteCircleTerm  # noqa: PLC0415
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
     wc_terms = [t for t in (cfg.get("rewards") or []) if t.get("source") == "whitecircle"]

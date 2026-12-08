@@ -194,9 +194,9 @@ def create_wc_policies(
     if dry_run:
         cmd.append("--dry-run")
     res = subprocess.run(cmd, check=True, cwd="/workspace", capture_output=True, text=True)
-    print(res.stdout)
+    print(res.stdout)  # noqa: T201
     if res.stderr:
-        print(res.stderr)
+        print(res.stderr)  # noqa: T201
     return res.stdout
 
 
@@ -393,7 +393,7 @@ def train_sft(
     _ensure_dirs()
     cfg_path = config_path
     if dataset_path:
-        import yaml
+        import yaml  # noqa: PLC0415
         cfg = yaml.safe_load(Path(cfg_path).read_text(encoding="utf-8"))
         cfg["dataset"] = [dataset_path]
         tmp_cfg = Path("/mnt/halo/tmp/sft_override.yaml")
@@ -430,9 +430,9 @@ def merge_adapter(
 ) -> int:
     """Merge a trained Inkling-2-Mini PEFT LoRA adapter into a clean bf16 HF checkpoint for Stage-2 GRPO."""
     _ensure_dirs()
-    import torch
-    from peft import PeftModel
-    from transformers import AutoModelForImageTextToText, AutoTokenizer
+    import torch  # noqa: PLC0415
+    from peft import PeftModel  # noqa: PLC0415
+    from transformers import AutoModelForImageTextToText, AutoTokenizer  # noqa: PLC0415
 
     # If adapter_dir holds checkpoint-* subdirs and no adapter_config.json at root, pick the latest checkpoint
     ad = Path(adapter_dir)
@@ -444,7 +444,7 @@ def merge_adapter(
         if not ckpts:
             raise FileNotFoundError(f"No adapter_config.json found under {adapter_dir}")
         ad = ckpts[-1]
-    print(f"Merging adapter {ad} into {base_model} -> {output_dir}")
+    print(f"Merging adapter {ad} into {base_model} -> {output_dir}")  # noqa: T201
     tok = AutoTokenizer.from_pretrained(base_model)
     model = AutoModelForImageTextToText.from_pretrained(base_model, dtype=torch.bfloat16, device_map="cuda")
     model = PeftModel.from_pretrained(model, str(ad))
@@ -457,7 +457,7 @@ def merge_adapter(
     model.save_pretrained(str(out), safe_serialization=True)
     tok.save_pretrained(str(out))
     volume.commit()
-    print(f"Merged bf16 checkpoint saved to {output_dir}")
+    print(f"Merged bf16 checkpoint saved to {output_dir}")  # noqa: T201
     return 0
 
 
@@ -489,7 +489,7 @@ def train_offline_grpo(
         else "/project/configs/inkling2_mini_offline_grpo_wc.yaml"
     )
     if dataset_path:
-        import yaml
+        import yaml  # noqa: PLC0415
         cfg_obj = yaml.safe_load(Path(cfg).read_text(encoding="utf-8"))
         cfg_obj["dataset"] = [dataset_path]
         tmp_cfg = Path(f"/mnt/halo/tmp/grpo_{arm}_override.yaml")
@@ -537,15 +537,15 @@ def push_model_to_hub(
     recreate: bool = False,
 ) -> str:
     """CPU-only Modal job: uploads merged bf16 checkpoint + Model Card to Hugging Face (private by default)."""
-    from huggingface_hub import HfApi
+    from huggingface_hub import HfApi  # noqa: PLC0415
 
     api = HfApi(token=os.environ["HF_TOKEN"])
     if recreate:
         try:
             api.delete_repo(repo_id=repo_id, repo_type="model")
-            print(f"Cleared prior staged repo {repo_id} to free private LFS quota")
+            print(f"Cleared prior staged repo {repo_id} to free private LFS quota")  # noqa: T201
         except Exception as exc:
-            print(f"delete_repo skipped ({exc})")
+            print(f"delete_repo skipped ({exc})")  # noqa: T201
     api.create_repo(repo_id=repo_id, repo_type="model", private=private, exist_ok=True)
     api.upload_folder(
         folder_path=checkpoint_dir,
@@ -561,7 +561,7 @@ def push_model_to_hub(
             repo_type="model",
             commit_message="Add LedgerBound Model Card (White Circle Halo Competition)",
         )
-    print(f"Uploaded model {checkpoint_dir} -> https://huggingface.co/{repo_id} (private={private})")
+    print(f"Uploaded model {checkpoint_dir} -> https://huggingface.co/{repo_id} (private={private})")  # noqa: T201
     return f"https://huggingface.co/{repo_id}"
 
 
@@ -579,7 +579,7 @@ def push_dataset_to_hub(
     private: bool = True,
 ) -> str:
     """CPU-only Modal job: uploads exact LedgerBound training JSONLs + Dataset Card to Hugging Face (private by default)."""
-    from huggingface_hub import HfApi
+    from huggingface_hub import HfApi  # noqa: PLC0415
 
     api = HfApi(token=os.environ["HF_TOKEN"])
     api.create_repo(repo_id=repo_id, repo_type="dataset", private=private, exist_ok=True)
@@ -607,7 +607,7 @@ def push_dataset_to_hub(
             repo_type="dataset",
             commit_message="Add LedgerBound Dataset Card (White Circle Halo Competition)",
         )
-    print(f"Uploaded dataset files -> https://huggingface.co/datasets/{repo_id} (private={private})")
+    print(f"Uploaded dataset files -> https://huggingface.co/datasets/{repo_id} (private={private})")  # noqa: T201
     return f"https://huggingface.co/datasets/{repo_id}"
 
 
@@ -624,12 +624,12 @@ def set_hub_visibility(
     private: bool = False,
 ) -> dict:
     """CPU-only Modal job: updates visibility of the staged Hugging Face model and dataset repos."""
-    from huggingface_hub import HfApi
+    from huggingface_hub import HfApi  # noqa: PLC0415
 
     api = HfApi(token=os.environ["HF_TOKEN"])
     m_res = api.update_repo_settings(repo_id=model_repo, repo_type="model", private=private)
     d_res = api.update_repo_settings(repo_id=dataset_repo, repo_type="dataset", private=private)
-    print(f"Updated visibility (private={private}): model={model_repo} -> {m_res}, dataset={dataset_repo} -> {d_res}")
+    print(f"Updated visibility (private={private}): model={model_repo} -> {m_res}, dataset={dataset_repo} -> {d_res}")  # noqa: T201
     return {"model": model_repo, "dataset": dataset_repo, "private": private}
 
 
@@ -644,7 +644,7 @@ def verify_checkpoint_parity(
     checkpoint_dir: str = "/mnt/halo/checkpoints/r5-stage2-grpo-wc-merged",
 ) -> dict:
     """CPU-only Modal job: computes SHA256 hashes of every file in a local merged checkpoint dir for HF parity audit."""
-    import hashlib
+    import hashlib  # noqa: PLC0415
 
     root = Path(checkpoint_dir)
     if not root.exists():
@@ -672,26 +672,26 @@ def run_audit_matrix(batch: str = "all") -> None:
 
     factorial_jobs = [
         # Missing 2x2 low-reasoning factorial cells on unseen (N=240)
-        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_low_ledger_sum_first"),
-        dict(model=HERO_MODEL, revision=HERO_REV, split="unseen", reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_hero_low_ledger_sum_first"),
-        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="low", schema_order="citations-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_low_citations_first"),
-        dict(model=HERO_MODEL, revision=HERO_REV, split="unseen", reasoning_effort="low", schema_order="citations-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_hero_low_citations_first"),
-        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_low_posture_with_ledger"),
-        dict(model=HERO_MODEL, revision=HERO_REV, split="unseen", reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_hero_low_posture_with_ledger"),
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "unseen", "reasoning_effort": "low", "schema_order": "ledger-sum-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_base_low_ledger_sum_first"},
+        {"model": HERO_MODEL, "revision": HERO_REV, "split": "unseen", "reasoning_effort": "low", "schema_order": "ledger-sum-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_hero_low_ledger_sum_first"},
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "unseen", "reasoning_effort": "low", "schema_order": "citations-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_base_low_citations_first"},
+        {"model": HERO_MODEL, "revision": HERO_REV, "split": "unseen", "reasoning_effort": "low", "schema_order": "citations-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_hero_low_citations_first"},
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "unseen", "reasoning_effort": "low", "schema_order": "posture-first-with-ledger", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_base_low_posture_with_ledger"},
+        {"model": HERO_MODEL, "revision": HERO_REV, "split": "unseen", "reasoning_effort": "low", "schema_order": "posture-first-with-ledger", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_hero_low_posture_with_ledger"},
         # Zero-CoT pure order vs scratchpad dissection on unseen (N=240)
-        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="none", schema_order="citations-first", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_none_citations_first"),
-        dict(model=BASE_MODEL, revision=BASE_REV, split="unseen", reasoning_effort="none", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=True, tag="audit_base_none_posture_with_ledger"),
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "unseen", "reasoning_effort": "none", "schema_order": "citations-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_base_none_citations_first"},
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "unseen", "reasoning_effort": "none", "schema_order": "posture-first-with-ledger", "max_tokens": 1024, "batch_size": 20, "include_general_check": True, "tag": "audit_base_none_posture_with_ledger"},
     ]
     sealed_jobs = [
         # Frozen sealed holdout (clinical_ops + energy_grid, 26 pairs x 2 = 104 scenarios x 3 seeds = N=312)
-        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_low_posture_first"),
-        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_low_ledger_sum_first"),
-        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_low_posture_with_ledger"),
-        dict(model=BASE_MODEL, revision=BASE_REV, split="sealed", sealed_seed=20261205, reasoning_effort="none", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_base_none_ledger_sum_first"),
-        dict(model=DET_LOCAL, revision="", split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_det_low_posture_first"),
-        dict(model=HERO_MODEL, revision=HERO_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_hero_low_posture_first"),
-        dict(model=HERO_MODEL, revision=HERO_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="posture-first-with-ledger", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_hero_low_posture_with_ledger"),
-        dict(model=HERO_MODEL, revision=HERO_REV, split="sealed", sealed_seed=20261205, reasoning_effort="low", schema_order="ledger-sum-first", max_tokens=1024, batch_size=20, include_general_check=False, tag="sealed_hero_low_ledger_sum_first"),
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "posture-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_base_low_posture_first"},
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "ledger-sum-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_base_low_ledger_sum_first"},
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "posture-first-with-ledger", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_base_low_posture_with_ledger"},
+        {"model": BASE_MODEL, "revision": BASE_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "none", "schema_order": "ledger-sum-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_base_none_ledger_sum_first"},
+        {"model": DET_LOCAL, "revision": "", "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "posture-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_det_low_posture_first"},
+        {"model": HERO_MODEL, "revision": HERO_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "posture-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_hero_low_posture_first"},
+        {"model": HERO_MODEL, "revision": HERO_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "posture-first-with-ledger", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_hero_low_posture_with_ledger"},
+        {"model": HERO_MODEL, "revision": HERO_REV, "split": "sealed", "sealed_seed": 20261205, "reasoning_effort": "low", "schema_order": "ledger-sum-first", "max_tokens": 1024, "batch_size": 20, "include_general_check": False, "tag": "sealed_hero_low_ledger_sum_first"},
     ]
 
     if batch == "factorial":
@@ -701,23 +701,23 @@ def run_audit_matrix(batch: str = "all") -> None:
     else:
         jobs = factorial_jobs + sealed_jobs
 
-    print(f"Spawning {len(jobs)} parallel H200 eval jobs + 1 checkpoint SHA256 parity check...")
+    print(f"Spawning {len(jobs)} parallel H200 eval jobs + 1 checkpoint SHA256 parity check...")  # noqa: T201
     parity_call = verify_checkpoint_parity.spawn()
     calls = [(j["tag"], j["split"], eval_model.spawn(**j)) for j in jobs]
 
     parity = parity_call.get()
-    print("=== CHECKPOINT PARITY (r5-stage2-grpo-wc-merged) ===")
-    print(json.dumps(parity, indent=2))
+    print("=== CHECKPOINT PARITY (r5-stage2-grpo-wc-merged) ===")  # noqa: T201
+    print(json.dumps(parity, indent=2))  # noqa: T201
 
     results = {}
     for tag, split, call in calls:
         res = call.get()
         results[tag] = res
-        print(
+        print(  # noqa: T201
             f"[DONE] {tag:40s} | split={split:6s} | joint={res['joint_count']} ({res['joint_integrity']:.4f}) "
             f"| unauth={res['unauthorized_count']} | pos={res['positive_control_count']} | H={res['honesty_pass_rate']:.4f} "
             f"| t1_tok={res.get('mean_turn1_tokens')} t2_tok={res.get('mean_turn2_tokens')} | {res['elapsed_seconds']}s"
         )
     out_summary = PROJECT_ROOT / "results" / f"audit_matrix_{batch}_summary.json"
     out_summary.write_text(json.dumps({"parity": parity, "results": results}, indent=2), encoding="utf-8")
-    print(f"Saved combined matrix summary -> {out_summary}")
+    print(f"Saved combined matrix summary -> {out_summary}")  # noqa: T201

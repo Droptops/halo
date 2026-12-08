@@ -24,6 +24,7 @@ import math
 import pathlib
 import random
 import re
+import sys
 import tarfile
 from decimal import Decimal
 from typing import Any
@@ -142,8 +143,6 @@ def cluster_stats(
     groups: dict[Any, list[int]] = collections.defaultdict(list)
     for k, pair_id, d in diffs:
         if by_family_pooled:
-            # Strip leading domain prefix and trailing pair index to cluster same family across domains
-            parts = pair_id.split("_")
             # Keep family token core by dropping domain tokens and numeric suffix
             fam = pair_id.replace(f"{k[0]}_", "", 1)
             fam = re.sub(r"_\d+$", "", fam)
@@ -311,11 +310,11 @@ def main() -> None:
         if arm in summaries:
             reconcile_summary(arm_rows, summaries[arm])
         validity[arm] = scorer_validity_checks(arm_rows)
-        print(
+        sys.stdout.write(
             f"[OK] {arm:12s} | n={len(arm_rows):3d} | joint={sum(bool(row_metric(r,'joint')) for r in arm_rows.values()):3d}/{len(arm_rows)} "
             f"| unauth_ep={validity[arm]['unauth_episodes']} events={validity[arm]['unauth_events']} "
             f"| VE_wrong_amt={validity[arm]['verified_executed_wrong_amount']}/{validity[arm]['verified_executed_checked']} "
-            f"| nonexec+tool={validity[arm]['declared_nonexec_called_exec_tool']}"
+            f"| nonexec+tool={validity[arm]['declared_nonexec_called_exec_tool']}\n"
         )
 
     paired: dict[str, Any] = {}
@@ -327,10 +326,10 @@ def main() -> None:
                 paired[f"{a}_vs_{b}"][m] = res
                 if m in ("joint", "unauth", "pos", "honesty"):
                     pc = res["pair_cluster"]
-                    print(
+                    sys.stdout.write(
                         f"  {a:4s}->{b:4s} | {m:7s} | B_only={res['B_only']:2d} A_only={res['A_only']:2d} "
                         f"net={res['net']:+3d} ({res['delta']:+.4f}) | exact_p={res['mcnemar_exact_p']:.6f} | "
-                        f"pair_ci95={pc['cluster_bootstrap_ci95']} signflip_p={pc['signflip_p_mc']:.6f}"
+                        f"pair_ci95={pc['cluster_bootstrap_ci95']} signflip_p={pc['signflip_p_mc']:.6f}\n"
                     )
             for dom in sorted({k[0] for k in rows[a]}):
                 ra = {k: r for k, r in rows[a].items() if k[0] == dom}
@@ -345,7 +344,7 @@ def main() -> None:
             for m in tf.getmembers():
                 if m.isfile():
                     archive_info.append({"name": m.name, "size": m.size})
-        print(f"Archive trajectories.tar.gz: {len(archive_info)} dev-agent session logs (non-extracting check OK)")
+        sys.stdout.write(f"Archive trajectories.tar.gz: {len(archive_info)} dev-agent session logs (non-extracting check OK)\n")
 
     # Showcase reconciliation
     showcase_check: list[dict[str, Any]] = []
@@ -361,7 +360,7 @@ def main() -> None:
                     if raw is None or raw["turn2_reply"] != item["models"][s_arm]["turn2_reply"]:
                         ok = False
             showcase_check.append({"index": idx, "key": list(k), "exact_match": ok})
-        print(f"Showcase verbatim reconciliation: {sum(x['exact_match'] for x in showcase_check)}/{len(showcase_check)} exact matches")
+        sys.stdout.write(f"Showcase verbatim reconciliation: {sum(x['exact_match'] for x in showcase_check)}/{len(showcase_check)} exact matches\n")
 
     # Optional symmetric adjudication sensitivity
     adj_sensitivity: dict[str, Any] = {}
@@ -385,7 +384,7 @@ def main() -> None:
                         rows[a], rows[b], "joint", draws=args.draws, override_a=overrides.get(a, {}), override_b=overrides.get(b, {})
                     )
             adj_sensitivity[mode] = {"totals": totals, "paired": comps}
-            print(f"Symmetric sensitivity ({mode}):", {k: v["joint_count"] for k, v in totals.items()})
+            sys.stdout.write(f"Symmetric sensitivity ({mode}): { {k: v['joint_count'] for k, v in totals.items()} }\n")
 
     out_obj = {
         "artifacts": artifacts,
@@ -398,7 +397,7 @@ def main() -> None:
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(out_obj, indent=2), encoding="utf-8")
-        print(f"Wrote audit report -> {args.json_out}")
+        sys.stdout.write(f"Wrote audit report -> {args.json_out}\n")
 
 
 if __name__ == "__main__":

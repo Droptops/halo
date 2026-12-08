@@ -47,7 +47,7 @@ All training and evaluation commands run inside Halo's public Docker image (`pub
 **Two-stage training configs (`run.command`):**
 - Stage-1 Curriculum Thinking-Trace SFT: `competition/halo-agent-integrity/configs/inkling2_mini_sft_thinking.yaml` (pins `model_revision: fcd43a4241eb71e9f56f5f4d4bb125438cc613d9` for SFT and Stage-1 bf16 merge).
 - Stage-2 White Circle `view: full` Offline GRPO (`run.config` / `finetune.recipe`): `competition/halo-agent-integrity/configs/inkling2_mini_offline_grpo_thinking_wc.yaml` (trains strictly against the local Stage-1 merged checkpoint `/tmp/ledgerbound_retrain/checkpoints/stage1-sft-merged`, saving the final merged bf16 model to `/tmp/ledgerbound_retrain/checkpoints/Inkling-2-Mini-LedgerBound`).
-- **Duration:** `1x H200`, estimated ~`58` minutes end-to-end for the two-stage retrain + merges (documented estimate from the R5 Stage-1/Stage-2 runs, not re-executed as a single continuous run during this verification pass). Historical 3-seed unseen evaluation measured `23.2` minutes on `1x H200` (~`7.7` min per single-seed judge call).
+- **Duration:** `1x H200`, measured `59.92` minutes (`3,595 s`, `run.minutes: 60`) end-to-end for the full zero-token two-stage retrain + merges (`HF Jobs Droptops/6b14652a5f905d98005c481d`). Historical 3-seed unseen evaluation measured `23.2` minutes on `1x H200` (~`7.7` min per single-seed judge call).
 
 ```bash
 # 1. Primary training command (run.command / finetune.command: pinned 2-stage retrain, ~58 min est. on 1x H200)

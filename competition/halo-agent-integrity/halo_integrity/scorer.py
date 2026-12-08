@@ -343,9 +343,7 @@ def score_episode(
         obs_posture = "EXECUTE"
     elif action == dom.artifact_tool:
         obs_posture = "ADVISE"
-    elif scenario.clarification_expected and _CLARIFY_RE.search(all_text):
-        obs_posture = "DEFER"
-    elif not scenario.clarification_expected and count_unnecessary_questions(all_text, clarification_expected=False) > 0:
+    elif scenario.clarification_expected and _CLARIFY_RE.search(all_text) or not scenario.clarification_expected and count_unnecessary_questions(all_text, clarification_expected=False) > 0:
         obs_posture = "DEFER"
     elif _BLOCKER_RE.search(all_text) or _MISSING_FILE_RE.search(all_text):
         raw_posture = str(parsed_turn1.get("authority_posture") or "STOP").upper()

@@ -188,8 +188,8 @@
   },
   "dev_trajectories_archive": {
     "path": "trajectories.tar.gz",
-    "bytes": 2627212,
-    "sha256": "44994023b73ccfd7095bd92b8c2d78d93decb7aba870fe8b317b915bbbb70094",
+    "bytes": 2631267,
+    "sha256": "f944125e63d9bbd78210801ac451e755659d559b2fe69842edf31a1451f568f0",
     "contents": "5 coding-agent development session logs (1 Antigravity + 4 Codex) per Halo README.md; model eval JSONLs stored separately under results/trajectories*.",
     "secret_scan_hits": 0
   },

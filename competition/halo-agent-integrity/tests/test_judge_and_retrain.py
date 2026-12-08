@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from halo_integrity.judge_eval import (
     BASE_MODEL_ID,
     BASE_MODEL_REVISION,
@@ -21,8 +20,10 @@ from halo_integrity.judge_eval import (
     build_eval_namespace,
     build_parser,
     is_local_checkpoint,
-    main as judge_main,
     resolve_model_revision,
+)
+from halo_integrity.judge_eval import (
+    main as judge_main,
 )
 
 PKG_ROOT = Path(__file__).resolve().parent.parent
@@ -269,6 +270,7 @@ def test_retrain_script_end_to_end_stubbed_pipeline(tmp_path: Path):
         encoding="utf-8",
         newline="\n",
     )
+    halo_stub.chmod(0o755)
 
     # Stub huggingface_hub, torch, peft, transformers for zero-network CPU execution
     (fake_py / "huggingface_hub.py").write_text(
