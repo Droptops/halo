@@ -6,13 +6,14 @@ mask eligibility & shape guards, RoPE/RMSNorm fallbacks, and AdamWBF16 capabilit
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import types
 import weakref
+from pathlib import Path
 
 import pytest
 import torch
 import torch.nn as nn
+from liger_kernel.transformers.functional import CrossEntropyOutput
 from transformers.loss.loss_utils import ForCausalLMLoss
 
 from halo.kernels.fused_rms_norm import gemma_rms_norm
@@ -22,7 +23,7 @@ from halo.model_loading.liger.family_specs import LIGER_FAMILY_SPECS
 from halo.model_loading.liger.fused_modules import apply_fused_modules_to_model
 from halo.models.attention import sdpa_flex_sliding
 from halo.models.head_transform import HeadTransform
-from halo.optimizers.adamw_bf16 import AdamWBF16, _MAX_TENSORS_PER_LAUNCH, _tensors_per_launch
+from halo.optimizers.adamw_bf16 import _MAX_TENSORS_PER_LAUNCH, AdamWBF16, _tensors_per_launch
 from tests.common.tiny_models import TINY_MOE_VLM_FAMILIES
 
 GEMMA4_SPEC = next(spec for spec in LIGER_FAMILY_SPECS if "gemma4" in spec.model_types)
@@ -40,8 +41,6 @@ def _torch_softcapped_flce(
     return_token_accuracy=False,
     **kwargs,
 ):
-    from liger_kernel.transformers.functional import CrossEntropyOutput
-
     logits = (hidden_states.reshape(-1, hidden_size) @ lm_head_weight.T).float()
     logits = logits.view(*hidden_states.shape[:-1], -1)
     if final_logit_softcapping is not None:

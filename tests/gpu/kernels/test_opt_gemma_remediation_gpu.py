@@ -27,18 +27,16 @@ from unittest.mock import patch
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.nn.attention import SDPBackend, sdpa_kernel
 from transformers.loss.loss_utils import ForCausalLMLoss
 
 from halo.kernels.fused_rms_norm import (
-    _GemmaRMSNormFastBwd,
     _MIN_ELEMENTS_FOR_FUSED_BWD,
     _MIN_ROWS_FOR_FUSED_BWD,
+    _GemmaRMSNormFastBwd,
     gemma_rms_norm,
 )
 from halo.kernels.fused_rope import _apply_rope_eager, fused_single_tensor_rope
 from halo.kernels.tiled_causal_attention import (
-    exact_matmul_fwd_tiled_bwd_attention,
     exact_sdpa_fwd_tiled_bwd_attention,
     tiled_causal_attention,
 )

@@ -3,7 +3,7 @@
 **Track:** `opt-gemma` *(only 12 commits total / 1 today across 449 participants as of Dec 3!)*  
 **Target Model:** `google/gemma-4-26B-A4B-it` (`rev: 4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, public, ungated)  
 **Category:** `sft-step-time` (primary) — benchmarked on `1× H200` (`$6.48/hr`, Brev `gpu-h200-sxm.1gpu-16vcpu-200gb`), designed to also accelerate Halo's official `gemma4-26b-a4b-sft-ep2` and `gemma4-26b-a4b-sft-ep8` reference rows automatically when judges rerun.  
-**Worktree / Branch:** `C:\Users\m4vil\.gemini\antigravity\scratch\halo-opt-gemma` (`opt-gemma`, branched cleanly from `halo/competition` `2edfc96f20515d17341b90bbee25ac3186076df2`).  
+**Worktree / Branch:** `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-opt-gemma` (`opt-gemma`, branched cleanly from `halo/competition` `2edfc96f20515d17341b90bbee25ac3186076df2`).  
 **Team Lead:** `@Droptops` | **Agent:** `Antigravity / Gemini 4 Neon`
 
 ---
@@ -37,7 +37,7 @@ Profile `google/gemma-4-26B-A4B-it` across `seq 1k, 2k, 4k, 8k, 16k, 32k` (`torc
 ---
 
 ## 3. Hard Guardrails (NEVER Violate)
-1. **NEVER** touch `C:\Users\m4vil\.gemini\antigravity\scratch\halo-private` (`work` / `ft-inkling`), `C:\Users\m4vil\.gemini\antigravity\scratch\halo-nemotron` (`ft-nemotron`), or `C:\Users\m4vil\.gemini\antigravity\scratch\halo-opt-mistral` (`opt-mistral`).
+1. **NEVER** touch `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-private` (`work` / `ft-inkling`), `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-nemotron` (`ft-nemotron`), or `[REDACTED_HOME]\.gemini\antigravity\scratch\halo-opt-mistral` (`opt-mistral`).
 2. **NEVER** push to `public`, publish a writeup, or set `final_review: true` without explicit user go-ahead. Push WIP commits ONLY to private `origin/opt-gemma`.
 3. **NEVER** fabricate, estimate, or alter benchmark timings/losses; every number must come from committed base-vs-head JSON artifacts.
 4. **NEVER** echo or commit secrets (`BREV_API_KEY`, `HF_TOKEN`, etc.).
