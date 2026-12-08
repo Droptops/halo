@@ -12,7 +12,7 @@ from transformers.models.qwen3 import modeling_qwen3
 
 from halo.env import env_flag
 from halo.kernels.fused_glu import is_silu_activation
-from halo.kernels.qwen3 import qwen3_head_norm_rope, qwen3_qk_head_norm_rope, qwen3_rms_norm, qwen3_swiglu
+from halo.kernels.qwen3 import qwen3_qk_head_norm_rope, qwen3_rms_norm, qwen3_swiglu
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.upstream.upstream_guard import verify_upstream_parameters
@@ -316,18 +316,18 @@ def scoped_native_rms_norm(model: nn.Module):
         return _fast_fwd
 
     try:
-        for mod in targets:
-            had_inst = "forward" in mod.__dict__
-            prev = mod.__dict__.get("forward")
-            saved.append((mod, prev, had_inst))
-            mod.forward = _make_fast_fwd(mod)
+        for module in targets:
+            had_inst = "forward" in module.__dict__
+            prev = module.__dict__.get("forward")
+            saved.append((module, prev, had_inst))
+            module.forward = _make_fast_fwd(module)
         yield
     finally:
-        for mod, prev, had_inst in saved:
+        for module, prev, had_inst in saved:
             if had_inst:
-                mod.__dict__["forward"] = prev
+                module.__dict__["forward"] = prev
             else:
-                mod.__dict__.pop("forward", None)
+                module.__dict__.pop("forward", None)
 
 
 def apply_qwen3_patches() -> None:

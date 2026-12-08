@@ -11,9 +11,10 @@ import torch.nn.functional as F
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
 from halo.kernels.offline_grpo_logprobs import triton_selective_head_logprobs
-from halo.kernels.qwen3 import qwen3_head_norm_rope, qwen3_rms_norm, qwen3_swiglu
+from halo.kernels.qwen3 import qwen3_head_norm_rope, qwen3_qk_head_norm_rope, qwen3_rms_norm
 from halo.models.families import qwen3 as q3_fam
 from halo.trainers.grpo.offline.trainer import OfflineGRPOTrainer
+from tests.common.harness import gpu_test_main, record_check
 
 
 def rel_l2(a: torch.Tensor, b: torch.Tensor) -> float:
@@ -224,7 +225,6 @@ def test_e2e_packed_offline_grpo(device: torch.device) -> None:
             os.environ.pop("HALO_OFFLINE_GRPO_ADAPTIVE_CKPT", None)
 
     print("=== [6/6] Fused 2D-Tiled qwen3_qk_head_norm_rope Parity + B=1 Varlen Kwargs ===", flush=True)
-    from halo.kernels.qwen3 import qwen3_qk_head_norm_rope
     torch.manual_seed(7)
     b, s, h_q, h_k, d = 1, 777, 32, 8, 128
     q_in = torch.randn(b, s, h_q, d, device=device, dtype=torch.bfloat16)
@@ -286,9 +286,16 @@ def test_e2e_packed_offline_grpo(device: torch.device) -> None:
     print("ALL_OPT_HF_GPU_PARITY_CHECKS_PASSED", flush=True)
 
 
+@gpu_test_main(min_world_size=1, prefix="opt_hf_kernels")
+def run(ctx) -> dict:
+    checks: dict[str, bool] = {}
+    torch.cuda.set_device(ctx.device)
+    record_check(checks, "qwen3_rms_norm", lambda: test_qwen3_rms_norm(ctx.device))
+    record_check(checks, "qwen3_head_norm_rope", lambda: test_qwen3_head_norm_rope(ctx.device))
+    record_check(checks, "selective_head_logprobs", lambda: test_selective_head_logprobs(ctx.device))
+    record_check(checks, "e2e_packed_offline_grpo", lambda: test_e2e_packed_offline_grpo(ctx.device))
+    return {"checks": checks}
+
+
 if __name__ == "__main__":
-    dev = torch.device("cuda:0")
-    test_qwen3_rms_norm(dev)
-    test_qwen3_head_norm_rope(dev)
-    test_selective_head_logprobs(dev)
-    test_e2e_packed_offline_grpo(dev)
+    run()

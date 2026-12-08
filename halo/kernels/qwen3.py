@@ -1,9 +1,5 @@
-"""Exact-forward / exact-backward Triton kernels for Qwen3 training when Liger is off.
-
-Covers:
-  - ``qwen3_rms_norm``: single-pass ``w * (x.float() * rstd).to(x.dtype)`` matching ``Qwen3RMSNorm``.
-  - ``qwen3_head_norm_rope``: single-pass ``transpose(1,2) + weighted QK-RMSNorm + bit-exact RoPE``.
-  - ``qwen3_swiglu``: delegates to :class:`halo.kernels.fused_glu.GluCombine` SiLU Triton kernel.
+"""Exact-forward / exact-backward Triton kernels for Qwen3 training when Liger is off:
+``qwen3_rms_norm``, ``qwen3_head_norm_rope``, and ``qwen3_swiglu`` (via ``GluCombine``).
 """
 
 from __future__ import annotations

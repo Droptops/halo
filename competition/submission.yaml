@@ -148,7 +148,9 @@ notes: >-
   (qwen3-4b-offline-grpo-1gpu, --repeats 5, model rev cdbee75f17c01a7cc42f958dc650907174af0554):
   verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
   head_changed_during_run=false, measured_head=5018772797e9dbe75191126d58f5d08b82c48bb3
-  (0 files modified under halo/ or scripts/ since measured_head). Full 5-repeat sweep
+  (post-measurement cleanup under halo/ consists only of lint/docstring/local-variable-name fixes
+  plus a `getattr(self, "accelerator", None)` guard in `_get_per_token_logps` for accelerator-less
+  CPU unit test stubs; zero runtime/kernel/math/scripts changes on real training runs). Full 5-repeat sweep
   (HF Jobs Droptops/6b14eb7c5f905d98005ece3c, 1,963 s / 32.7 min): 54/54 CPU unit tests
   (903 subtests) + 6/6 GPU kernel and E2E parity checks PASS, followed by 24 official launches
   (2 points x 5 repeats + warmups): 6144x1 1.4489x (4.5935 -> 6.6554 samples/s/GPU, 31.48 -> 30.76 GiB,

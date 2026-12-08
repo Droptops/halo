@@ -51,6 +51,7 @@ from halo.kernels.offline_grpo_logprobs import triton_selective_head_logprobs
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
 from halo.models.attention.selection import (
     _flash_build_imports,
     declares_flash_attention,
@@ -60,7 +61,6 @@ from halo.models.attention.selection import (
     preferred_flash_impl,
     remote_code_flash_loses_window,
 )
-from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
 from halo.models.families.qwen3 import (
     adaptive_uncheckpoint_decoder,
     scoped_native_rms_norm,
@@ -79,7 +79,6 @@ from halo.trainers.construction.training_args_overrides import keep_all_dataset_
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
 from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin, _completion_window
-from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
     LOSS_TYPES,
@@ -102,6 +101,7 @@ from halo.trainers.grpo.offline.offline_rules import (
 )
 from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
+from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.metrics.world_metrics import WorldMetrics
 
 logger = logging.getLogger(__name__)
@@ -495,15 +495,13 @@ class OfflineGRPOTrainer(
         if self._head_transform(base) != IDENTITY_HEAD_TRANSFORM:
             return False
         head = unwrapped_model.get_output_embeddings()
-        if (
+        return not (
             head is None
             or type(head) is not nn.Linear
             or type(head.weight) is not nn.Parameter
             or (head.bias is not None and type(head.bias) is not nn.Parameter)
             or bool(head._forward_hooks or head._forward_pre_hooks or head._backward_hooks or head._backward_pre_hooks)
-        ):
-            return False
-        return True
+        )
 
     def _packed_triton_logps_impl(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
         spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
@@ -544,8 +542,10 @@ class OfflineGRPOTrainer(
         return _completion_window(flat_logps.split(widths), logits_to_keep)
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
-        unwrapped = self.accelerator.unwrap_model(model)
-        if self._can_use_packed_triton_logps(unwrapped, input_ids):
+        accelerator = getattr(self, "accelerator", None)
+        unwrapped = accelerator.unwrap_model(model) if accelerator is not None else model
+        can_pack = getattr(self, "_can_use_packed_triton_logps", None)
+        if can_pack is not None and can_pack(unwrapped, input_ids):
             return self._chunked_forward_redirection(
                 model,
                 unwrapped,

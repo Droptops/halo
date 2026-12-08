@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import inspect
 import os
-import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 import torch
 from transformers import Qwen3Config, Qwen3ForCausalLM, Qwen3Model
 
@@ -69,3 +69,7 @@ def test_packed_triton_guard_refuses_cpu_and_env_toggle():
     assert q3_fam.compute_uncheckpointed_decoder_layers(model.model, 16, torch.device("cpu"), 2) == 0
     with patch.dict(os.environ, {"HALO_OFFLINE_GRPO_ADAPTIVE_CKPT": "0"}):
         assert q3_fam.compute_uncheckpointed_decoder_layers(model.model, 16, torch.device("cpu"), 2) == 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
