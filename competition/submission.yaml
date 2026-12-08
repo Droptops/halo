@@ -181,8 +181,10 @@ notes: >-
   Verified inside the stock OCI image public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 1x NVIDIA H200 SXM
   (inkling2-mini-sft-lora-1gpu, --repeats 5, model rev fcd43a4241eb71e9f56f5f4d4bb125438cc613d9):
   verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
-  measured_head=ec41b4504cf6ff1f563659d6761097e2fbecb33b (0 files modified under halo/ or scripts/ since
-  measured_head). Pre-sweep validation gates passed in HF Job Droptops/6b14e16ddccc34da9456fe28: 9/9 CPU
+  measured_head=ec41b4504cf6ff1f563659d6761097e2fbecb33b (post-measurement cleanup under halo/ consists
+  only of lint/docstring fixes plus defensive `getattr(self.args, "loss_type", "nll")` and
+  `isinstance(self.model, torch.nn.Module)` guards in `sft.py` for SimpleNamespace CPU test stubs;
+  zero runtime/kernel/math/scripts changes on real training runs). Pre-sweep validation gates passed in HF Job Droptops/6b14e16ddccc34da9456fe28: 9/9 CPU
   tests PASS, upstream Hopper GPU test tests/gpu/kernels/test_inkling2_block_residual.py PASS (1-query 8k
   fwd+bwd 17.3 -> 2.2 ms [7.86x], 7.73 -> 1.13 GiB [6.84x]; 3-query 8k 21.5 -> 5.2 ms [4.13x], 8.02 -> 1.98 GiB
   [4.05x]), and 6/6 GPU kernel + E2E parity suite tests/gpu/kernels/test_inkling2_kernels.py PASS (chunked CE

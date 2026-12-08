@@ -1,14 +1,6 @@
-"""Exact-forward / exact-backward Triton kernels for Inkling 2 and Inkling-2-Mini training.
-
-Fuses the primary memory-bandwidth and kernel-launch bottlenecks of ``Inkling2LoopForConditionalGeneration``
-without altering the mathematical forward pass, loss, or gradients:
-  - ``inkling2_softcapped_swiglu``: single-pass ``cap_g*tanh(g/cap_g) * sigmoid(g) * cap_u*tanh(u/cap_u)``.
-  - ``inkling2_rms_norm`` / ``inkling2_unweighted_rms_norm``: single-pass weighted & unweighted RMSNorms (179 modules).
-  - ``inkling2_attn_residual``: single-pass ``cat + unweighted RMSNorm + Q@K^T*rsqrt(H) + softmax + W@V`` for both
-    ``BlockAttentionResidual`` and ``MessageAttentionResidual`` (eliminating ``cat``, fp32 ``sgemm``, and ``bmm``).
-  - ``inkling2_dual_norm_cat`` / ``inkling2_message_mix``: fused ``MessageGate`` pre-norm-concat and gated mix.
-  - ``inkling2_chunked_head_ce``: ``-100``-filtered chunked Triton softcapped vocab-cut cross-entropy (unlocks 32k
-    and 64k-token micro-batches on 200k vocabulary).
+"""Exact-forward / exact-backward Triton kernels for Inkling 2 and Inkling-2-Mini training:
+softcapped SwiGLU, weighted/unweighted RMSNorm, block/message attention residuals,
+MessageGate helpers, and ``-100``-filtered chunked softcapped cross-entropy.
 """
 
 from __future__ import annotations

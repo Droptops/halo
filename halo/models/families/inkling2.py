@@ -27,7 +27,6 @@ from halo.kernels.inkling2 import (
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.head_transform import resolve_head_transform
-from halo.models.introspection.config_access import text_config
 from halo.models.introspection.loops import layer_passes
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
 from halo.models.segment_markers import positions_restart
@@ -270,9 +269,7 @@ def _can_use_chunked_head_ce(model: nn.Module, hidden_states: torch.Tensor, labe
         or _has_hooks(head)
     ):
         return False
-    if getattr(getattr(model, "loss_function", None), "__name__", "") != "ForCausalLMLoss":
-        return False
-    return True
+    return getattr(getattr(model, "loss_function", None), "__name__", "") == "ForCausalLMLoss"
 
 
 def _cond_gen_forward(upstream, output_cls):

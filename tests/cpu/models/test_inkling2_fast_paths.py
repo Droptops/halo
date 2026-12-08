@@ -6,6 +6,7 @@ import inspect
 import os
 from unittest.mock import patch
 
+import pytest
 import torch
 import transformers.models.inkling2_loop.modeling_inkling2_loop as loop_modeling
 
@@ -78,3 +79,7 @@ def test_patches_idempotent_and_preserve_text_model_forward():
     with patch.dict(os.environ, {"HALO_INKLING2_FAST_KERNELS": "0", "HALO_INKLING2_ADAPTIVE_CKPT": "0"}):
         assert ink2_fam._inkling2_fast_kernels_enabled() is False
         assert ink2_fam._select_uncheckpointed_inkling2_layers(model.model.language_model, 12, torch.device("cpu")) == []
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

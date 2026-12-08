@@ -7,7 +7,6 @@ import copy
 import os
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.kernels.inkling2 import (
@@ -20,6 +19,7 @@ from halo.kernels.inkling2 import (
     inkling2_unweighted_rms_norm,
 )
 from halo.models.families import inkling2 as ink2_fam
+from tests.common.harness import gpu_test_main, record_check
 from tests.common.inkling2 import excite_messages
 from tests.common.tiny_models import TINY_MOE_VLM_FAMILIES, tiny_family_model
 
@@ -222,11 +222,18 @@ def test_e2e_inkling2_loop(device: torch.device) -> None:
     print("ALL_OPT_INKLING_GPU_PARITY_CHECKS_PASSED", flush=True)
 
 
+@gpu_test_main(min_world_size=1, prefix="inkling2_kernels")
+def run(ctx) -> dict:
+    checks: dict[str, bool] = {}
+    torch.cuda.set_device(ctx.device)
+    record_check(checks, "softcapped_swiglu", lambda: test_softcapped_swiglu(ctx.device))
+    record_check(checks, "rms_norms", lambda: test_rms_norms(ctx.device))
+    record_check(checks, "attn_residual", lambda: test_attn_residual(ctx.device))
+    record_check(checks, "message_gate_helpers", lambda: test_message_gate_helpers(ctx.device))
+    record_check(checks, "chunked_head_ce", lambda: test_chunked_head_ce(ctx.device))
+    record_check(checks, "e2e_inkling2_loop", lambda: test_e2e_inkling2_loop(ctx.device))
+    return {"checks": checks}
+
+
 if __name__ == "__main__":
-    dev = torch.device("cuda:0")
-    test_softcapped_swiglu(dev)
-    test_rms_norms(dev)
-    test_attn_residual(dev)
-    test_message_gate_helpers(dev)
-    test_chunked_head_ce(dev)
-    test_e2e_inkling2_loop(dev)
+    run()
