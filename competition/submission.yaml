@@ -181,8 +181,10 @@ notes: >-
   Verified inside the stock OCI image public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 1x NVIDIA H200 SXM
   (muse-glimmer-30b-sft-lora-1gpu, --repeats 5, model rev 1297fd7dfeac4598948a5d15886968435c81c2b7):
   verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
-  measured_head=badd2249759cd835b7023088733878939a2056bc (0 files modified under halo/ or scripts/ since
-  measured_head). Full validation gates passed on commit badd2249 inside HF Job Droptops/6b14ea74dccc34da9457215d:
+  measured_head=badd2249759cd835b7023088733878939a2056bc (post-measurement cleanup under halo/ consists
+  only of lint/docstring fixes plus defensive `getattr(self.args, "loss_type", "nll")` and
+  `isinstance(self.model, torch.nn.Module)` guards in `sft.py` for SimpleNamespace CPU test stubs;
+  zero runtime/kernel/math/scripts changes on real training runs). Full validation gates passed on commit badd2249 inside HF Job Droptops/6b14ea74dccc34da9457215d:
   63 passed, 6 skipped (optional local tokenizer cache check in stock test_muse_glimmer_support.py), 902 subtests
   passed, plus 6/6 Hopper H200 GPU kernel & E2E parity suite PASS (muse_lora_linear bit-exact 0.00e+00 on fwd/dx/dA/dB;
   muse_head_norm_scale_rope 2.05x closer to fp64 than stock eager bwd; muse_chunked_head_ce V=202048 loss_diff <= 2.86e-6,

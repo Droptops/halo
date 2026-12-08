@@ -1,16 +1,6 @@
-"""Exact-forward / exact-backward Triton and cuBLAS-epilogue kernels for Muse Glimmer training.
-
-Fuses the unfused eager bottlenecks of ``MuseGlimmerForConditionalGeneration`` without altering the mathematical
-forward pass, loss, or gradients:
-  - ``muse_centered_rms_norm``: single-pass ``(1 + w) * rms_norm(x.float())`` (zero ``dW`` work when frozen).
-  - ``muse_head_norm_scale_rope``: single-pass ``transpose(1,2) + weightless RMSNorm + scale + bit-exact RoPE``
-    (supports both RoPE sliding layers and NoPE full layers).
-  - ``muse_attn_gate``: single-pass ``attn_out * sigmoid(gate_pre)``.
-  - ``muse_swiglu``: delegates to :class:`halo.kernels.fused_glu.GluCombine` SiLU Triton kernel.
-  - ``muse_lora_linear``: zero-dropout frozen-base LoRA linear fusing ``+ scaling * (x @ A.T) @ B.T`` into ``addmm_``.
-  - ``muse_chunked_head_ce``: ``-100``-filtered, single-pass Triton softcapped cross-entropy over ``lm_head`` chunks
-    with exact ``MuseHeadTransform`` (``output_multiplier`` + ``softcap * tanh(x / softcap)``), eliminating the
-    ``[B, S, 202048]`` logit materialization and skipping ``dW`` when ``lm_head`` is frozen.
+"""Exact-forward / exact-backward Triton and cuBLAS-epilogue kernels for Muse Glimmer training:
+centered RMSNorm, fused head norm/scale/RoPE, attention gating, SwiGLU, frozen-base LoRA linear,
+and ``-100``-filtered chunked softcapped cross-entropy.
 """
 
 from __future__ import annotations

@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import re
 
+import pytest
 import torch
 import torch.nn as nn
 from peft import LoraConfig, get_peft_model
@@ -115,3 +116,7 @@ def test_fast_linear_falls_back_on_cpu_and_hooks():
     lin = nn.Linear(16, 32, bias=False)
     x = torch.randn(2, 4, 16)
     assert torch.equal(mg_fam._fast_linear(lin, x), lin(x))
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

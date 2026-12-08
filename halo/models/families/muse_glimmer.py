@@ -1,9 +1,7 @@
 """Muse Glimmer exact-forward / exact-backward training optimizations.
 
-Patches ``MuseGlimmerTextCenteredRMSNorm``, ``MuseGlimmerTextAttention``, ``MuseGlimmerTextMLP``, and
-``MuseGlimmerForConditionalGeneration`` (``-100``-filtered chunked softcapped cross-entropy when the trainer signals
-``_halo_skip_logits=True``). Every direct call, eval call, multimodal call, or probe expecting ``outputs.logits``
-stays on the stock logits path.
+Patches centered RMSNorm, attention, MLP, and ``-100``-filtered chunked softcapped CE when
+``_halo_skip_logits=True``; calls expecting ``outputs.logits`` stay on the stock path.
 """
 
 from __future__ import annotations
@@ -211,9 +209,7 @@ def _can_use_chunked_head_ce(
     ):
         return False
     loss_fn = getattr(model, "loss_function", None)
-    if getattr(loss_fn, "__name__", "") != "ForCausalLMLoss":
-        return False
-    return True
+    return getattr(loss_fn, "__name__", "") == "ForCausalLMLoss"
 
 
 @functools.wraps(UPSTREAM_COND_GEN_FORWARD)

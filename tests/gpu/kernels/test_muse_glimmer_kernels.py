@@ -6,14 +6,11 @@ gradient checkpointing against stock eager PyTorch (and fp64 where applicable).
 from __future__ import annotations
 
 import copy
-import time
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from peft import LoraConfig, get_peft_model
 from transformers import MuseGlimmerConfig, MuseGlimmerForConditionalGeneration
-from transformers.models.muse_glimmer import modeling_muse_glimmer
 
 from halo.kernels.muse_glimmer import (
     muse_attn_gate,
@@ -24,6 +21,7 @@ from halo.kernels.muse_glimmer import (
     muse_swiglu,
 )
 from halo.models.families import muse_glimmer as mg_fam
+from tests.common.harness import gpu_test_main, record_check
 
 
 def rel_l2(a: torch.Tensor, b: torch.Tensor) -> float:
@@ -373,11 +371,18 @@ def test_end_to_end_model(device: torch.device) -> None:
     print("ALL_MUSE_GLIMMER_GB10_PARITY_CHECKS_PASSED", flush=True)
 
 
+@gpu_test_main(min_world_size=1, prefix="muse_glimmer_kernels")
+def run(ctx) -> dict:
+    checks: dict[str, bool] = {}
+    torch.cuda.set_device(ctx.device)
+    record_check(checks, "centered_rms_norm", lambda: test_centered_rms_norm(ctx.device))
+    record_check(checks, "head_norm_scale_rope", lambda: test_head_norm_scale_rope(ctx.device))
+    record_check(checks, "attn_gate_and_swiglu", lambda: test_attn_gate_and_swiglu(ctx.device))
+    record_check(checks, "lora_linear", lambda: test_lora_linear(ctx.device))
+    record_check(checks, "chunked_head_ce", lambda: test_chunked_head_ce(ctx.device))
+    record_check(checks, "end_to_end_model", lambda: test_end_to_end_model(ctx.device))
+    return {"checks": checks}
+
+
 if __name__ == "__main__":
-    dev = torch.device("cuda:0")
-    test_centered_rms_norm(dev)
-    test_head_norm_scale_rope(dev)
-    test_attn_gate_and_swiglu(dev)
-    test_lora_linear(dev)
-    test_chunked_head_ce(dev)
-    test_end_to_end_model(dev)
+    run()

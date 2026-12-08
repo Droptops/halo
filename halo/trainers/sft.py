@@ -198,7 +198,8 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         elif (
             not self.LOSS_READS_LOGITS
             and self.model.training
-            and self.args.loss_type != "dft"
+            and getattr(self.args, "loss_type", "nll") != "dft"
+            and isinstance(self.model, torch.nn.Module)
             and getattr(base_transformers_model(self.model), "_HALO_SUPPORTS_SKIP_LOGITS", False)
         ):
             inputs["_halo_skip_logits"] = True
