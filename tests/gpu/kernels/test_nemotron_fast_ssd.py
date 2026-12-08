@@ -14,6 +14,7 @@ from halo.kernels.nemotron_mamba2_ssd import (
 )
 from halo.kernels.smpo_chunked_logprobs import smpo_chunked_linear_logprobs
 from halo.models.families.nemotron_h import _grouped_chunk_scan
+from tests.common.harness import gpu_test_main, record_check
 
 
 def rel_l2(a: torch.Tensor, b: torch.Tensor) -> float:
@@ -197,9 +198,16 @@ def test_smpo_chunked_logprobs(device: torch.device) -> None:
     print("ALL_OPT_NEMOTRON_GPU_PARITY_CHECKS_PASSED", flush=True)
 
 
+@gpu_test_main(min_world_size=1, prefix="nemotron_fast_ssd")
+def run(ctx) -> dict:
+    checks: dict[str, bool] = {}
+    torch.cuda.set_device(ctx.device)
+    record_check(checks, "mamba2_ssd_parity", lambda: test_mamba2_ssd_parity(ctx.device))
+    record_check(checks, "grouped_gated_rmsnorm", lambda: test_grouped_gated_rmsnorm(ctx.device))
+    record_check(checks, "relu2", lambda: test_relu2(ctx.device))
+    record_check(checks, "smpo_chunked_logprobs", lambda: test_smpo_chunked_logprobs(ctx.device))
+    return {"checks": checks}
+
+
 if __name__ == "__main__":
-    dev = torch.device("cuda:0")
-    test_mamba2_ssd_parity(dev)
-    test_grouped_gated_rmsnorm(dev)
-    test_relu2(dev)
-    test_smpo_chunked_logprobs(dev)
+    run()

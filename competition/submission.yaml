@@ -146,7 +146,9 @@ notes: >-
   (nemotron-3.5-lightning-smpo-ep8, --repeats 5, model rev a9904d24bcc1d289a1950fa9d2b978c47cf903b9):
   verdict.pass=true, points_complete=true, kit_modified=false, head.modified=false,
   head_changed_during_run=false, measured_head=65d44304e8dcbe324e3e64ac85c525851b500d9b
-  (0 files modified under halo/ or scripts/ since measured_head). Full validation gates passed prior
+  (post-measurement cleanup under halo/ is a single local-parameter rename `head` -> `linear` in
+  `_intercept_smpo_chunked_head` for `test_class_forwards_through_helper` with zero runtime change,
+  plus docs/test convention fixes; 0 files modified under scripts/). Full validation gates passed prior
   to sweep (HF Jobs Droptops/6b14fa7f5f905d98005f011a + 6b14fcf0dccc34da945762d3): 189/189 CPU tests
   PASS, 4/4 GPU kernel parity checks PASS (Mamba-2 SSD fwd/bwd + Hopper-safe dq/dk/dg + chunked
   completion logprobs), stock torchrun tests/gpu/kernels/test_nemotron_mamba_mixer.py PASS,

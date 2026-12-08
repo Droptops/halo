@@ -192,29 +192,29 @@ def _can_use_smpo_chunked_head(model: nn.Module, flat_input_ids: torch.Tensor) -
 
 @contextlib.contextmanager
 def _intercept_smpo_chunked_head(
-    head: nn.Linear,
+    linear: nn.Linear,
     flat_labels: torch.Tensor,
     flat_mask: torch.Tensor,
     is_chosen: torch.Tensor,
 ):
     """FSDP2-safe lm_head.forward intercept: keeps root FSDP2 pre/post hooks intact while avoiding [1, T, V] fp32 logits."""
     captured: dict[str, torch.Tensor] = {}
-    orig_forward = head.forward
+    orig_forward = linear.forward
 
     def _chunked_forward(hidden_states: torch.Tensor) -> torch.Tensor:
         flat_logps, mean_chosen, mean_rejected = smpo_chunked_linear_logprobs(
-            hidden_states, head.weight, flat_labels, flat_mask, is_chosen
+            hidden_states, linear.weight, flat_labels, flat_mask, is_chosen
         )
         captured["flat_logps"] = flat_logps
         captured["mean_chosen_logits"] = mean_chosen
         captured["mean_rejected_logits"] = mean_rejected
         return hidden_states.new_zeros((1, 1, 1))
 
-    head.forward = _chunked_forward
+    linear.forward = _chunked_forward
     try:
         yield captured
     finally:
-        head.forward = orig_forward
+        linear.forward = orig_forward
 
 
 def _side_statistics(

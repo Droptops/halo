@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import torch
 import torch.nn.functional as F
 from transformers.models.nemotron_h.modeling_nemotron_h import NemotronHRMSNormGated
@@ -40,3 +41,7 @@ def test_cpu_fallbacks_exact():
     rj_mask = flat_mask & ~is_chosen
     torch.testing.assert_close(m_ch, logits[ch_mask].mean(), rtol=1e-5, atol=1e-6)
     torch.testing.assert_close(m_rj, logits[rj_mask].mean(), rtol=1e-5, atol=1e-6)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
