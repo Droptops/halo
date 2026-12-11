@@ -88,7 +88,7 @@ optimization:
   dataset: "allenai/llama-3.1-tulu-3-8b-preference-mixture"
   subset: "train"
   dataset_reason: "Trains on the official pinned Tulu-3 preference mixture file (data/train-00000-of-00004.parquet, rev 78a6f00785946cd24276c5dd075f83a143a3b1e6) required by reference row nemotron-3.5-lightning-smpo-ep8 (data sha256 dd304bc92220761dca5f6aca0c77decb509078385387062977bdaa534d38380e)."
-  post: ""
+  post: "https://x.com/mannyv_sol/status/2131248718032851438"
 
 # ------------------------------------------------------------------------------------------------------------
 # 5. Post-training tracks                                                                        (ft-* only)
