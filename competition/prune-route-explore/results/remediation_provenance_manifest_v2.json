@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_utc": "2026-12-08T04:57:58.569878+00:00",
+  "generated_utc": "2026-12-11T01:42:18.611278+00:00",
   "track": "ft-nemotron",
   "base_halo_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
   "audit_pin_commit": "c176b841c0b060b55652d11682eb8c3c6a59a2b3",
@@ -304,8 +304,8 @@
       "bytes": 33163
     },
     "competition/SUBMISSION.md": {
-      "sha256_lf": "fa5d73d4e782ef35c5dff3ba766a4bdd0062f6f4d5e01a562462057e6f95980e",
-      "bytes": 24888
+      "sha256_lf": "564568f309fe2fb1756921113883e98e33776386358278ca4cda42f127063819",
+      "bytes": 4464
     },
     "competition/prune-route-explore/RESULTS.md": {
       "sha256_lf": "a29558a8419584d511be52de265df8f5d5d356acf6cf433c76acd51376669a6b",
