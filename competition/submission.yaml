@@ -92,7 +92,7 @@ optimization:
   dataset: "openbmb/UltraFeedback"
   subset: "train"
   dataset_reason: "Trains on the official pinned UltraFeedback rollout set (ultrachat.jsonl, rev 40b436560ca83a8dba36114c22ab3c66e43f6d5e, sha256 41fa6a12783ba30cac5276b7bb7eaa9315932d2f5ab6157a51f372f50841f5b5) required by reference row qwen3-4b-offline-grpo-1gpu."
-  post: ""
+  post: "https://x.com/mannyv_sol/status/2131248477388833210"
 
 # ------------------------------------------------------------------------------------------------------------
 # 5. Post-training tracks                                                                        (ft-* only)
