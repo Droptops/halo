@@ -35,7 +35,7 @@ python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1g
 
 [Full benchmark report](opt-inkling/artifacts/inkling2-mini-sft-lora-1gpu-report.txt) · [Measurement JSON](opt-inkling/artifacts/inkling2-mini-sft-lora-1gpu-result.json) · [Public writeup](https://huggingface.co/spaces/Droptops/halo-opt-inkling-writeup) · [Detailed engineering notes](https://github.com/Droptops/halo/blob/6d59d01ee6a5f17e5704fa6f4d8184070e40a4a2/competition/SUBMISSION.md)
 
-Best-use tracks and prior work listed in `builds_on`: none. The original engineering notes credit Antigravity and ChatGPT assistance.
+Best-use tracks: none. Prior work listed in `builds_on`: [Halo 1.3.0](https://github.com/whitecircle/halo/tree/71fadc48426797d70e9f69a90944587dd86d839a), [Triton 3.6.0](https://pypi.org/project/triton/3.6.0/), [PyTorch 2.11.0](https://github.com/pytorch/pytorch/releases/tag/v2.11.0), [thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9), [HuggingFaceH4/ultrachat_200k](https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a). The original engineering notes credit Antigravity and ChatGPT assistance.
 
 ## Acknowledgment
 
