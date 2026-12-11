@@ -170,6 +170,10 @@ limitations: >-
   non-Hopper hardware or explicit user attn_implementation overrides preserve stock behavior. Only the
   official nemotron-3.5-lightning-smpo-ep8 row was 5-repeat swept here; other Nemotron-H rows (DPO, SFT,
   Offline GRPO) can reuse the Mamba-2 SSD kernel but were not separately swept in this track.
+  A single un-warmed compare.py measure launch in a fresh container reads about 5,146 tokens/s/GPU
+  because of one-time Triton JIT compilation; the reported value follows the kit's paired compare.py
+  run protocol, which discards a warm-up launch per side (reproduced on tip 2bc38443 at 6,007.5 vs
+  1,465.2 tokens/s/GPU, 4.1001x, across 3 warm interleaved repeats).
 extra:
   model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
   model_revision: "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"

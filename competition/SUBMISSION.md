@@ -20,7 +20,7 @@ From the checked-out branch inside the Halo Hopper 1.3.0 image, run the manifest
 python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-smpo-ep8 --point 4096x4
 ```
 
-The manifest estimates 3 minutes on eight H200 SXM GPUs with EP8 on one node. The [writeup](https://huggingface.co/spaces/Droptops/halo-opt-nemotron-writeup) gives the exact measured checkout, full comparison command and environment. The measurement covers SMPO on Hopper EP8. The reference kit checks batch identity, ordering, finite loss and chosen/rejected log-probability signals. It does not establish identical optimizer updates or transfer the speedup to other methods.
+The manifest estimates 3 minutes on eight H200 SXM GPUs with EP8 on one node. A single un-warmed `measure` launch in a fresh container reads about 5,146 tokens/s/GPU due to one-time Triton JIT compilation; the reported value follows the kit's paired protocol, which discards a warm-up launch per side. The [writeup](https://huggingface.co/spaces/Droptops/halo-opt-nemotron-writeup) gives the exact measured checkout, full comparison command and environment. The measurement covers SMPO on Hopper EP8. The reference kit checks batch identity, ordering, finite loss and chosen/rejected log-probability signals. It does not establish identical optimizer updates or transfer the speedup to other methods.
 
 ## Third-party materials
 
