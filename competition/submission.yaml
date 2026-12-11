@@ -156,7 +156,13 @@ final_review: true
 #      for example trajectories.tar.gz.
 trajectories:
   - "trajectories.tar.gz"
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
+builds_on:
+  - "https://github.com/whitecircle/halo/tree/2edfc96f20515d17341b90bbee25ac3186076df2"
+  - "https://pypi.org/project/pyarrow/24.0.0/"
+  - "https://pypi.org/project/tokenizers/0.23.1/"
+  - "https://pypi.org/project/trl/1.14.2/"
+  - "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/tree/a11f36bebf709121056b1dbcc943d1c6afbe494d"
+  - "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9"       # anyone else's published work you reused. You only get credit for what you add on top.
 writeup: "https://huggingface.co/spaces/Droptops/halo-opt-mistral-writeup"
 artifacts:
   - "competition/opt-mistral/artifacts/mistral-small-4-data-processing-cpu16-result.json"
