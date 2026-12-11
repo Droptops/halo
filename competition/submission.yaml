@@ -159,7 +159,15 @@ partner:
 final_review: true
 trajectories:
   - "competition/opt-gemma/artifacts/trajectories.tar.gz"
-builds_on: []
+builds_on:
+  - "https://github.com/whitecircle/halo/tree/2edfc96f20515d17341b90bbee25ac3186076df2"
+  - "https://pypi.org/project/liger-kernel/0.8.4/"
+  - "https://github.com/Dao-AILab/flash-attention/tree/c46b8144f2d5039d3d3de05da1b668325130bb35/hopper"
+  - "https://github.com/Dao-AILab/flash-attention/releases/tag/v2.8.3.post1"
+  - "https://pypi.org/project/triton/3.6.0/"
+  - "https://github.com/pytorch/pytorch/releases/tag/v2.11.0"
+  - "https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
+  - "https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k/tree/8049631c405ae6576f93f445c6b8166f76f5505a"
 writeup: "https://huggingface.co/spaces/Droptops/halo-opt-gemma-writeup"
 artifacts:
   - "competition/opt-gemma/artifacts/gemma4-26b-a4b-sft-ep2-result.json"
