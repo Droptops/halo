@@ -134,7 +134,7 @@ optimization:
   dataset: "HuggingFaceH4/ultrachat_200k"
   subset: "train_sft"
   dataset_reason: "Trains on the official pinned UltraChat-200k train_sft split (rev 8049631c405ae6576f93f445c6b8166f76f5505a) required by reference row muse-glimmer-30b-sft-lora-1gpu."
-  post: ""
+  post: "https://x.com/mannyv_sol/status/2131248641298071789"
 
 # ------------------------------------------------------------------------------------------------------------
 # 5. Post-training tracks                                                                        (ft-* only)
