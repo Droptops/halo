@@ -28,4 +28,6 @@ The manifest estimates 3 minutes on eight H200 SXM GPUs with EP8 on one node. A 
 
 ## Acknowledgment
 
+The [agent archive](opt-nemotron/artifacts/trajectories.tar.gz) contains 83 redacted Antigravity tool calls for this entry. The original session spans multiple projects, so the export is partial. Codex reviewed the submission documents.
+
 Rules read and accepted by: @Droptops, 2026-12-01. [Participant acknowledgment](https://github.com/Droptops/halo/blob/d269e4beb173b5d370008d7d4b6485730cafea23/competition/SUBMISSION.md#acknowledgment)
