@@ -39,4 +39,6 @@ Best-use tracks: none. Prior work listed in `builds_on`: [Halo 1.3.0](https://gi
 
 ## Acknowledgment
 
+The [agent archive](opt-meta/trajectories.tar.gz) contains 94 redacted Antigravity tool calls for this entry. The original session spans multiple projects, so the export is partial. Codex reviewed the submission documents.
+
 - Rules read and accepted by: @Droptops, 2026-12-01
