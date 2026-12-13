@@ -29,7 +29,7 @@ Fresh-clone `compare.py measure` parity (`74,850.3` vs `3,934.5 rows/s`), a 20,0
 python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16
 ```
 
-Manifest sets `run.gpus: 1`, `run.hardware: ""` (CPU-only row per Dec 5 FAQ); ~2 minutes cold on 16 pinned CPUs.
+Allow about 2 minutes for a cold launch on 16 logical CPUs (0–15) pinned on an Intel Xeon Platinum 8488C host. The manifest uses `run.gpus: 1` and [leaves `run.hardware` empty for CPU-only work](https://discord.com/channels/1358799299605037277/1576294503965270056/1580748995851190433). The host H200 performed no computation.
 
 ## What it builds on
 
@@ -40,5 +40,7 @@ Manifest sets `run.gpus: 1`, `run.hardware: ""` (CPU-only row per Dec 5 FAQ); ~2
 Accelerates offline raw-text preparation (`--mode text --tokenizer_backend hf`, no completion masking) for byte-level BPE tokenizers with `normalizer: null` and supported pre-tokenizers (Tekken, o200k, cl100k, Qwen, whole-ByteLevel) when `gcc`/`cc` is present; chat-templated SFT, VLM, SentencePiece/Metaspace, NFC, byte-fallback, affix/dropout tokenizers, and compiler-free/non-POSIX hosts fall back to stock Halo. Direct Snappy/uncompressed Parquet decoding covers local flat string-column files up to 2 GiB (larger files, zstd/other codecs, S3, or Hub datasets fall back to standard loaders).
 
 ## Acknowledgment
+
+Antigravity implemented the optimization. ChatGPT reviewed the technical work and Codex checked the submission documents and public writeup.
 
 - Rules read and accepted by: @Droptops, 2026-12-02
