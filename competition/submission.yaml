@@ -182,6 +182,8 @@ artifacts:
   - "competition/opt-inkling/artifacts/sha256_manifest.txt"
 agents:
   - {name: "Antigravity", model: "Gemini 4 Neon"}
+  - {name: "ChatGPT", model: "OpenAI GPT-6.2"}
+  - {name: "Codex", model: "GPT-6"}
 notes: >-
   Verified inside the stock OCI image public.ecr.aws/whitecircle/halo:hopper-1.3.0 on 1x NVIDIA H200 SXM
   (inkling2-mini-sft-lora-1gpu, --repeats 5, model rev fcd43a4241eb71e9f56f5f4d4bb125438cc613d9):
@@ -204,6 +206,9 @@ notes: >-
   code overlap with any other Droptops submission (opt-gemma, opt-mistral, opt-hf, opt-nemotron, opt-meta,
   opt-gpt-oss, ft-inkling, ft-nemotron). Contributors: Manny Villegas (@Droptops), Antigravity (Gemini 4 Neon),
   and ChatGPT (OpenAI GPT-6.2, independent technical and artifact review).
+  The trajectory archive contains 55 redacted Antigravity tool calls for opt-inkling.
+  The original session spans multiple projects, so only excerpts attributable to this entry are included.
+  Codex reviewed the submission documents. The archive excludes review chats.
 limitations: >-
   Benchmarked on 1x NVIDIA H200 SXM (141 GiB, Hopper SM90) in the stock Halo 1.3.0 container on reference row
   inkling2-mini-sft-lora-1gpu. Pass-aware selective uncheckpointing intentionally uses free HBM headroom on
