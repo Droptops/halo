@@ -45,4 +45,6 @@ Without gradient checkpointing on 2× H200 (`139.81 GiB`/GPU), `16k` and `32k` O
 
 ## Acknowledgment
 
+Antigravity implemented the optimization. ChatGPT reviewed the technical work and Codex checked the public writeup against the benchmark report.
+
 - Rules read and accepted by: @Droptops, 2026-12-02
