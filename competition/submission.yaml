@@ -159,6 +159,9 @@ notes: >-
   inside 0.002614 budget). Geometric mean gain 2.09014x (+109.01%, 2/2 points outside noise),
   0 failed checks, 398/398 stepped parameters. Contributors: Manny Villegas (@Droptops), Antigravity (Gemini 4 Neon),
   and ChatGPT (OpenAI GPT-6.2, independent technical and artifact review).
+  The trajectory archive contains 107 redacted Antigravity tool calls for opt-hf.
+  The original session spans multiple projects, so only excerpts attributable to this entry are included.
+  Codex reviewed the submission documents. The archive excludes review chats.
 limitations: >-
   Benchmarked on 1x NVIDIA H200 SXM (139.81 GiB) using Hopper FlashAttention-3 varlen; non-Hopper
   GPUs without FA3 fall back cleanly to FlashAttention-2 or stock SDPA while keeping selective
